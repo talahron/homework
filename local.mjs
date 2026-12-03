@@ -1,0 +1,57 @@
+import { createServer } from 'node:http';
+import { readFileSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
+import { handleApi } from './app.mjs';
+
+const database = new DatabaseSync(process.env.DB_PATH ?? 'homework.sqlite');
+database.exec(readFileSync(new URL('./migrations/0001_submissions.sql', import.meta.url), 'utf8'));
+const db = {
+  prepare(sql) {
+    const stmt = database.prepare(sql);
+    return {
+      all: () => ({ results: stmt.all() }),
+      bind: (...values) => ({ run: () => stmt.run(...values) }),
+    };
+  },
+};
+const files = new Map([
+  ['/', ['index.html', 'text/html; charset=utf-8']],
+  ['/style.css', ['style.css', 'text/css; charset=utf-8']],
+  ['/ui.js', ['ui.js', 'text/javascript; charset=utf-8']],
+]);
+const server = createServer(async (req, res) => {
+  try {
+    const url = new URL(req.url, 'http://localhost');
+    let response;
+    if (url.pathname.startsWith('/api/')) {
+      const parts = [];
+      let bytes = 0;
+      if (req.method !== 'GET' && req.method !== 'HEAD') {
+        for await (const part of req) {
+          bytes += part.length;
+          if (bytes > 2048) { res.writeHead(413).end(); return; }
+          parts.push(part);
+        }
+      }
+      response = await handleApi(new Request(url, {
+        method: req.method, headers: req.headers,
+        body: parts.length ? Buffer.concat(parts) : undefined,
+      }), db);
+    } else if (files.has(url.pathname) && req.method === 'GET') {
+      const [file, type] = files.get(url.pathname);
+      response = new Response(readFileSync(new URL('./public/' + file, import.meta.url)), {
+        headers: { 'Content-Type': type },
+      });
+    } else {
+      response = new Response('Not found', { status: 404 });
+    }
+    res.writeHead(response.status, Object.fromEntries(response.headers));
+    res.end(Buffer.from(await response.arrayBuffer()));
+  } catch (error) {
+    console.error(error);
+    res.writeHead(500).end();
+  }
+});
+server.listen(Number(process.env.PORT ?? 3000), '127.0.0.1', () => {
+  console.log('http://127.0.0.1:' + server.address().port);
+});
