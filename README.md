@@ -1,31 +1,29 @@
-# Homework Demo / תרגול חשבון בבית
+# Homework / תרגול חשבון בבית
 
-A mobile-first, Hebrew RTL web demo. Two anonymous math tracks → immediate feedback →
-submission saved to shared SQL storage → separate results view for parents. This is a
-demo with no sign-in. Anyone with access can view and submit demo results. Do not use
-names, contact details, real student records, photos, recordings, or other private data.
+A mobile-first Hebrew RTL app for daily math practice and a shared parent dashboard.
+There are two levels. Each opens using the same personal bookmark every day;
+a new set starts at midnight in Israel. Answers are graded in the Worker.
+Parents see today's status and the 60 most recent completed submissions, can review
+answers, and can issue another set without removing the previous submission.
+Drafts stay on the current device until submitted. No reading, media, AI or accounts.
 
-## Run locally (Node.js 24+, no npm install)
-```sh
-node local.mjs
-```
-Open http://127.0.0.1:3000/ (selection), /?child=beginner, /?child=advanced, or
-/?view=results. The SQLite file is local and ignored by Git.
-Run the HTTP and persistence smoke test: `node --test smoke.test.mjs`.
+## Link access
+The family receives private, role-specific links separately. The random keys are
+held only by the family; this repository contains their SHA-256 digests. A link
+is a credential, so share each one only with the intended family member. To rotate
+a link, generate a fresh 32-byte random hex key, replace the old digest in
+access.mjs and deploy. Endpoints do not accept access keys in query parameters.
 
-## Cloudflare Free deployment
-For the existing homework demo on Cloudflare Workers Free, the D1 binding is already
-configured in wrangler.jsonc. To deploy into a different Cloudflare account, first run
-`npx wrangler d1 create homework-demo` and replace the database ID with the newly created ID.
-With Wrangler authenticated to the target account, run:
-```sh
-npx wrangler d1 migrations apply homework-demo --remote
-npx wrangler deploy
-```
-Use the returned HTTPS URL, with the same query strings as above. Verify real deployment
-on two separate browsers before sharing. No Sites, OpenAI account or AI API is required.
-Git stores code and migrations only; D1 holds the anonymous submission data. The frontend
-and SQL can be moved to an ordinary Node/SQLite host without rewriting the exercise logic.
+## Tests and local development
+Run `node --test smoke.test.mjs` with Node 24+. For a local browser run,
+`node local.mjs` serves the app at http://127.0.0.1:3000. Use a configured
+personal link with the local origin, or use locally generated digests for testing.
+Local SQLite files and raw link files are excluded from Git.
 
-Deferred: daily sets, exercise refresh, reading and parental approval, push notifications,
-and manual Family Link workflow. Add access control before enabling personal data or media.
+## Deploy
+Cloudflare Workers Free connects to main and deploys using `npx wrangler deploy`.
+D1 is already bound in wrangler.jsonc. For a different account, create a new D1
+database and replace the ID. The daily table can be installed via
+`npx wrangler d1 migrations apply homework-demo --remote`; the Worker can also
+initialize it idempotently on the first authenticated request. Old demo rows are
+not read by the production dashboard.

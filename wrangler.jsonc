@@ -1,5 +1,5 @@
 {
-  "name": "homework-demo",
+  "name": "homework",
   "main": "app.mjs",
   "compatibility_date": "2026-12-03",
   "assets": {
@@ -13,9 +13,8 @@
     {
       "binding": "DB",
       "database_name": "homework-demo",
-      "database_id": "54ad3354-7094-4e3b-98d4-695d8b6f168b",
+      "database_id": "REPLACE_WITH_D1_DATABASE_ID",
       "migrations_dir": "migrations"
     }
-  ],
-  "workers_dev": true
+  ]
 }

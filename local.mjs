@@ -4,13 +4,14 @@ import { DatabaseSync } from 'node:sqlite';
 import { handleApi } from './app.mjs';
 
 const database = new DatabaseSync(process.env.DB_PATH ?? 'homework.sqlite');
-database.exec(readFileSync(new URL('./migrations/0001_submissions.sql', import.meta.url), 'utf8'));
+database.exec(readFileSync(new URL('./migrations/0002_daily.sql', import.meta.url), 'utf8'));
 const db = {
   prepare(sql) {
     const stmt = database.prepare(sql);
     return {
-      all: () => ({ results: stmt.all() }),
-      bind: (...values) => ({ run: () => stmt.run(...values) }),
+      all: async () => ({ results: stmt.all() }),
+      run: async () => stmt.run(),
+      bind: (...values) => ({ run: async () => stmt.run(...values), first: async () => stmt.get(...values) ?? null }),
     };
   },
 };
