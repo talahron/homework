@@ -14,9 +14,10 @@ Open http://127.0.0.1:3000/ (selection), /?child=beginner, /?child=advanced, or
 Run the HTTP and persistence smoke test: `node --test smoke.test.mjs`.
 
 ## Cloudflare Free deployment
-Create a Workers Free account or use an existing Free account. With Wrangler authenticated,
-run `npx wrangler d1 create homework-demo` and insert the returned database ID in
-wrangler.jsonc (replace the placeholder). Then run:
+For the existing homework demo on Cloudflare Workers Free, the D1 binding is already
+configured in wrangler.jsonc. To deploy into a different Cloudflare account, first run
+`npx wrangler d1 create homework-demo` and replace the database ID with the newly created ID.
+With Wrangler authenticated to the target account, run:
 ```sh
 npx wrangler d1 migrations apply homework-demo --remote
 npx wrangler deploy
