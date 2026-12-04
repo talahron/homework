@@ -3,6 +3,7 @@ const token = new URLSearchParams(location.hash.slice(1)).get('key');
 const params = new URLSearchParams(location.search);
 const parent = params.get('view') === 'results';
 const formatDay = day => day.split('-').reverse().join('.');
+const todayInIsrael = new Intl.DateTimeFormat('sv-SE', {year:'numeric',month:'2-digit',day:'2-digit',timeZone:'Asia/Jerusalem'});
 const time = new Intl.DateTimeFormat('he-IL', {hour:'2-digit',minute:'2-digit',timeZone:'Asia/Jerusalem'});
 
 function add(tag, text, parent = root) {
@@ -106,6 +107,15 @@ async function studentView() {
     }
   }
   renderResult(work);
+  const homeHelp = add('details','');
+  add('summary','איך מוסיפים אייקון למסך הבית?',homeHelp);
+  add('p','באנדרואיד: פתחו את הדף הזה ב-Chrome. בתפריט ⋮ בחרו ״הוספה למסך הבית״ ואז ״יצירת קיצור דרך״.', homeHelp);
+  add('p','באייפון: פתחו את הדף הזה ב-Safari. בחרו ״שיתוף״ ואז ״הוספה למסך הבית״. אם מופיעה ״פתיחה כיישום אינטרנט״, השאירו אותה כבויה כדי ליצור קיצור לקישור הזה.', homeHelp);
+  const reloadOnNewDay = () => {
+    if (!document.hidden && todayInIsrael.format(new Date()) !== work.day) location.reload();
+  };
+  document.addEventListener('visibilitychange', reloadOnNewDay);
+  window.addEventListener('pageshow', event => { if (event.persisted) reloadOnNewDay(); });
   form.addEventListener('submit',async event => {
     event.preventDefault();
     if (outOfDate) return;
@@ -126,6 +136,61 @@ async function studentView() {
     }
   });
 }
+function practiceForm(container, catalog, initial) {
+  const card = add('details','',container);
+  add('summary','הגדרות תרגול: '+initial.label,card);
+  const from = add('p','',card);
+  const form = add('form','',card);
+  form.className = 'practice-form';
+  const amountRow = add('label','מספר תרגילים',form);
+  const count = add('input','',amountRow);
+  Object.assign(count,{type:'number',min:1,max:catalog.max,step:1,required:true,inputMode:'numeric'});
+  const levelRow = add('label','רמה',form);
+  const level = add('select','',levelRow);
+  for (const [value,label] of Object.entries(catalog.levels)) add('option',label,level).value=value;
+  const topicGroup = add('fieldset','',form);
+  add('legend','נושאים',topicGroup);
+  const checks = Object.entries(catalog.topics).map(([key,label])=>{
+    const row=add('label','',topicGroup);
+    const checkbox=add('input','',row);
+    checkbox.type='checkbox';
+    row.append(' ',label);
+    return [key,checkbox];
+  });
+  const save = add('button','שמירת הגדרות',form);
+  const status = add('p','',form);
+  status.setAttribute('role','status');
+  let dirty=false;
+  const update = (date, current) => {
+    from.textContent = 'השינויים יחולו מהסט של '+formatDay(date)+'. הסט של היום לא משתנה.';
+    if (dirty || form.contains(document.activeElement)) return;
+    count.value=current.count;
+    level.value=current.level;
+    for (const [key,checkbox] of checks) checkbox.checked=current.topics.includes(key);
+  };
+  update(catalog.from,initial);
+  form.addEventListener('input',()=>{dirty=true; status.textContent='';});
+  form.addEventListener('submit',async event=>{
+    event.preventDefault();
+    const topics = checks.filter(([,checkbox])=>checkbox.checked).map(([key])=>key);
+    if (!topics.length || count.valueAsNumber < topics.length) {
+      status.textContent='בחרו לפחות נושא אחד. מספר התרגילים צריך להספיק לכל הנושאים שנבחרו.';
+      return;
+    }
+    const controls=[count,level,...checks.map(([,checkbox])=>checkbox),save];
+    controls.forEach(control=>{control.disabled=true;});
+    status.textContent='שומר…';
+    try {
+      const result=await api('parent/practice',{student:initial.student,count:count.valueAsNumber,level:level.value,topics});
+      dirty=false;
+      update(result.from,result.plan);
+      status.textContent='נשמר. ההגדרות ייכנסו לתוקף ב-'+formatDay(result.from)+'.';
+    } catch(err) { status.textContent=err.message; }
+    finally { controls.forEach(control=>{control.disabled=false;}); }
+  });
+  return update;
+}
+
 async function parentView() {
   add('h1','לוח הורים');
   const date = add('p','');
@@ -133,6 +198,9 @@ async function parentView() {
   const message = add('p','');
   message.setAttribute('role','status');
   const today = add('div','');
+  const settings = add('div','');
+  add('h2','תרגול יומי',settings);
+  const forms = new Map();
   const history = add('div','');
   let busy = false;
   async function load() {
@@ -157,6 +225,12 @@ async function parentView() {
             await load();
           } catch (err) {message.textContent=err.message; retry.disabled=false;}
         };
+      }
+      if (data.practice) {
+        for (const plan of data.practice.plans) {
+          if (!forms.has(plan.student)) forms.set(plan.student,practiceForm(settings,data.practice,plan));
+          else forms.get(plan.student)(data.practice.from,plan);
+        }
       }
       history.replaceChildren();
       add('h2','הגשות אחרונות',history);

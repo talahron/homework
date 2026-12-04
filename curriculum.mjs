@@ -1,0 +1,87 @@
+const termRanges = {
+  easy: {max: 20, factor: [2, 7], quotient: [2, 10]},
+  medium: {max: 100, factor: [2, 12], quotient: [2, 12]},
+  hard: {max: 999, factor: [12, 99], quotient: [12, 99]},
+};
+
+export const levels = {easy:'קל', medium:'בינוני', hard:'מאתגר'};
+export const MAX_QUESTIONS = 20;
+const templates = {
+  addition: {label:'חיבור', generate(pick, {max}) {
+    const a = pick(2, max - 2), b = pick(2, max - a);
+    return [a+' + '+b, a+b];
+  }},
+  subtraction: {label:'חיסור', generate(pick, {max}) {
+    const a = pick(4, max), b = pick(2, a - 1);
+    return [a+' − '+b, a-b];
+  }},
+  multiplication: {label:'כפל', generate(pick, {factor}) {
+    const x = pick(...factor), y = pick(...factor);
+    return [Math.min(x,y)+' × '+Math.max(x,y), x*y];
+  }},
+  division: {label:'חילוק ללא שארית', generate(pick, {factor, quotient}) {
+    const a = pick(...factor), b = pick(...quotient);
+    return [(a*b)+' ÷ '+a, b];
+  }},
+  missing: {label:'המספר החסר', generate(pick, {max}) {
+    const a = pick(2, max - 2), b = pick(2, max - a);
+    return ['□ + '+a+' = '+(a+b), b];
+  }},
+};
+
+export const topics = Object.fromEntries(Object.entries(templates).map(([key, {label}]) => [key, label]));
+const defaults = {
+  beginner: {count:3, level:'easy', topics:['addition','subtraction','missing']},
+  advanced: {count:4, level:'medium', topics:['multiplication','division','addition','subtraction']},
+};
+export const defaultPlan = student => defaults[student];
+
+export function validatePlan(plan) {
+  if (!plan || !Number.isInteger(plan.count) || plan.count < 1 || plan.count > MAX_QUESTIONS
+    || !Object.hasOwn(levels, plan.level) || !Array.isArray(plan.topics)
+    || !plan.topics.length || plan.topics.some(topic => !Object.hasOwn(templates, topic))
+    || new Set(plan.topics).size !== plan.topics.length || plan.count < plan.topics.length) return null;
+  return {count:plan.count, level:plan.level, topics:plan.topics};
+}
+
+function randomSource(parts) {
+  let seed = 2166136261;
+  for (const c of parts.join(':')) seed = Math.imul(seed ^ c.charCodeAt(0), 16777619);
+  return (min, max) => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return min + Math.floor((seed / 4294967296) * (max - min + 1));
+  };
+}
+
+export function exercises(student, day, version, plan) {
+  const pick = randomSource([student, day, version]);
+  // Keep pre-settings assignments identical until a parent actually changes a plan.
+  if (!plan) {
+    if (student === 'beginner') {
+      const a = pick(2, 8), b = pick(2, Math.min(8, 15 - a));
+      const c = pick(6, 15), d = pick(2, c - 1);
+      const e = pick(2, 7), f = pick(2, 7);
+      return [[a + ' + ' + b, a + b], [c + ' − ' + d, c - d], ['□ + ' + e + ' = ' + (e + f), f]];
+    }
+    const a = pick(3, 10), b = pick(3, 10), c = pick(2, 10), d = pick(2, 10);
+    const e = pick(105, 499), f = pick(105, 499), g = pick(401, 999), h = pick(101, 399);
+    return [[a + ' × ' + b, a * b], [(c * d) + ' ÷ ' + d, c], [e + ' + ' + f, e + f], [g + ' − ' + h, g - h]];
+  }
+  const order = [...plan.topics];
+  for (let i = order.length - 1; i > 0; i--) {
+    const j = pick(0,i);
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+  const seen = new Set();
+  // Pick a different topic whenever possible, so each selected topic appears.
+  return Array.from({length:plan.count}, (_, index) => {
+    const generator = templates[order[index % order.length]].generate;
+    let exercise;
+    for (let n = 0; n < 300; n++) {
+      exercise = generator(pick, termRanges[plan.level]);
+      if (!seen.has(exercise[0])) break;
+    }
+    seen.add(exercise[0]);
+    return exercise;
+  });
+}

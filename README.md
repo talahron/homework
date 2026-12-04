@@ -27,3 +27,15 @@ database and replace the ID. The daily table can be installed via
 `npx wrangler d1 migrations apply homework-demo --remote`; the Worker can also
 initialize it idempotently on the first authenticated request. Old demo rows are
 not read by the production dashboard.
+
+## Daily practice settings
+In the parent dashboard, open the settings for either track. Choose 1–20
+exercises, one level, and at least one topic. The count cannot be lower than
+the number of selected topics; every selected topic appears in the set.
+Settings apply starting tomorrow (Israel time) and persist until changed.
+Today's questions and old submissions are not altered. The same child link
+can be saved as a browser shortcut on each phone's home screen.
+
+Topic labels and generators live together in curriculum.mjs; each generator
+takes a seeded integer picker and the selected level's ranges and returns a
+question and its answer. Adding a topic there also exposes it in the parent UI.

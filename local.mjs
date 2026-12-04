@@ -18,6 +18,8 @@ const db = {
 const files = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
   ['/style.css', ['style.css', 'text/css; charset=utf-8']],
+  ['/homework-icon.svg', ['homework-icon.svg', 'image/svg+xml']],
+  ['/homework-icon.png', ['homework-icon.png', 'image/png']],
   ['/ui.js', ['ui.js', 'text/javascript; charset=utf-8']],
 ]);
 const server = createServer(async (req, res) => {

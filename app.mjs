@@ -1,4 +1,8 @@
 import { access } from './access.mjs';
+import { defaultPlan, exercises, levels, MAX_QUESTIONS, topics, validatePlan } from './curriculum.mjs';
+export { exercises };
+
+const plansSchema = 'CREATE TABLE IF NOT EXISTS practice_plans (student TEXT NOT NULL, starts TEXT NOT NULL, plan TEXT NOT NULL, PRIMARY KEY(student, starts))';
 
 export const schema = 'CREATE TABLE IF NOT EXISTS daily (student TEXT NOT NULL, day TEXT NOT NULL, version INTEGER NOT NULL, submitted TEXT, score INTEGER, details TEXT, PRIMARY KEY(student, day, version))';
 const ready = new WeakSet();
@@ -7,29 +11,13 @@ const dateFormat = new Intl.DateTimeFormat('sv-SE', {
   timeZone: 'Asia/Jerusalem', year: 'numeric', month: '2-digit', day: '2-digit',
 });
 export const israelDay = (date = new Date()) => dateFormat.format(date);
+// Shift the Israel calendar date, not the local clock (which can change for DST).
+const followingDay = day => new Date(Date.parse(day+'T00:00:00Z')+86400000).toISOString().slice(0,10);
 const isStudent = id => Object.hasOwn(tracks, id);
 const isAnswer = n => Number.isSafeInteger(n) && Math.abs(n) <= 9999;
 const asJSON = (value, status = 200) => Response.json(value, {
   status, headers: { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex', 'Referrer-Policy': 'no-referrer' },
 });
-
-export function exercises(student, day, version) {
-  let seed = 2166136261;
-  for (const c of [student, day, version].join(':')) seed = Math.imul(seed ^ c.charCodeAt(0), 16777619);
-  const random = (min, max) => {
-    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-    return min + Math.floor((seed / 4294967296) * (max - min + 1));
-  };
-  if (student === 'beginner') {
-    const a = random(2, 8), b = random(2, Math.min(8, 15 - a));
-    const c = random(6, 15), d = random(2, c - 1);
-    const e = random(2, 7), f = random(2, 7);
-    return [[a + ' + ' + b, a + b], [c + ' − ' + d, c - d], ['□ + ' + e + ' = ' + (e + f), f]];
-  }
-  const a = random(3, 10), b = random(3, 10), c = random(2, 10), d = random(2, 10);
-  const e = random(105, 499), f = random(105, 499), g = random(401, 999), h = random(101, 399);
-  return [[a + ' × ' + b, a * b], [(c * d) + ' ÷ ' + d, c], [e + ' + ' + f, e + f], [g + ' − ' + h, g - h]];
-}
 
 async function identify(request, keys) {
   const token = request.headers.get('Authorization')?.match(/^Bearer ([a-f0-9]{64})$/)?.[1];
@@ -41,6 +29,7 @@ async function identify(request, keys) {
 async function ensure(db) {
   if (!ready.has(db)) {
     await db.prepare(schema).run();
+    await db.prepare(plansSchema).run();
     ready.add(db);
   }
 }
@@ -48,12 +37,26 @@ const latest = (db, student, day) => db.prepare(
   'SELECT version, submitted, score, details FROM daily WHERE student = ? AND day = ? ORDER BY version DESC LIMIT 1'
 ).bind(student, day).first();
 
-function safeRow(student, day, row) {
-  const version = row?.version ?? 0, list = exercises(student, day, version);
-  const details = row?.details ? JSON.parse(row.details) : [];
-  return { student, day, version, label: tracks[student], questions: list.map(([q]) => q),
-    submitted: row?.submitted ?? null, score: row?.score ?? null, total: list.length,
+async function planFor(db, student, day) {
+  const row = await db.prepare(
+    'SELECT plan FROM practice_plans WHERE student = ? AND starts <= ? ORDER BY starts DESC LIMIT 1'
+  ).bind(student,day).first();
+  return row ? JSON.parse(row.plan) : null;
+}
+
+function safeRow(student, day, row, list, details = row?.details ? JSON.parse(row.details) : []) {
+  const questions = details.length ? details.map(d => d.question) : list.map(([q]) => q);
+  return { student, day, version: row?.version ?? 0, label: tracks[student], questions,
+    submitted: row?.submitted ?? null, score: row?.score ?? null, total: questions.length,
     answers: details.map(d => d.answer), marks: details.map(d => d.correct) };
+}
+
+async function activeFor(db, student, day) {
+  const [row,plan] = await Promise.all([latest(db,student,day),planFor(db,student,day)]);
+  // Once submitted, grade retries against the original questions and answers.
+  const list = row?.details ? JSON.parse(row.details).map(d => [d.question,d.expected])
+    : exercises(student,day,row?.version ?? 0,plan);
+  return {active:safeRow(student,day,row,list),list};
 }
 
 async function payload(request) {
@@ -86,11 +89,29 @@ export async function handleApi(request, db, now = new Date(), keys = access) {
       const {results} = await db.prepare(
         'SELECT student, day, version, submitted, score, details FROM daily WHERE submitted IS NOT NULL ORDER BY day DESC, submitted DESC LIMIT 60'
       ).all();
-      const today = await Promise.all(Object.keys(tracks).map(async s => safeRow(s, day, await latest(db,s,day))));
-      const history = results.filter(r => isStudent(r.student)).map(r => ({
-        ...safeRow(r.student,r.day,r), details:JSON.parse(r.details),
-      }));
-      return asJSON({day, today, history});
+      const from = followingDay(day);
+      const students = Object.keys(tracks);
+      const today = await Promise.all(students.map(async s => (await activeFor(db,s,day)).active));
+      const plans = await Promise.all(students.map(async student => ({
+        student, label:tracks[student], ...(await planFor(db,student,from) ?? defaultPlan(student)),
+      })));
+      const history = results.filter(r => isStudent(r.student)).map(r => {
+        const details = JSON.parse(r.details);
+        return {...safeRow(r.student,r.day,r,[],details),details};
+      });
+      return asJSON({day, today, history, practice:{from,plans,levels,topics,max:MAX_QUESTIONS}});
+    }
+    if (pathname === '/api/parent/practice' && method === 'POST') {
+      const body = await payload(request);
+      const plan = validatePlan(body);
+      if (!plan || !isStudent(body.student)) {
+        return asJSON({error:'בחרו רמה, כמות של 1 עד '+MAX_QUESTIONS+' ולפחות נושא אחד. הכמות צריכה להספיק לכל הנושאים שנבחרו.'},400);
+      }
+      const from = followingDay(day);
+      await db.prepare(
+        'INSERT INTO practice_plans (student,starts,plan) VALUES (?,?,?) ON CONFLICT(student,starts) DO UPDATE SET plan=excluded.plan'
+      ).bind(body.student,from,JSON.stringify(plan)).run();
+      return asJSON({ok:true,from,plan});
     }
     if (pathname === '/api/new-set' && method === 'POST') {
       const body = await payload(request);
@@ -106,8 +127,7 @@ export async function handleApi(request, db, now = new Date(), keys = access) {
   if (pathname.startsWith('/api/parent') || pathname === '/api/new-set') {
     return asJSON({error:'זה מסך להורים בלבד.'},403);
   }
-  const row = await latest(db,id,day);
-  const active = safeRow(id, day, row);
+  const {active,list} = await activeFor(db,id,day);
   if (pathname === '/api/today' && method === 'GET') return asJSON(active);
   if (!['/api/check','/api/submit'].includes(pathname) || method !== 'POST') {
     return asJSON({error:'הפעולה לא זמינה.'},404);
@@ -116,7 +136,6 @@ export async function handleApi(request, db, now = new Date(), keys = access) {
   if (!body || body.day !== day || body.version !== active.version) {
     return asJSON({error:'יש סט חדש. פתחו מחדש את הקישור כדי לקבל אותו.'},409);
   }
-  const list = exercises(id,day,active.version);
   if (pathname === '/api/check') {
     if (!Number.isInteger(body.index) || !list[body.index] || !isAnswer(body.answer)) {
       return asJSON({error:'תשובה לא תקינה.'},400);
@@ -137,7 +156,7 @@ export async function handleApi(request, db, now = new Date(), keys = access) {
      ON CONFLICT(student,day,version) DO UPDATE SET submitted=excluded.submitted, score=excluded.score, details=excluded.details
      WHERE daily.score IS NULL OR daily.score < ?`
   ).bind(id,day,active.version,now.toISOString(),score,JSON.stringify(details),id,day,active.version,list.length).run();
-  const saved = safeRow(id,day,await latest(db,id,day));
+  const saved = safeRow(id,day,await latest(db,id,day),list);
   if (saved.version !== active.version) return asJSON({error:'יש סט חדש. פתחו מחדש את הקישור.'},409);
   return asJSON(saved);
 }

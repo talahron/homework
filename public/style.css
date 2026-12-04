@@ -18,3 +18,12 @@ article ul{padding-inline-start:1.3rem;margin:.4rem 0}
 .status{min-height:1.5rem}
 details{border-top:1px solid #c9e2d3;padding:.75rem 0}
 summary{cursor:pointer;font-weight:650}
+
+.practice-form { display:grid; gap:.7rem; margin-top:.75rem }
+.practice-form label { display:flex; min-height:2rem; align-items:center; gap:.5rem; justify-content:space-between }
+.practice-form input[type=number], .practice-form select { width:7rem; max-width:50%; font:inherit }
+.practice-form select { padding:.4rem; border:1px solid #8795aa; border-radius:.5rem }
+.practice-form fieldset { display:flex; flex-wrap:wrap; gap:.25rem .75rem; min-width:0; border:1px solid #b4c2d3; border-radius:.5rem }
+.practice-form fieldset label { justify-content:flex-start; margin:0; padding:.1rem; border:0; background:none }
+.practice-form input[type=checkbox] { width:1.15rem; min-width:1.15rem; height:1.15rem; padding:0 }
+.practice-form p:empty { display:none }
