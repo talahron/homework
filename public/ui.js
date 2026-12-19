@@ -82,7 +82,6 @@ function speakWord(word, index, status) {
 }
 function englishSection(form, words) {
   add('h2','אנגלית',form);
-  add('p','לחצו על כל תמונה כדי לשמוע את המילה באנגלית. אפשר לשמוע שוב ושוב עד שאתם מוכנים.',form);
   const grid=add('div','',form);
   grid.className='english-grid';
   const status=add('p','',form);
@@ -131,31 +130,32 @@ function speakQuestion(reading, status, clip) {
   playingAudio.play().catch(fallback);
 }
 function readingSection(form, reading, draftKey) {
-  add('h2','קריאה והבנת הנקרא',form);
-  add('p','קראו לאט את הקטע. כשתהיו מוכנים, לחצו כדי לשמוע את השאלה וכתבו את התשובה.',form);
+  add('h2','שפה',form);
   const card=add('div','',form);
   card.className='reading-card';
-  add('h3',reading.title,card);
   add('p',reading.passage,card).className='reading-passage';
-  const speak=add('button','🔊 סיימתי לקרוא, השמע את השאלה',form);
+  const speak=add('button','שאלה',form);
   speak.type='button';
+  speak.className='question-button';
+  speak.setAttribute('aria-label','השמעת השאלה');
   const question=add('p',reading.question,form);
   question.className='reading-question';
   const status=add('p','',form);
   status.setAttribute('role','status');
   const row=add('div','',form);
-  const label=add('label','התשובה שלי',row);
+  const label=add('label','',row);
   label.className='reading-label';
   const input=add('textarea','',label);
   Object.assign(input,{rows:3,maxLength:500,required:true,inputMode:'text'});
   input.lang='he';
+  input.setAttribute('aria-label','התשובה שלי');
   input.autocomplete='off';
   const draft=readDraft(draftKey);
   input.value=typeof draft==='string' ? draft : (reading.response ?? '');
   const reveal=()=>{
     question.hidden=false;
     row.hidden=false;
-    speak.textContent='🔊 השמע את השאלה שוב';
+    speak.setAttribute('aria-label','השמעת השאלה שוב');
   };
   if (input.value) reveal();
   else { question.hidden=true; row.hidden=true; }
@@ -173,8 +173,7 @@ async function studentView() {
   const stamp = {day:work.day,version:work.version};
   const key = [work.student,work.day,work.version].join(':');
   const savedDraft = readDraft(key);
-  heading(work.label,work.day);
-  add('p','מקלידים תשובה, מקבלים ✓ או ✕, ובסיום שולחים להורים.');
+  document.title=work.label+' | שיעורי בית';
   const form = add('form','');
   add('h2','חשבון',form);
   const controls = work.questions.map((question,index) => {
@@ -213,8 +212,13 @@ async function studentView() {
   });
   if (work.english?.length) englishSection(form,work.english);
   const reading = work.reading ? readingSection(form,work.reading,key+':reading') : null;
-  const button = add('button','סיימתי! הגשת שיעורי הבית',form);
-  const status = add('p','',form);
+  const submitArea=add('div','',form);
+  submitArea.className='submit-area';
+  const button = add('button','סיימתי',submitArea);
+  button.className='finish-button';
+  button.setAttribute('aria-label','סיימתי, הגשת שיעורי הבית');
+  const status = add('p','',submitArea);
+  status.className='submit-status';
   status.setAttribute('role','status');
   let outOfDate = false;
   function stale() {
@@ -227,8 +231,8 @@ async function studentView() {
   function renderResult(result) {
     if (!result.submitted) return;
     const done = result.score === result.total;
-    status.textContent = done ? 'כל התשובות בחשבון נכונות! שיעורי הבית נשמרו בלוח ההורים.' :
-      'נשמר: '+result.score+' מתוך '+result.total+' נכונות. אפשר לתקן ולשלוח שוב.';
+    status.textContent = '✓';
+    status.setAttribute('aria-label',done ? 'כל התשובות בחשבון נכונות. שיעורי הבית נשמרו בלוח ההורים.' : 'נשמר. '+result.score+' מתוך '+result.total+' נכונות. אפשר לתקן ולשלוח שוב.');
     if (done) {
       for (const [i,{input,show}] of controls.entries()) {
         input.value = result.answers[i];
@@ -240,10 +244,6 @@ async function studentView() {
     }
   }
   renderResult(work);
-  const homeHelp = add('details','');
-  add('summary','איך מוסיפים אייקון למסך הבית?',homeHelp);
-  add('p','באנדרואיד: פתחו את הדף הזה ב-Chrome. בתפריט ⋮ בחרו ״הוספה למסך הבית״ ואז ״יצירת קיצור דרך״.', homeHelp);
-  add('p','באייפון: פתחו את הדף הזה ב-Safari. בחרו ״שיתוף״ ואז ״הוספה למסך הבית״. אם מופיעה ״פתיחה כיישום אינטרנט״, השאירו אותה כבויה כדי ליצור קיצור לקישור הזה.', homeHelp);
   const reloadOnNewDay = () => {
     if (!document.hidden && todayInIsrael.format(new Date()) !== work.day) location.reload();
   };
@@ -261,7 +261,8 @@ async function studentView() {
     if (reading) reading.input.disabled=true;
     controls.forEach(c=>{c.stopCheck(); c.input.disabled=true;});
     button.disabled = true;
-    status.textContent = 'שומר את התוצאות…';
+    status.textContent = '…';
+    status.setAttribute('aria-label','שומר את התוצאות');
     try {
       const result = await api('submit',{...stamp,answers:controls.map(c=>c.input.valueAsNumber),readingAnswer:reading?.input.value});
       result.marks.forEach((correct,i)=>controls[i].show(correct));
@@ -424,6 +425,6 @@ try {
   } else {
     document.querySelector('#home').href=location.pathname+location.search+location.hash;
     if (parent) await parentView();
-    else await studentView();
+    else { document.body.classList.add('student-page'); await studentView(); }
   }
 } catch (err) { add('p',err.message); }
