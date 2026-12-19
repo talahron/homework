@@ -48,6 +48,14 @@ function writeDraft(key, answers) {
 let playingAudio;
 let utterance;
 let speechSerial=0;
+const RECORDING_RATE=0.75;
+const DEVICE_VOICE_RATE=0.65;
+function slowRecording(clip) {
+  const audio=new Audio('data:audio/mpeg;base64,'+clip);
+  audio.playbackRate=RECORDING_RATE;
+  audio.preservesPitch=true;
+  return audio;
+}
 function speakWord(word, index, status) {
   const serial=++speechSerial;
   if (playingAudio) { playingAudio.pause(); playingAudio=null; }
@@ -57,7 +65,7 @@ function speakWord(word, index, status) {
     if (serial!==speechSerial) return;
     const clip=audioClips[index];
     if (!clip) { status.textContent='לא הצלחנו להשמיע. נסו שוב.'; return; }
-    playingAudio=new Audio('data:audio/mpeg;base64,'+clip);
+    playingAudio=slowRecording(clip);
     playingAudio.play().catch(()=>{ if(serial===speechSerial) status.textContent='לא הצלחנו להשמיע. נסו שוב.'; });
   };
   // Prefer an installed English voice; the bundled offline recording is reliable
@@ -68,7 +76,7 @@ function speakWord(word, index, status) {
   utterance=new SpeechSynthesisUtterance(word);
   utterance.voice=voice;
   utterance.lang=voice.lang;
-  utterance.rate=0.82;
+  utterance.rate=DEVICE_VOICE_RATE;
   utterance.onerror=fallback;
   synth.speak(utterance);
 }
@@ -113,13 +121,13 @@ function speakQuestion(reading, status, clip) {
     utterance=new SpeechSynthesisUtterance(reading.question);
     utterance.voice=voice;
     utterance.lang=voice.lang;
-    utterance.rate=0.85;
+    utterance.rate=DEVICE_VOICE_RATE;
     utterance.onerror=fail;
     synth.speak(utterance);
   };
   // Prefer a bundled clip: no external request, no device language setup.
   if (!clip) { fallback(); return; }
-  playingAudio=new Audio('data:audio/mpeg;base64,'+clip);
+  playingAudio=slowRecording(clip);
   playingAudio.play().catch(fallback);
 }
 function readingSection(form, reading, draftKey) {
