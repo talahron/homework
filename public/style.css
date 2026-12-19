@@ -50,7 +50,9 @@ summary{cursor:pointer;font-weight:650}
 .student-page #screen{margin-top:0}
 .student-page form>h2{text-align:center;font-size:clamp(1.8rem,8vw,2.3rem);font-weight:800;margin:0 0 1rem;line-height:1.3;color:#14524a}
 .student-page form>h2:not(:first-child){border-top:2px solid #9dbdaf;margin-top:2rem;padding-top:1.2rem}
-.student-page form>label{font-size:1.2rem}
+.student-page form>label{font-size:1.2rem;direction:ltr}
+.student-page form>label>bdi{text-align:right}
+.student-page form>label>input{direction:ltr}
 .student-page .reading-card{padding:.9rem}
 .student-page .reading-passage{font-size:clamp(1.25rem,5.7vw,1.55rem)}
 .student-page .reading-question{text-align:center;font-size:1.3rem}
