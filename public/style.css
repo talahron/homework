@@ -36,3 +36,11 @@ summary{cursor:pointer;font-weight:650}
 .english-picture-button:focus-visible{outline:3px solid #2879c9;outline-offset:2px}
 .english-picture{display:block;width:100%;aspect-ratio:1;background-image:url('/english-pictures.webp');background-size:1000% 1200%;background-repeat:no-repeat}
 .english-speaker{position:absolute;bottom:.1rem;right:.2rem;font-size:1rem}
+
+.reading-card{background:#f6fbf8;border:1px solid #c9e2d3;border-radius:1rem;padding:1rem;margin:.7rem 0;overflow-wrap:anywhere}
+.reading-card h3{margin:0 0 .4rem;font-size:1.25rem}
+.reading-passage{font-size:clamp(1.2rem,5vw,1.55rem);line-height:2.05;white-space:pre-line;margin:0}
+.reading-question{font-size:1.15rem;font-weight:650}
+.reading-label{display:block;padding:.6rem 0}
+.reading-label textarea{display:block;width:100%;margin-top:.4rem;font:inherit;font-size:1.1rem;line-height:1.6;resize:vertical;padding:.65rem;border:1px solid #75968e;border-radius:.5rem}
+.reading-response{white-space:pre-wrap;overflow-wrap:anywhere}

@@ -330,3 +330,13 @@ Apache-2.0 full license:
    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
    See the License for the specific language governing permissions and
    limitations under the License.
+
+## Hebrew reading question audio
+Original reading questions are synthesized offline with Piper TTS 1.9.2
+(https://github.com/OHF-Voice/piper1-gpl) and its he_IL-saspeech-medium voice
+(https://huggingface.co/rhasspy/piper-voices/tree/main/he/he_IL/saspeech/medium).
+No model weights, dataset recordings or engine code are distributed here.
+SASPEECH (OpenSLR 134, https://www.openslr.org/134/) is licensed for
+non-commercial uses, subject to its terms. The family homework application is
+non-commercial. Copyright in the source dataset belongs to the Israeli Public
+Broadcast Corporation; neither IPBC nor the speaker endorses this application.

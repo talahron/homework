@@ -22,6 +22,7 @@ const files = new Map([
   ['/homework-icon.png', ['homework-icon.png', 'image/png']],
   ['/english-pictures.webp', ['english-pictures.webp', 'image/webp']],
   ['/english-audio.js', ['english-audio.js', 'text/javascript; charset=utf-8']],
+  ...['easy','medium','hard'].map(level=>['/reading-audio-'+level+'.js', ['reading-audio-'+level+'.js','text/javascript; charset=utf-8']]),
   ['/ui.js', ['ui.js', 'text/javascript; charset=utf-8']],
 ]);
 const server = createServer(async (req, res) => {
@@ -34,7 +35,7 @@ const server = createServer(async (req, res) => {
       if (req.method !== 'GET' && req.method !== 'HEAD') {
         for await (const part of req) {
           bytes += part.length;
-          if (bytes > 2048) { res.writeHead(413).end(); return; }
+          if (bytes > 4096) { res.writeHead(413).end(); return; }
           parts.push(part);
         }
       }

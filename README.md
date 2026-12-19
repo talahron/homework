@@ -1,11 +1,11 @@
 # Homework / תרגול חשבון בבית
 
-A mobile-first Hebrew RTL app for daily math and English practice and a shared parent dashboard.
+A mobile-first Hebrew RTL app for daily math, English and reading practice and a shared parent dashboard.
 There are two levels. Each opens using the same personal bookmark every day;
 a new set starts at midnight in Israel. Answers are graded in the Worker.
 Parents see today's status and the 60 most recent completed submissions, can review
 answers, and can issue another set without removing the previous submission.
-Drafts stay on the current device until submitted. No reading exercises, paid APIs or accounts.
+Drafts stay on the current device until submitted. No paid APIs or accounts.
 
 ## Link access
 The family receives private, role-specific links separately. The random keys are
@@ -54,3 +54,38 @@ alongside math; old submissions are read without modification.
 
 Artwork: rasterized Noto Color Emoji glyphs (Google, Noto Emoji project,
 https://github.com/googlefonts/noto-emoji), see THIRD_PARTY_NOTICES.md.
+
+## Reading comprehension
+
+After English, each child reads an original Hebrew passage, taps to hear the
+question, and types an answer (no microphone or speech-recognition interface).
+The single homework submit stores the passage, question and written answer
+with the existing math and English submission. No automatic grading of written
+answers: parents can review the response and a reference answer in history.
+Parent reading level is independent of math and applies tomorrow in Israel.
+Default: easy for Yuval, medium for Shaked. Renewing today's math set keeps
+today's passage. Earlier submitted records are not retroactively changed.
+
+Reading selection is deterministic by date and level over the curated
+`reading-bank.mjs` dataset. No runtime AI calls, model credentials, new data store
+or subscription. Add reviewed items with unique stable IDs; retain existing
+order and IDs. After the initial bank's rotation, passages repeat until more
+items are added. See the reading content guide for difficulty and sources.
+The question audio is synthesized offline at build time (Piper Hebrew);
+the small bundled clips play on the same page, with device Hebrew TTS as
+fallback. The app never requests microphone access. System keyboard dictation
+is controlled by the phone's keyboard/accessibility settings, not a website.
+
+
+To update the question clips once after editing the bank, install the optional
+local Piper TTS (1.9.2) package, ffmpeg and compatible Hebrew ONNX voice (see
+THIRD_PARTY_NOTICES.md) on a development computer. Then run:
+
+```bash
+for level in easy medium hard; do
+  node --input-type=module -e "import {READING_BANK} from './reading-bank.mjs'; console.log(JSON.stringify({[process.argv[1]]:READING_BANK[process.argv[1]]}))" "$level" \
+  | python scripts/render-reading-audio.py /path/to/hebrew.onnx > public/reading-audio-$level.js
+done
+```
+
+These tools are never installed or executed on the Cloudflare Worker.

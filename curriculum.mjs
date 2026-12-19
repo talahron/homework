@@ -1,4 +1,5 @@
 import {DEFAULT_ENGLISH_WORDS, MAX_ENGLISH_WORDS} from './vocabulary.mjs';
+import {defaultReadingLevel, READING_LEVELS} from './reading.mjs';
 const termRanges = {
   easy: {max: 20, factor: [2, 7], quotient: [2, 10]},
   medium: {max: 100, factor: [2, 12], quotient: [2, 12]},
@@ -35,7 +36,7 @@ const defaults = {
   beginner: {count:3, level:'easy', topics:['addition','subtraction','missing']},
   advanced: {count:4, level:'medium', topics:['multiplication','division','addition','subtraction']},
 };
-export const defaultPlan = student => ({...defaults[student], englishCount:DEFAULT_ENGLISH_WORDS});
+export const defaultPlan = student => ({...defaults[student], englishCount:DEFAULT_ENGLISH_WORDS, readingLevel:defaultReadingLevel(student)});
 
 export function validatePlan(plan) {
   if (!plan || !Number.isInteger(plan.count) || plan.count < 1 || plan.count > MAX_QUESTIONS
@@ -44,7 +45,9 @@ export function validatePlan(plan) {
     || new Set(plan.topics).size !== plan.topics.length || plan.count < plan.topics.length) return null;
   const englishCount = plan.englishCount ?? DEFAULT_ENGLISH_WORDS;
   if (!Number.isInteger(englishCount) || englishCount < 0 || englishCount > MAX_ENGLISH_WORDS) return null;
-  return {count:plan.count, level:plan.level, topics:plan.topics, englishCount};
+  const readingLevel = plan.readingLevel ?? defaultReadingLevel(plan.student);
+  if (!Object.hasOwn(READING_LEVELS, readingLevel)) return null;
+  return {count:plan.count, level:plan.level, topics:plan.topics, englishCount, readingLevel};
 }
 
 function randomSource(parts) {

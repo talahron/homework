@@ -1,6 +1,7 @@
 import { access } from './access.mjs';
 import { defaultPlan, exercises, levels, MAX_QUESTIONS, topics, validatePlan } from './curriculum.mjs';
 import {englishWords, DEFAULT_ENGLISH_WORDS, MAX_ENGLISH_WORDS} from './vocabulary.mjs';
+import {readingFor, publicReading, MAX_READING_ANSWER, READING_LEVELS, defaultReadingLevel} from './reading.mjs';
 export { exercises };
 
 const plansSchema = 'CREATE TABLE IF NOT EXISTS practice_plans (student TEXT NOT NULL, starts TEXT NOT NULL, plan TEXT NOT NULL, PRIMARY KEY(student, starts))';
@@ -45,18 +46,19 @@ async function planFor(db, student, day) {
   return row ? JSON.parse(row.plan) : null;
 }
 
-// Legacy submissions contain an array; new submissions store a snapshot of both sections.
+// Older snapshots have math only, or math and English. Never add new sections retroactively.
 function submission(row) {
   const saved = row?.details ? JSON.parse(row.details) : null;
   return Array.isArray(saved) ? {math:saved,english:[]} : saved;
 }
-function safeRow(student, day, row, list, english = []) {
+function safeRow(student, day, row, list, english = [], reading = null) {
   const saved = submission(row);
   const details = saved?.math ?? [];
   const questions = details.length ? details.map(d => d.question) : list.map(([q]) => q);
   return { student, day, version: row?.version ?? 0, label: tracks[student], questions,
     submitted: row?.submitted ?? null, score: row?.score ?? null, total: questions.length,
-    answers: details.map(d => d.answer), marks: details.map(d => d.correct), english:saved?.english ?? english };
+    answers: details.map(d => d.answer), marks: details.map(d => d.correct), english:saved ? (saved.english ?? []) : english,
+    reading:publicReading(saved ? saved.reading : reading) };
 }
 
 async function activeFor(db, student, day) {
@@ -64,7 +66,8 @@ async function activeFor(db, student, day) {
   // Once submitted, grade retries against the original questions and answers.
   const list = row?.details ? submission(row).math.map(d => [d.question,d.expected])
     : exercises(student,day,row?.version ?? 0,plan);
-  return {active:safeRow(student,day,row,list,englishWords(day,plan?.englishCount ?? DEFAULT_ENGLISH_WORDS)),list};
+  const reading = row?.details ? submission(row).reading ?? null : readingFor(day,plan?.readingLevel ?? defaultReadingLevel(student));
+  return {active:safeRow(student,day,row,list,englishWords(day,plan?.englishCount ?? DEFAULT_ENGLISH_WORDS),reading),list,reading};
 }
 
 async function payload(request) {
@@ -77,7 +80,7 @@ async function payload(request) {
       const {done, value} = await reader.read();
       if (done) break;
       n += value.byteLength;
-      if (n > 2048) { await reader.cancel(); return null; }
+      if (n > 4096) { await reader.cancel(); return null; }
       text += decoder.decode(value,{stream:true});
     }
     return JSON.parse(text + decoder.decode());
@@ -105,15 +108,15 @@ export async function handleApi(request, db, now = new Date(), keys = access) {
       })));
       const history = results.filter(r => isStudent(r.student)).map(r => {
         const details = submission(r).math;
-        return {...safeRow(r.student,r.day,r,[]),details};
+        return {...safeRow(r.student,r.day,r,[]),details,reading:submission(r).reading ?? null};
       });
-      return asJSON({day, today, history, practice:{from,plans,levels,topics,max:MAX_QUESTIONS,englishMax:MAX_ENGLISH_WORDS}});
+      return asJSON({day, today, history, practice:{from,plans,levels,topics,max:MAX_QUESTIONS,englishMax:MAX_ENGLISH_WORDS,readingLevels:READING_LEVELS}});
     }
     if (pathname === '/api/parent/practice' && method === 'POST') {
       const body = await payload(request);
       const plan = validatePlan(body);
       if (!plan || !isStudent(body.student)) {
-        return asJSON({error:'בחרו רמה, כמות של 1 עד '+MAX_QUESTIONS+' ולפחות נושא אחד. מספר התמונות באנגלית בין 0 ל-10. הכמות צריכה להספיק לכל הנושאים שנבחרו.'},400);
+        return asJSON({error:'בחרו רמה, כמות של 1 עד '+MAX_QUESTIONS+' ולפחות נושא אחד. מספר התמונות באנגלית בין 0 ל-10. בחרו גם רמת קריאה תקינה. הכמות צריכה להספיק לכל הנושאים שנבחרו.'},400);
       }
       const from = followingDay(day);
       await db.prepare(
@@ -135,7 +138,7 @@ export async function handleApi(request, db, now = new Date(), keys = access) {
   if (pathname.startsWith('/api/parent') || pathname === '/api/new-set') {
     return asJSON({error:'זה מסך להורים בלבד.'},403);
   }
-  const {active,list} = await activeFor(db,id,day);
+  const {active,list,reading} = await activeFor(db,id,day);
   if (pathname === '/api/today' && method === 'GET') return asJSON(active);
   if (!['/api/check','/api/submit'].includes(pathname) || method !== 'POST') {
     return asJSON({error:'הפעולה לא זמינה.'},404);
@@ -154,6 +157,10 @@ export async function handleApi(request, db, now = new Date(), keys = access) {
     return asJSON({error:'יש למלא מספר שלם בכל תרגיל.'},400);
   }
   if (active.score === list.length) return asJSON(active);
+  const response = typeof body.readingAnswer === 'string' ? body.readingAnswer.trim() : '';
+  if (reading && (!response || response.length > MAX_READING_ANSWER)) {
+    return asJSON({error:'יש להקליד תשובה לשאלת הבנת הנקרא (עד ' + MAX_READING_ANSWER + ' תווים).'},400);
+  }
   const details = list.map(([question,expected],index) => ({
     question, expected, answer:body.answers[index], correct:body.answers[index] === expected,
   }));
@@ -163,7 +170,7 @@ export async function handleApi(request, db, now = new Date(), keys = access) {
      SELECT ?,?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM daily WHERE student=? AND day=? AND version>?)
      ON CONFLICT(student,day,version) DO UPDATE SET submitted=excluded.submitted, score=excluded.score, details=excluded.details
      WHERE daily.score IS NULL OR daily.score < ?`
-  ).bind(id,day,active.version,now.toISOString(),score,JSON.stringify({math:details,english:active.english}),id,day,active.version,list.length).run();
+  ).bind(id,day,active.version,now.toISOString(),score,JSON.stringify({math:details,english:active.english,reading:reading ? {...reading,response} : null}),id,day,active.version,list.length).run();
   const saved = safeRow(id,day,await latest(db,id,day),list);
   if (saved.version !== active.version) return asJSON({error:'יש סט חדש. פתחו מחדש את הקישור.'},409);
   return asJSON(saved);
