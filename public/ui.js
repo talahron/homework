@@ -1,3 +1,4 @@
+import {audioClips} from './english-audio.js';
 const root = document.querySelector('#screen');
 const token = new URLSearchParams(location.hash.slice(1)).get('key');
 const params = new URLSearchParams(location.search);
@@ -39,6 +40,57 @@ function readDraft(key) {
 function writeDraft(key, answers) {
   try { localStorage.setItem(key, JSON.stringify(answers)); } catch { /* storage may be disabled */ }
 }
+let playingAudio;
+let utterance;
+let speechSerial=0;
+function speakWord(word, index, status) {
+  const serial=++speechSerial;
+  if (playingAudio) { playingAudio.pause(); playingAudio=null; }
+  const synth=window.speechSynthesis;
+  if (synth) synth.cancel();
+  const fallback=()=>{
+    if (serial!==speechSerial) return;
+    const clip=audioClips[index];
+    if (!clip) { status.textContent='לא הצלחנו להשמיע. נסו שוב.'; return; }
+    playingAudio=new Audio('data:audio/mpeg;base64,'+clip);
+    playingAudio.play().catch(()=>{ if(serial===speechSerial) status.textContent='לא הצלחנו להשמיע. נסו שוב.'; });
+  };
+  // Prefer an installed English voice; the bundled offline recording is reliable
+  // even when speech synthesis is unavailable on this phone.
+  const voice=synth?.getVoices().find(v=>v.lang.toLowerCase().startsWith('en') && v.localService);
+  status.textContent='';
+  if (!voice || !window.SpeechSynthesisUtterance) { fallback(); return; }
+  utterance=new SpeechSynthesisUtterance(word);
+  utterance.voice=voice;
+  utterance.lang=voice.lang;
+  utterance.rate=0.82;
+  utterance.onerror=fallback;
+  synth.speak(utterance);
+}
+function englishSection(form, words) {
+  add('h2','אנגלית',form);
+  add('p','לחצו על כל תמונה כדי לשמוע את המילה באנגלית. אפשר לשמוע שוב ושוב עד שאתם מוכנים.',form);
+  const grid=add('div','',form);
+  grid.className='english-grid';
+  const status=add('p','',form);
+  status.setAttribute('role','status');
+  for (const {word,hebrew,index} of words) {
+    const card=add('div','',grid);
+    card.className='english-card';
+    const button=add('button','',card);
+    button.type='button';
+    button.className='english-picture-button';
+    button.setAttribute('aria-label','השמעת המילה '+word+' — '+hebrew);
+    const picture=add('span','',button);
+    picture.className='english-picture';
+    picture.style.backgroundPosition=(index%10)*100/9+'% '+Math.floor(index/10)*100/11+'%';
+    picture.setAttribute('aria-hidden','true');
+    add('span','🔊',button).className='english-speaker';
+    button.onclick=()=>speakWord(word,index,status);
+    const en=add('strong',word,card); en.dir='ltr'; en.lang='en';
+    add('span',hebrew,card);
+  }
+}
 async function studentView() {
   const work = await api('today');
   const stamp = {day:work.day,version:work.version};
@@ -47,6 +99,7 @@ async function studentView() {
   heading(work.label,work.day);
   add('p','מקלידים תשובה, מקבלים ✓ או ✕, ובסיום שולחים להורים.');
   const form = add('form','');
+  add('h2','חשבון',form);
   const controls = work.questions.map((question,index) => {
     const row = add('label','',form);
     add('bdi', question, row).dir = 'ltr';
@@ -81,7 +134,8 @@ async function studentView() {
     });
     return {input,show,stopCheck() { ++serial; clearTimeout(timer); }};
   });
-  const button = add('button','שליחת תוצאות',form);
+  if (work.english?.length) englishSection(form,work.english);
+  const button = add('button','סיימתי! הגשת שיעורי הבית',form);
   const status = add('p','',form);
   status.setAttribute('role','status');
   let outOfDate = false;
@@ -145,6 +199,9 @@ function practiceForm(container, catalog, initial) {
   const amountRow = add('label','מספר תרגילים',form);
   const count = add('input','',amountRow);
   Object.assign(count,{type:'number',min:1,max:catalog.max,step:1,required:true,inputMode:'numeric'});
+  const englishRow = add('label','מספר תמונות באנגלית',form);
+  const englishCount = add('input','',englishRow);
+  Object.assign(englishCount,{type:'number',min:0,max:catalog.englishMax,step:1,required:true,inputMode:'numeric'});
   const levelRow = add('label','רמה',form);
   const level = add('select','',levelRow);
   for (const [value,label] of Object.entries(catalog.levels)) add('option',label,level).value=value;
@@ -165,6 +222,7 @@ function practiceForm(container, catalog, initial) {
     from.textContent = 'השינויים יחולו מהסט של '+formatDay(date)+'. הסט של היום לא משתנה.';
     if (dirty || form.contains(document.activeElement)) return;
     count.value=current.count;
+    englishCount.value=current.englishCount ?? 5;
     level.value=current.level;
     for (const [key,checkbox] of checks) checkbox.checked=current.topics.includes(key);
   };
@@ -177,11 +235,11 @@ function practiceForm(container, catalog, initial) {
       status.textContent='בחרו לפחות נושא אחד. מספר התרגילים צריך להספיק לכל הנושאים שנבחרו.';
       return;
     }
-    const controls=[count,level,...checks.map(([,checkbox])=>checkbox),save];
+    const controls=[count,englishCount,level,...checks.map(([,checkbox])=>checkbox),save];
     controls.forEach(control=>{control.disabled=true;});
     status.textContent='שומר…';
     try {
-      const result=await api('parent/practice',{student:initial.student,count:count.valueAsNumber,level:level.value,topics});
+      const result=await api('parent/practice',{student:initial.student,count:count.valueAsNumber,englishCount:englishCount.valueAsNumber,level:level.value,topics});
       dirty=false;
       update(result.from,result.plan);
       status.textContent='נשמר. ההגדרות ייכנסו לתוקף ב-'+formatDay(result.from)+'.';
@@ -215,6 +273,7 @@ async function parentView() {
         const card=add('article','',today);
         add('h2',row.label,card);
         add('p',row.score === null ? 'טרם הוגש' : row.score===row.total ? 'הושלם ✓' : row.score+' מתוך '+row.total+' נכונות',card);
+        if (row.english?.length) add('p','אנגלית: '+row.english.length+' מילים'+(row.submitted?' · הוגש ✓':' · טרם הוגש'),card);
         const retry=add('button','סט חדש ל'+row.label,card);
         retry.onclick=async()=>{
           if (!window.confirm('להחליף את הסט של היום? הגשות קודמות יישארו בהיסטוריה.')) return;
@@ -238,6 +297,7 @@ async function parentView() {
       for (const row of data.history) {
         const details=add('details','',history);
         add('summary',row.label+' | '+formatDay(row.day)+' '+time.format(new Date(row.submitted))+' | '+row.score+' מתוך '+row.total,details);
+        if (row.english?.length) add('p','אנגלית הוגשה: '+row.english.map(w=>w.word+' ('+w.hebrew+')').join(', '),details);
         const list=add('ul','',details);
         for (const q of row.details) {
           const li=add('li','',list);
@@ -256,7 +316,7 @@ async function parentView() {
 
 try {
   if (!token) {
-    add('h1','תרגול חשבון יומי');
+    add('h1','שיעורי בית יומיים');
     add('p','פתחו את הקישור האישי שקיבלתם כדי להגיע לתרגול או ללוח ההורים.');
   } else {
     document.querySelector('#home').href=location.pathname+location.search+location.hash;

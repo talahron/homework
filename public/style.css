@@ -27,3 +27,12 @@ summary{cursor:pointer;font-weight:650}
 .practice-form fieldset label { justify-content:flex-start; margin:0; padding:.1rem; border:0; background:none }
 .practice-form input[type=checkbox] { width:1.15rem; min-width:1.15rem; height:1.15rem; padding:0 }
 .practice-form p:empty { display:none }
+
+.english-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.7rem;margin:1rem 0}
+.english-card{display:flex;flex-direction:column;align-items:center;text-align:center;border:1px solid #c9e2d3;border-radius:1rem;background:#f6fbf8;padding:.5rem;min-width:0}
+.english-card strong{font-size:1.25rem;color:#142e30}
+.english-picture-button{position:relative;background:white;color:#176350;border:1px solid #c9e2d3;width:100%;max-width:150px;padding:.4rem;margin:0 0 .35rem;display:block;touch-action:manipulation}
+.english-picture-button:active{background:#d7f2e5}
+.english-picture-button:focus-visible{outline:3px solid #2879c9;outline-offset:2px}
+.english-picture{display:block;width:100%;aspect-ratio:1;background-image:url('/english-pictures.webp');background-size:1000% 1200%;background-repeat:no-repeat}
+.english-speaker{position:absolute;bottom:.1rem;right:.2rem;font-size:1rem}

@@ -20,6 +20,8 @@ const files = new Map([
   ['/style.css', ['style.css', 'text/css; charset=utf-8']],
   ['/homework-icon.svg', ['homework-icon.svg', 'image/svg+xml']],
   ['/homework-icon.png', ['homework-icon.png', 'image/png']],
+  ['/english-pictures.webp', ['english-pictures.webp', 'image/webp']],
+  ['/english-audio.js', ['english-audio.js', 'text/javascript; charset=utf-8']],
   ['/ui.js', ['ui.js', 'text/javascript; charset=utf-8']],
 ]);
 const server = createServer(async (req, res) => {

@@ -1,5 +1,6 @@
 import { access } from './access.mjs';
 import { defaultPlan, exercises, levels, MAX_QUESTIONS, topics, validatePlan } from './curriculum.mjs';
+import {englishWords, DEFAULT_ENGLISH_WORDS, MAX_ENGLISH_WORDS} from './vocabulary.mjs';
 export { exercises };
 
 const plansSchema = 'CREATE TABLE IF NOT EXISTS practice_plans (student TEXT NOT NULL, starts TEXT NOT NULL, plan TEXT NOT NULL, PRIMARY KEY(student, starts))';
@@ -44,19 +45,26 @@ async function planFor(db, student, day) {
   return row ? JSON.parse(row.plan) : null;
 }
 
-function safeRow(student, day, row, list, details = row?.details ? JSON.parse(row.details) : []) {
+// Legacy submissions contain an array; new submissions store a snapshot of both sections.
+function submission(row) {
+  const saved = row?.details ? JSON.parse(row.details) : null;
+  return Array.isArray(saved) ? {math:saved,english:[]} : saved;
+}
+function safeRow(student, day, row, list, english = []) {
+  const saved = submission(row);
+  const details = saved?.math ?? [];
   const questions = details.length ? details.map(d => d.question) : list.map(([q]) => q);
   return { student, day, version: row?.version ?? 0, label: tracks[student], questions,
     submitted: row?.submitted ?? null, score: row?.score ?? null, total: questions.length,
-    answers: details.map(d => d.answer), marks: details.map(d => d.correct) };
+    answers: details.map(d => d.answer), marks: details.map(d => d.correct), english:saved?.english ?? english };
 }
 
 async function activeFor(db, student, day) {
   const [row,plan] = await Promise.all([latest(db,student,day),planFor(db,student,day)]);
   // Once submitted, grade retries against the original questions and answers.
-  const list = row?.details ? JSON.parse(row.details).map(d => [d.question,d.expected])
+  const list = row?.details ? submission(row).math.map(d => [d.question,d.expected])
     : exercises(student,day,row?.version ?? 0,plan);
-  return {active:safeRow(student,day,row,list),list};
+  return {active:safeRow(student,day,row,list,englishWords(day,plan?.englishCount ?? DEFAULT_ENGLISH_WORDS)),list};
 }
 
 async function payload(request) {
@@ -93,19 +101,19 @@ export async function handleApi(request, db, now = new Date(), keys = access) {
       const students = Object.keys(tracks);
       const today = await Promise.all(students.map(async s => (await activeFor(db,s,day)).active));
       const plans = await Promise.all(students.map(async student => ({
-        student, label:tracks[student], ...(await planFor(db,student,from) ?? defaultPlan(student)),
+        student, label:tracks[student], ...defaultPlan(student), ...(await planFor(db,student,from) ?? {}),
       })));
       const history = results.filter(r => isStudent(r.student)).map(r => {
-        const details = JSON.parse(r.details);
-        return {...safeRow(r.student,r.day,r,[],details),details};
+        const details = submission(r).math;
+        return {...safeRow(r.student,r.day,r,[]),details};
       });
-      return asJSON({day, today, history, practice:{from,plans,levels,topics,max:MAX_QUESTIONS}});
+      return asJSON({day, today, history, practice:{from,plans,levels,topics,max:MAX_QUESTIONS,englishMax:MAX_ENGLISH_WORDS}});
     }
     if (pathname === '/api/parent/practice' && method === 'POST') {
       const body = await payload(request);
       const plan = validatePlan(body);
       if (!plan || !isStudent(body.student)) {
-        return asJSON({error:'בחרו רמה, כמות של 1 עד '+MAX_QUESTIONS+' ולפחות נושא אחד. הכמות צריכה להספיק לכל הנושאים שנבחרו.'},400);
+        return asJSON({error:'בחרו רמה, כמות של 1 עד '+MAX_QUESTIONS+' ולפחות נושא אחד. מספר התמונות באנגלית בין 0 ל-10. הכמות צריכה להספיק לכל הנושאים שנבחרו.'},400);
       }
       const from = followingDay(day);
       await db.prepare(
@@ -155,7 +163,7 @@ export async function handleApi(request, db, now = new Date(), keys = access) {
      SELECT ?,?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM daily WHERE student=? AND day=? AND version>?)
      ON CONFLICT(student,day,version) DO UPDATE SET submitted=excluded.submitted, score=excluded.score, details=excluded.details
      WHERE daily.score IS NULL OR daily.score < ?`
-  ).bind(id,day,active.version,now.toISOString(),score,JSON.stringify(details),id,day,active.version,list.length).run();
+  ).bind(id,day,active.version,now.toISOString(),score,JSON.stringify({math:details,english:active.english}),id,day,active.version,list.length).run();
   const saved = safeRow(id,day,await latest(db,id,day),list);
   if (saved.version !== active.version) return asJSON({error:'יש סט חדש. פתחו מחדש את הקישור.'},409);
   return asJSON(saved);

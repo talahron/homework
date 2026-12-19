@@ -119,3 +119,38 @@ test('all supported topic and level combinations produce bounded integer answers
     }
   }
 });
+
+test('English is part of the same daily submission, with independent parent counts and stable history',async()=>{
+  const {send,sqlite}=fixture();
+  const json=async(...args)=>{ const r=await send(...args); assert.equal(r.status,200); return r.json(); };
+  const child=await json('beginner','today');
+  assert.equal(child.english.length,5);
+  assert.equal(new Set(child.english.map(w=>w.word)).size,5);
+  assert(child.english.every(w=>w.hebrew && Number.isInteger(w.index)));
+  assert.deepEqual((await json('beginner','today')).english,child.english);
+  const {day,version}=child;
+  const answers=exercises('beginner',day,version).map(q=>q[1]);
+  await json('beginner','submit',{day,version,answers});
+  let dashboard=await json('parent','parent');
+  assert.deepEqual(dashboard.history[0].english,child.english);
+  const plan={student:'beginner', count:3,level:'easy',topics:['addition'],englishCount:8};
+  assert.equal((await send('parent','parent/practice',{...plan,englishCount:11})).status,400);
+  assert.equal((await send('parent','parent/practice',{...plan,englishCount:-1})).status,400);
+  await json('parent','parent/practice',plan);
+  assert.deepEqual((await json('beginner','today')).english,child.english);
+  let next=await json('beginner','today',undefined,after);
+  assert.equal(next.english.length,8);
+  assert.equal((await json('advanced','today',undefined,after)).english.length,5);
+  await json('parent','new-set',{student:'beginner'},after);
+  assert.deepEqual((await json('beginner','today',undefined,after)).english,next.english);
+  await json('parent','parent/practice',{...plan,englishCount:0},after);
+  assert.equal((await json('beginner','today',undefined,new Date('2026-12-05T22:01:00Z'))).english.length,0);
+  assert.deepEqual((await json('parent','parent')).history[0].english,child.english);
+  // A historic math-only row is still readable.
+  const old=exercises('advanced',day,0).map(([question,expected])=>({question,expected,answer:expected,correct:true}));
+  sqlite.prepare('INSERT INTO daily VALUES (?,?,?,?,?,?)').run('advanced',day,0,before.toISOString(),old.length,JSON.stringify(old));
+  dashboard=await json('parent','parent');
+  assert.deepEqual(dashboard.history.find(r=>r.student==='advanced').english,[]);
+  assert.deepEqual(dashboard.history.find(r=>r.student==='advanced').details,old);
+  sqlite.close();
+});

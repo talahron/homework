@@ -1,11 +1,11 @@
 # Homework / תרגול חשבון בבית
 
-A mobile-first Hebrew RTL app for daily math practice and a shared parent dashboard.
+A mobile-first Hebrew RTL app for daily math and English practice and a shared parent dashboard.
 There are two levels. Each opens using the same personal bookmark every day;
 a new set starts at midnight in Israel. Answers are graded in the Worker.
 Parents see today's status and the 60 most recent completed submissions, can review
 answers, and can issue another set without removing the previous submission.
-Drafts stay on the current device until submitted. No reading, media, AI or accounts.
+Drafts stay on the current device until submitted. No reading exercises, paid APIs or accounts.
 
 ## Link access
 The family receives private, role-specific links separately. The random keys are
@@ -39,3 +39,18 @@ can be saved as a browser shortcut on each phone's home screen.
 Topic labels and generators live together in curriculum.mjs; each generator
 takes a seeded integer picker and the selected level's ranges and returns a
 question and its answer. Adding a topic there also exposes it in the parent UI.
+
+## English picture vocabulary
+The English section is on the same child page after math. Five words by default,
+with illustrated cards, English labels and Hebrew meanings. The parent can
+set 0–10 pictures per child (0 hides the section); like math, settings apply
+tomorrow. Only one submission button covers both sections. English is
+self-reported completion, not a graded quiz. Renewing today's math set keeps
+the day's vocabulary. The bank has 120 common words; the sequence cycles.
+The browser uses a local English speech voice when available, with precomputed
+Flite speech clips as an offline fallback. All assets are served by the Worker
+without external paid services. New submissions store a vocabulary snapshot
+alongside math; old submissions are read without modification.
+
+Artwork: rasterized Noto Color Emoji glyphs (Google, Noto Emoji project,
+https://github.com/googlefonts/noto-emoji), see THIRD_PARTY_NOTICES.md.
