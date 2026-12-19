@@ -11,7 +11,7 @@ const db = {
     return {
       all: async () => ({ results: stmt.all() }),
       run: async () => stmt.run(),
-      bind: (...values) => ({ run: async () => stmt.run(...values), first: async () => stmt.get(...values) ?? null }),
+      bind: (...values) => ({ run: async () => stmt.run(...values), all: async () => ({results:stmt.all(...values)}), first: async () => stmt.get(...values) ?? null }),
     };
   },
 };
@@ -24,6 +24,7 @@ const files = new Map([
   ['/english-audio.js', ['english-audio.js', 'text/javascript; charset=utf-8']],
   ...['easy','medium','hard'].map(level=>['/reading-audio-'+level+'.js', ['reading-audio-'+level+'.js','text/javascript; charset=utf-8']]),
   ['/ui.js', ['ui.js', 'text/javascript; charset=utf-8']],
+  ['/worlds.js', ['worlds.js', 'text/javascript; charset=utf-8']],
 ]);
 const server = createServer(async (req, res) => {
   try {

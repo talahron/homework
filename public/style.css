@@ -62,3 +62,26 @@ summary{cursor:pointer;font-weight:650}
 .student-page .finish-button:active{background:#23428b}
 .student-page .submit-status{font-size:1.7rem;color:#176350;font-weight:750;margin:.5rem 0 0}
 .student-page p[role=status]:empty{display:none}
+
+/* Two distinct personal worlds; the artwork is local SVG and independent of the worksheet. */
+.world-card{margin:0 0 1.7rem;border-bottom:2px solid #9dbdaf;padding-bottom:1.2rem}
+.student-page .world-card h2{text-align:center;color:#14524a;font-size:clamp(1.6rem,7vw,2rem);margin:0 0 .75rem}
+.world-art{overflow:hidden;border-radius:1rem;background:#dfe8f2}
+.world-scene{display:block;width:100%;height:auto}
+.world-done{text-align:center;color:#176350;font-size:3rem;font-weight:800;margin:.6rem 0}
+.world-reward{animation:world-reward 1.4s ease-out;transform-box:fill-box;transform-origin:center}
+@keyframes world-reward{0%{opacity:.4;scale:.82;filter:brightness(1.4)}55%{opacity:1;scale:1.05;filter:brightness(1.15)}100%{opacity:1;scale:1;filter:none}}
+@media(prefers-reduced-motion:reduce){.world-reward{animation:none}}
+.progress-table{width:100%;border-collapse:collapse;text-align:center;margin:.5rem 0 1.4rem;font-variant-numeric:tabular-nums}
+.progress-table th,.progress-table td{border:1px solid #bed8c9;padding:.6rem .25rem}
+.progress-table thead th{background:#e5f1e8;color:#195b4b}
+.progress-table tbody th{text-align:right;background:#f7fbf8;padding-inline-start:.5rem}
+.progress-table td{font-weight:750}
+.progress-complete{background:#d8f1df;color:#176350}
+.review-card{border:1px solid #c9e2d3;border-radius:1rem;padding:.75rem;margin:.65rem 0;background:#f6fbf8}
+.review-card h3{margin:.1rem 0 .45rem}
+.review-subject{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.4rem;align-items:start;border-top:1px solid #c9e2d3;padding:.35rem 0}
+.review-subject details{border:0;min-width:0}
+.review-subject details[open]{grid-column:1/-1}
+.review-subject .approve-button{font-size:.88rem;padding:.45rem .7rem;margin:.45rem 0;min-height:2.3rem}
+.approve-button:disabled{background:#d8eee0;color:#176350;opacity:1}

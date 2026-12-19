@@ -3,8 +3,8 @@
 A mobile-first Hebrew RTL app for daily math, English and reading practice and a shared parent dashboard.
 There are two levels. Each opens using the same personal bookmark every day;
 a new set starts at midnight in Israel. Answers are graded in the Worker.
-Parents see today's status and the 60 most recent completed submissions, can review
-answers, and can issue another set without removing the previous submission.
+Parents see today's status, pending submissions and a simple progress table.
+They approve math, English and reading separately and can issue another set.
 Drafts stay on the current device until submitted. No paid APIs or accounts.
 
 ## Link access
@@ -25,15 +25,14 @@ Cloudflare Workers Free connects to main and deploys using `npx wrangler deploy`
 D1 is already bound in wrangler.jsonc. For a different account, create a new D1
 database and replace the ID. The daily table can be installed via
 `npx wrangler d1 migrations apply homework-demo --remote`; the Worker can also
-initialize it idempotently on the first authenticated request. Old demo rows are
-not read by the production dashboard.
+initialize it idempotently on the first authenticated request. Old demo rows are not read by the production dashboard.
 
 ## Daily practice settings
 In the parent dashboard, open the settings for either track. Choose 1–20
 exercises, one level, and at least one topic. The count cannot be lower than
 the number of selected topics; every selected topic appears in the set.
 Settings apply starting tomorrow (Israel time) and persist until changed.
-Today's questions and old submissions are not altered. The same child link
+Today's questions are not altered. The same child link
 can be saved as a browser shortcut on each phone's home screen.
 
 Topic labels and generators live together in curriculum.mjs; each generator
@@ -61,10 +60,10 @@ After English, each child reads an original Hebrew passage, taps to hear the
 question, and types an answer (no microphone or speech-recognition interface).
 The single homework submit stores the passage, question and written answer
 with the existing math and English submission. No automatic grading of written
-answers: parents can review the response and a reference answer in history.
+answers: parents can review the response and a reference answer before approval.
 Parent reading level is independent of math and applies tomorrow in Israel.
 Default: easy for Yuval, medium for Shaked. Renewing today's math set keeps
-today's passage. Earlier submitted records are not retroactively changed.
+today's passage. Previously submitted work from the current day can still be reviewed; old submission history was removed at launch.
 
 Reading selection is deterministic by date and level over the curated
 `reading-bank.mjs` dataset. No runtime AI calls, model credentials, new data store
@@ -89,3 +88,34 @@ done
 ```
 
 These tools are never installed or executed on the Cloudflare Worker.
+
+
+## Personal worlds and parent approvals
+Each child starts with an egg on a bare surface. Math approvals develop the
+creature (purple dragon for Shaked, winged cat for Yuval), English approvals
+add furnishings to the open castle/spaceship, and reading approvals grow
+the surrounding garden. Each subject independently has ten visual stages.
+The same local, deterministic SVG renderer composes all combinations; no AI
+calls, external assets, stored images, or separate hosting service.
+
+The parent dashboard shows current status, a two-child by three-subject
+progress table, and only submissions still awaiting an approval. A parent
+can approve each available subject once per Israel calendar day regardless of
+how many times a child practices; duplicate approvals cannot grant more growth.
+A parent may approve outstanding work from an earlier day. Approvals are
+durable keys (student, day, subject) with no answer text; the count is the
+progress, capped at stage ten visually until new stages are added.
+
+Once every available subject for a submission has been approved, the
+answer/question snapshot is cleared from the database. Today's minimal
+receipt remains until the day changes to prevent reopening approved work.
+Unreviewed work remains only in the pending review queue, not history;
+superseded attempts and reviewed past receipts are removed. At first use
+of this update, pre-launch historical submissions are permanently removed
+at the owner's request. Math and English settings and all access links
+remain the same.
+
+World art is in `public/worlds.js`; update only the local artwork and stage
+rules to extend the game. The parent authorization and persistence rules
+are in `world.mjs` and `app.mjs`. The browser checks approval counts every
+20 seconds while visible and briefly animates whichever subject grew.

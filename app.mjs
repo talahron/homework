@@ -2,6 +2,7 @@ import { access } from './access.mjs';
 import { defaultPlan, exercises, levels, MAX_QUESTIONS, topics, validatePlan } from './curriculum.mjs';
 import {englishWords, DEFAULT_ENGLISH_WORDS, MAX_ENGLISH_WORDS} from './vocabulary.mjs';
 import {readingFor, publicReading, MAX_READING_ANSWER, READING_LEVELS, defaultReadingLevel} from './reading.mjs';
+import {SUBJECTS, MAX_WORLD_LEVEL, initWorld, prunePast, allProgress, studentProgress, approvedFor, latestSubmitted, decodeSubmission, eligibleSubjects, finishReview, pendingReviews} from './world.mjs';
 export { exercises };
 
 const plansSchema = 'CREATE TABLE IF NOT EXISTS practice_plans (student TEXT NOT NULL, starts TEXT NOT NULL, plan TEXT NOT NULL, PRIMARY KEY(student, starts))';
@@ -28,12 +29,14 @@ async function identify(request, keys) {
   return Object.hasOwn(keys, hash) ? keys[hash] : null;
 }
 
-async function ensure(db) {
+async function ensure(db,day) {
   if (!ready.has(db)) {
     await db.prepare(schema).run();
     await db.prepare(plansSchema).run();
+    await initWorld(db,day);
     ready.add(db);
   }
+  await prunePast(db,day);
 }
 const latest = (db, student, day) => db.prepare(
   'SELECT version, submitted, score, details FROM daily WHERE student = ? AND day = ? ORDER BY version DESC LIMIT 1'
@@ -47,16 +50,14 @@ async function planFor(db, student, day) {
 }
 
 // Older snapshots have math only, or math and English. Never add new sections retroactively.
-function submission(row) {
-  const saved = row?.details ? JSON.parse(row.details) : null;
-  return Array.isArray(saved) ? {math:saved,english:[]} : saved;
-}
+const submission = decodeSubmission;
 function safeRow(student, day, row, list, english = [], reading = null) {
+  const reviewed=Boolean(row?.submitted && !row.details);
   const saved = submission(row);
   const details = saved?.math ?? [];
   const questions = details.length ? details.map(d => d.question) : list.map(([q]) => q);
   return { student, day, version: row?.version ?? 0, label: tracks[student], questions,
-    submitted: row?.submitted ?? null, score: row?.score ?? null, total: questions.length,
+    submitted: row?.submitted ?? null, score: row?.score ?? null, total: questions.length, reviewed,
     answers: details.map(d => d.answer), marks: details.map(d => d.correct), english:saved ? (saved.english ?? []) : english,
     reading:publicReading(saved ? saved.reading : reading) };
 }
@@ -93,24 +94,39 @@ export async function handleApi(request, db, now = new Date(), keys = access) {
   const id = await identify(request, keys);
   if (!id) return asJSON({error:'צריך לפתוח את הקישור האישי שקיבלתם.'}, 401);
   const day = israelDay(now);
-  await ensure(db);
+  await ensure(db,day);
 
   if (id === 'parent') {
     if (pathname === '/api/parent' && method === 'GET') {
-      const {results} = await db.prepare(
-        'SELECT student, day, version, submitted, score, details FROM daily WHERE submitted IS NOT NULL ORDER BY day DESC, submitted DESC LIMIT 60'
-      ).all();
+      const [pending,progress]=await Promise.all([pendingReviews(db),allProgress(db)]);
       const from = followingDay(day);
       const students = Object.keys(tracks);
       const today = await Promise.all(students.map(async s => (await activeFor(db,s,day)).active));
       const plans = await Promise.all(students.map(async student => ({
         student, label:tracks[student], ...defaultPlan(student), ...(await planFor(db,student,from) ?? {}),
       })));
-      const history = results.filter(r => isStudent(r.student)).map(r => {
-        const details = submission(r).math;
-        return {...safeRow(r.student,r.day,r,[]),details,reading:submission(r).reading ?? null};
-      });
-      return asJSON({day, today, history, practice:{from,plans,levels,topics,max:MAX_QUESTIONS,englishMax:MAX_ENGLISH_WORDS,readingLevels:READING_LEVELS}});
+      const reviews = pending.filter(({row})=>isStudent(row.student)).map(({row,saved,status})=>({
+        student:row.student,label:tracks[row.student],day:row.day,version:row.version,submitted:row.submitted,
+        score:row.score,total:saved.math.length,math:saved.math,english:saved.english??[],reading:saved.reading??null,approved:status
+      }));
+      return asJSON({day, today, reviews, progress, worldMax:MAX_WORLD_LEVEL, practice:{from,plans,levels,topics,max:MAX_QUESTIONS,englishMax:MAX_ENGLISH_WORDS,readingLevels:READING_LEVELS}});
+    }
+    if (pathname === '/api/parent/approve' && method === 'POST') {
+      const body=await payload(request);
+      if (!body || !isStudent(body.student) || !Object.hasOwn(SUBJECTS,body.subject)
+        || typeof body.day!=='string' || !/^\d{4}-\d{2}-\d{2}$/.test(body.day) || body.day>day || !Number.isInteger(body.version)) {
+        return asJSON({error:'אישור לא תקין.'},400);
+      }
+      const {student,subject,day:reviewDay,version}=body;
+      const already=await approvedFor(db,student,reviewDay);
+      if(already.has(subject)) { await finishReview(db,student,reviewDay,day); return asJSON({ok:true,progress:await studentProgress(db,student)}); }
+      const row=await latestSubmitted(db,student,reviewDay);
+      if(!row?.details || row.version!==version || row.submitted!==body.submitted) return asJSON({error:'ההגשה השתנתה. רעננו את המסך.'},409);
+      if(!eligibleSubjects(submission(row)).includes(subject)) return asJSON({error:'אין הגשה במקצוע הזה.'},400);
+      // Primary key prevents double growth even with concurrent clicks.
+      await db.prepare('INSERT OR IGNORE INTO world_approvals (student,day,subject) VALUES (?,?,?)').bind(student,reviewDay,subject).run();
+      await finishReview(db,student,reviewDay,day);
+      return asJSON({ok:true,progress:await studentProgress(db,student)});
     }
     if (pathname === '/api/parent/practice' && method === 'POST') {
       const body = await payload(request);
@@ -138,8 +154,9 @@ export async function handleApi(request, db, now = new Date(), keys = access) {
   if (pathname.startsWith('/api/parent') || pathname === '/api/new-set') {
     return asJSON({error:'זה מסך להורים בלבד.'},403);
   }
+  if (pathname === '/api/world' && method === 'GET') return asJSON({progress:await studentProgress(db,id)});
   const {active,list,reading} = await activeFor(db,id,day);
-  if (pathname === '/api/today' && method === 'GET') return asJSON(active);
+  if (pathname === '/api/today' && method === 'GET') return asJSON({...active,progress:await studentProgress(db,id)});
   if (!['/api/check','/api/submit'].includes(pathname) || method !== 'POST') {
     return asJSON({error:'הפעולה לא זמינה.'},404);
   }
@@ -147,6 +164,7 @@ export async function handleApi(request, db, now = new Date(), keys = access) {
   if (!body || body.day !== day || body.version !== active.version) {
     return asJSON({error:'יש סט חדש. פתחו מחדש את הקישור כדי לקבל אותו.'},409);
   }
+  if (active.reviewed) return asJSON(active);
   if (pathname === '/api/check') {
     if (!Number.isInteger(body.index) || !list[body.index] || !isAnswer(body.answer)) {
       return asJSON({error:'תשובה לא תקינה.'},400);
@@ -169,10 +187,13 @@ export async function handleApi(request, db, now = new Date(), keys = access) {
     `INSERT INTO daily (student,day,version,submitted,score,details)
      SELECT ?,?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM daily WHERE student=? AND day=? AND version>?)
      ON CONFLICT(student,day,version) DO UPDATE SET submitted=excluded.submitted, score=excluded.score, details=excluded.details
-     WHERE daily.score IS NULL OR daily.score < ?`
+     WHERE daily.submitted IS NULL OR (daily.details IS NOT NULL AND daily.score < ?)`
   ).bind(id,day,active.version,now.toISOString(),score,JSON.stringify({math:details,english:active.english,reading:reading ? {...reading,response} : null}),id,day,active.version,list.length).run();
+  // Keep only the latest submission for review, rather than older attempts.
   const saved = safeRow(id,day,await latest(db,id,day),list);
   if (saved.version !== active.version) return asJSON({error:'יש סט חדש. פתחו מחדש את הקישור.'},409);
+  await db.prepare('DELETE FROM daily WHERE student=? AND day=? AND version<?').bind(id,day,active.version).run();
+  await finishReview(db,id,day,day);
   return asJSON(saved);
 }
 

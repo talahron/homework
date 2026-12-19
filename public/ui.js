@@ -1,3 +1,4 @@
+import {renderWorld} from './worlds.js';
 import {audioClips} from './english-audio.js';
 const readingAudioModules = {
   easy:()=>import('./reading-audio-easy.js'),
@@ -168,12 +169,57 @@ function readingSection(form, reading, draftKey) {
   speak.onclick=()=>{reveal();speakQuestion(reading,status,clip);};
   return {input,reveal};
 }
+const subjectNames={math:'חשבון',english:'אנגלית',reading:'שפה'};
+const worldParts={math:'character',english:'home',reading:'garden'};
+function worldSection(work) {
+  const container=add('div','');
+  container.className='world-card';
+  add('h2','העולם שלי',container);
+  const art=add('div','',container);
+  art.className='world-art';
+  // The scene is composed only of trusted local, numeric-stage SVG artwork.
+  let current=null;
+  const seenKey='world-seen:'+work.student;
+  let previous;
+  try {previous=JSON.parse(localStorage.getItem(seenKey));} catch {}
+  const update=progress=>{
+    const stages=Object.fromEntries(Object.keys(subjectNames).map(subject=>[subject,Math.min(10,Math.max(0,Number(progress?.[subject])||0))]));
+    if(current && Object.keys(stages).every(k=>current[k]===stages[k])) return;
+    art.innerHTML=renderWorld(work.student,stages);
+    const before=current??previous;
+    if(before) for(const key of Object.keys(stages)) {
+      if(stages[key]>Number(before[key]??0)) {
+        art.querySelectorAll('[data-world-part^="'+worldParts[key]+'"]').forEach(layer=>layer.classList.add('world-reward'));
+      }
+    }
+    current=stages;
+    try {localStorage.setItem(seenKey,JSON.stringify(stages));} catch {}
+  };
+  update(work.progress);
+  let checking=false;
+  async function refreshWorld(){
+    if(document.hidden||checking)return;
+    checking=true;
+    try {update((await api('world')).progress);} catch {} finally {checking=false;}
+  }
+  document.addEventListener('visibilitychange',refreshWorld);
+  window.addEventListener('pageshow',event=>{if(event.persisted)refreshWorld();});
+  setInterval(refreshWorld,20000);
+}
 async function studentView() {
   const work = await api('today');
   const stamp = {day:work.day,version:work.version};
   const key = [work.student,work.day,work.version].join(':');
   const savedDraft = readDraft(key);
   document.title=work.label+' | שיעורי בית';
+  worldSection(work);
+  const reloadOnNewDay=()=>{if(!document.hidden && todayInIsrael.format(new Date())!==work.day) location.reload();};
+  document.addEventListener('visibilitychange',reloadOnNewDay);
+  window.addEventListener('pageshow',event=>{if(event.persisted)reloadOnNewDay();});
+  if(work.reviewed) {
+    const done=add('p','✓');done.className='world-done';done.setAttribute('aria-label','כל שיעורי הבית אושרו היום');
+    return;
+  }
   const form = add('form','');
   add('h2','חשבון',form);
   const controls = work.questions.map((question,index) => {
@@ -244,11 +290,6 @@ async function studentView() {
     }
   }
   renderResult(work);
-  const reloadOnNewDay = () => {
-    if (!document.hidden && todayInIsrael.format(new Date()) !== work.day) location.reload();
-  };
-  document.addEventListener('visibilitychange', reloadOnNewDay);
-  window.addEventListener('pageshow', event => { if (event.persisted) reloadOnNewDay(); });
   form.addEventListener('submit',async event => {
     event.preventDefault();
     if (outOfDate) return;
@@ -265,6 +306,7 @@ async function studentView() {
     status.setAttribute('aria-label','שומר את התוצאות');
     try {
       const result = await api('submit',{...stamp,answers:controls.map(c=>c.input.valueAsNumber),readingAnswer:reading?.input.value});
+      if(result.reviewed) {location.reload();return;}
       result.marks.forEach((correct,i)=>controls[i].show(correct));
       renderResult(result);
       if (result.score !== result.total) {
@@ -344,15 +386,74 @@ function practiceForm(container, catalog, initial) {
 async function parentView() {
   add('h1','לוח הורים');
   const date = add('p','');
-  const refresh = add('button','רענון תוצאות');
+  const refresh = add('button','רענון');
   const message = add('p','');
   message.setAttribute('role','status');
+  const progress=add('div','');
   const today = add('div','');
+  const reviews=add('div','');
   const settings = add('div','');
   add('h2','תרגול יומי',settings);
   const forms = new Map();
-  const history = add('div','');
-  let busy = false;
+  let busy = false, approving=false;
+  const showProgress=data=>{
+    progress.replaceChildren();
+    add('h2','התקדמות',progress);
+    const table=add('table','',progress);table.className='progress-table';
+    const head=add('tr','',add('thead','',table));
+    add('th','שם',head);
+    for(const label of Object.values(subjectNames)) add('th',label,head);
+    const rows=add('tbody','',table);
+    for(const child of data.today){
+      const row=add('tr','',rows);add('th',child.label,row);
+      for(const subject of Object.keys(subjectNames)){
+        const n=data.progress[child.student]?.[subject]??0;
+        const cell=add('td',Math.min(data.worldMax,n)+'/'+data.worldMax,row);
+        cell.dir='ltr';
+        if(n>=data.worldMax) cell.className='progress-complete';
+      }
+    }
+  };
+  function reviewCard(row,day,container){
+    const card=add('article','',container);card.className='review-card';
+    add('h3',row.label+(row.day===day?' · היום':' · '+formatDay(row.day)),card);
+    for(const [subject,label] of Object.entries(subjectNames)){
+      if(!Object.hasOwn(row.approved,subject))continue;
+      const section=add('div','',card);section.className='review-subject';
+      const detail=add('details','',section);
+      let title=label;
+      if(subject==='math')title+=' · '+row.score+' מתוך '+row.total;
+      if(row.approved[subject])title+=' ✓';
+      add('summary',title,detail);
+      if(subject==='math'){
+        const list=add('ul','',detail);
+        for(const q of row.math){
+          const li=add('li','',list);add('bdi',q.question,li).dir='ltr';
+          li.append(' · נענה: '+q.answer+' · נכון: '+q.expected+(q.correct?' ✓':' ✕'));
+        }
+      }else if(subject==='english'){
+        add('p',row.english.map(w=>w.word+' ('+w.hebrew+')').join(', '),detail);
+      }else if(row.reading){
+        const passage=add('div','',detail);passage.className='reading-card';
+        add('p',row.reading.passage,passage);
+        add('p','השאלה: '+row.reading.question,passage);
+        add('p','תשובת הילדה: '+row.reading.response,passage).className='reading-response';
+        add('p','תשובה אפשרית: '+row.reading.answer,passage);
+      }
+      const button=add('button',row.approved[subject]?'אושר ✓':'אישור '+label,section);
+      button.className='approve-button';button.disabled=row.approved[subject];
+      button.onclick=async()=>{
+        if(busy||approving)return;
+        approving=true;button.disabled=true;
+        try{
+          await api('parent/approve',{student:row.student,day:row.day,version:row.version,submitted:row.submitted,subject});
+          message.textContent=label+' אושר. העולם של '+row.label+' התקדם.';
+          await load();
+        } catch(err){message.textContent=err.message;button.disabled=false;if(err.status===409)await load();}
+        finally{approving=false;}
+      };
+    }
+  }
   async function load() {
     if (busy) return;
     busy = true;
@@ -360,19 +461,16 @@ async function parentView() {
     try {
       const data=await api('parent');
       date.textContent = 'היום: '+formatDay(data.day);
+      showProgress(data);
       today.replaceChildren();
+      add('h2','היום',today);
       for (const row of data.today) {
         const card=add('article','',today);
-        add('h2',row.label,card);
-        add('p',row.score === null ? 'טרם הוגש' : row.score===row.total ? 'הושלם ✓' : row.score+' מתוך '+row.total+' נכונות',card);
-        if (row.english?.length) add('p','אנגלית: '+row.english.length+' מילים'+(row.submitted?' · הוגש ✓':' · טרם הוגש'),card);
-        if (row.reading) {
-          add('p','הבנת הנקרא: '+(row.submitted?'הוגש ✓':'טרם הוגש'),card);
-          if (row.submitted) add('p','התשובה: '+row.reading.response,card).className='reading-response';
-        }
+        add('h3',row.label,card);
+        add('p',row.reviewed ? 'אושר ✓' : row.submitted?'הוגש, ממתין לאישור':'טרם הוגש',card);
         const retry=add('button','סט חדש ל'+row.label,card);
         retry.onclick=async()=>{
-          if (!window.confirm('להחליף את הסט של היום? הגשות קודמות יישארו בהיסטוריה.')) return;
+          if (!window.confirm('להחליף את הסט של היום? אפשר לאשר כל מקצוע פעם אחת ביום.')) return;
           retry.disabled=true;
           try {
             await api('new-set',{student:row.student});
@@ -381,41 +479,23 @@ async function parentView() {
           } catch (err) {message.textContent=err.message; retry.disabled=false;}
         };
       }
+      reviews.replaceChildren();
+      add('h2','ממתינות לאישור',reviews);
+      if(!data.reviews.length)add('p','אין הגשות שממתינות לאישור.',reviews);
+      for(const row of data.reviews)reviewCard(row,data.day,reviews);
       if (data.practice) {
         for (const plan of data.practice.plans) {
           if (!forms.has(plan.student)) forms.set(plan.student,practiceForm(settings,data.practice,plan));
           else forms.get(plan.student)(data.practice.from,plan);
         }
       }
-      history.replaceChildren();
-      add('h2','הגשות אחרונות',history);
-      if (!data.history.length) add('p','עדיין אין הגשות.',history);
-      for (const row of data.history) {
-        const details=add('details','',history);
-        add('summary',row.label+' | '+formatDay(row.day)+' '+time.format(new Date(row.submitted))+' | '+row.score+' מתוך '+row.total,details);
-        if (row.english?.length) add('p','אנגלית הוגשה: '+row.english.map(w=>w.word+' ('+w.hebrew+')').join(', '),details);
-        if (row.reading) {
-          const passage=add('div','',details); passage.className='reading-card';
-          add('h3','הבנת הנקרא: '+row.reading.title,passage);
-          add('p',row.reading.passage,passage);
-          add('p','השאלה: '+row.reading.question,passage);
-          add('p','תשובת הילדה: '+row.reading.response,passage).className='reading-response';
-          add('p','תשובה אפשרית: '+row.reading.answer,passage);
-        }
-        const list=add('ul','',details);
-        for (const q of row.details) {
-          const li=add('li','',list);
-          add('bdi',q.question,li).dir='ltr';
-          li.append(' · נענה: '+q.answer+' · נכון: '+q.expected+(q.correct?' ✓':' ✕'));
-        }
-      }
     } catch (err) { message.textContent=err.message; }
     finally { busy=false; refresh.disabled=false; }
   }
   refresh.onclick=load;
-  document.addEventListener('visibilitychange',()=>{if (!document.hidden) load();});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!approving)load();});
   await load();
-  setInterval(()=>{if (!document.hidden && !history.querySelector('details[open]')) load();},30000);
+  setInterval(()=>{if(!document.hidden&&!approving&&!reviews.querySelector('details[open]'))load();},30000);
 }
 
 try {
