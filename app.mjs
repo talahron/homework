@@ -7,7 +7,7 @@ const plansSchema = 'CREATE TABLE IF NOT EXISTS practice_plans (student TEXT NOT
 
 export const schema = 'CREATE TABLE IF NOT EXISTS daily (student TEXT NOT NULL, day TEXT NOT NULL, version INTEGER NOT NULL, submitted TEXT, score INTEGER, details TEXT, PRIMARY KEY(student, day, version))';
 const ready = new WeakSet();
-const tracks = { beginner: 'מסלול א׳', advanced: 'מסלול ב׳' };
+const tracks = { beginner: 'יובל', advanced: 'שקד' };
 const dateFormat = new Intl.DateTimeFormat('sv-SE', {
   timeZone: 'Asia/Jerusalem', year: 'numeric', month: '2-digit', day: '2-digit',
 });
