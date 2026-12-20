@@ -43,8 +43,8 @@ question and its answer. Adding a topic there also exposes it in the parent UI.
 The English section is on the same child page after math. Five words by default,
 with illustrated cards, English labels and Hebrew meanings. The parent can
 set 0–10 pictures per child (0 hides the section); like math, settings apply
-tomorrow. Only one submission button covers both sections. English is
-self-reported completion, not a graded quiz. A parent-issued new set replaces
+tomorrow. One submission button covers all sections and accepts partial work. English
+practice is recorded for cards the child taps, not a graded quiz. A parent-issued new set replaces
 the vocabulary too, avoiding the previous set when possible. The bank has 120 common words.
 The browser uses a local English speech voice when available, with precomputed
 Flite speech clips as an offline fallback. All assets are served by the Worker
@@ -106,11 +106,13 @@ A parent may approve outstanding work from an earlier day. Approvals are
 durable keys (student, day, subject) with no answer text; the count is the
 progress, capped at stage ten visually until new stages are added.
 
-Once every available subject for a submission has been approved, the
+Once all available subjects are both completed and individually reviewed, the
 answer/question snapshot is cleared from the database. Today's minimal
 receipt remains until the day changes to prevent reopening approved work.
-Unreviewed work remains only in the pending review queue, not history;
-superseded attempts and reviewed past receipts are removed. At first use
+Separate unreviewed sets stay in the pending review queue until individually
+reviewed, even if a reward was already earned that day. Partial work may be
+continued in the same set; reviewed partial work is retained only until that
+set or day ends. Reviewed past receipts are removed. At first use
 of this update, pre-launch historical submissions are permanently removed
 at the owner's request. Math and English settings and all access links
 remain the same.
@@ -130,7 +132,7 @@ first; it fills remaining slots with unseen words, or the nearest upcoming
 review when the whole bank is known. Missed days and changed card counts do
 not clear the queue. The set is stable when reopening the same version;
 a parent-issued new set deliberately prioritizes words outside the previous set.
-Only the latest refreshed vocabulary selection per child is cached. Only a completed submission (not just opening the page)
+Only the latest refreshed vocabulary selection per child is cached. Only a submitted practiced card (not just opening the page)
 records the exposure, at most once per word per day. Parent approval does
 not advance the schedule a second time.
 

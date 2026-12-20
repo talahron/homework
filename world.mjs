@@ -17,16 +17,31 @@ export async function initWorld(db, day) {
 
 export async function prunePast(db, day) {
   if (pruned.get(db) === day) return;
-  // Already reviewed and unsubmitted past work is not history. Older versions
-  // of the same day's submission are superseded, not retained.
   await db.prepare('DELETE FROM daily WHERE day < ? AND (submitted IS NULL OR details IS NULL)').bind(day).run();
-  await db.prepare('DELETE FROM daily WHERE day < ? AND EXISTS (SELECT 1 FROM daily d2 WHERE d2.student=daily.student AND d2.day=daily.day AND d2.version>daily.version AND d2.submitted IS NOT NULL)').bind(day).run();
+  // Reviewed partial work can remain open during its day; remove it once
+  // the day has passed. Never discard a separate unreviewed submission.
+  const {results}=await db.prepare('SELECT student,day,version,submitted,score,details FROM daily WHERE day < ? AND details IS NOT NULL').bind(day).all();
+  for(const row of results)await finishReview(db,row.student,row.day,day,row.version);
   pruned.set(db,day);
 }
 
+export const mathAnswered = saved => (saved?.math ?? []).filter(q=>Number.isSafeInteger(q.answer)).length;
+export function practicedWords(saved) {
+  const words=saved?.english ?? [];
+  if(!Array.isArray(saved?.englishPracticed))return words; // legacy full submission
+  const practiced=new Set(saved.englishPracticed);
+  return words.filter(w=>practiced.has(w.index));
+}
 export function eligibleSubjects(saved) {
   if (!saved) return [];
-  return ['math', ...(saved.english?.length ? ['english'] : []), ...(saved.reading ? ['reading'] : [])];
+  return [...(mathAnswered(saved)>0 ? ['math'] : []),
+    ...(practicedWords(saved).length ? ['english'] : []),
+    ...(saved.reading?.response?.trim() ? ['reading'] : [])];
+}
+export function completeSubmission(saved) {
+  return !!saved && saved.math.length>0 && mathAnswered(saved)===saved.math.length &&
+    practicedWords(saved).length===(saved.english??[]).length &&
+    (!saved.reading || Boolean(saved.reading.response?.trim()));
 }
 
 export const blankProgress = () => ({math:0,english:0,reading:0});
@@ -49,46 +64,48 @@ export async function approvedFor(db,student,day) {
   return new Set(results.map(r=>r.subject));
 }
 
-export const latestSubmitted = (db,student,day) => db.prepare(
-  'SELECT student,day,version,submitted,score,details FROM daily WHERE student=? AND day=? AND submitted IS NOT NULL ORDER BY version DESC LIMIT 1'
-).bind(student,day).first();
+export const submittedFor = (db,student,day,version) => db.prepare(
+  'SELECT student,day,version,submitted,score,details FROM daily WHERE student=? AND day=? AND version=? AND submitted IS NOT NULL'
+).bind(student,day,version).first();
 
 export function decodeSubmission(row) {
   const saved=row?.details ? JSON.parse(row.details):null;
   return Array.isArray(saved)?{math:saved,english:[]}:saved;
 }
 
-// Strip the exercise text and answers only after all available subjects have
-// been approved. A minimal current-day receipt prevents reopening completed
-// work. Past receipts are deleted immediately; only approval keys remain.
-export async function finishReview(db,student,reviewDay,today) {
-  const row=await latestSubmitted(db,student,reviewDay);
-  if(!row?.details) return;
-  const subjects=eligibleSubjects(decodeSubmission(row));
-  const approved=await approvedFor(db,student,reviewDay);
-  if(subjects.length && subjects.every(s=>approved.has(s))) {
-    if(reviewDay<today) {
-      // Match the reviewed version to avoid removing a concurrent newer entry.
-      await db.prepare('DELETE FROM daily WHERE student=? AND day=? AND version<=?').bind(student,reviewDay,row.version).run();
-    } else {
-      await db.prepare('UPDATE daily SET details=NULL WHERE student=? AND day=? AND version<=? AND submitted IS NOT NULL').bind(student,reviewDay,row.version).run();
-    }
+// Legacy snapshots used the daily reward as their review flag. New snapshots
+// keep approval state per submission, independent of the once-a-day reward.
+export async function submissionApprovals(db,row,saved=decodeSubmission(row)) {
+  if(Array.isArray(saved?.reviewedSubjects))return new Set(saved.reviewedSubjects);
+  return approvedFor(db,row.student,row.day);
+}
+
+export async function finishReview(db,student,reviewDay,today,version) {
+  const row=await submittedFor(db,student,reviewDay,version);
+  if(!row?.details)return;
+  const saved=decodeSubmission(row), subjects=eligibleSubjects(saved);
+  const approved=await submissionApprovals(db,row,saved);
+  if(!subjects.length || !subjects.every(s=>approved.has(s)))return;
+  const newer=await db.prepare('SELECT version FROM daily WHERE student=? AND day=? AND version>? LIMIT 1').bind(student,reviewDay,version).first();
+  if(reviewDay<today || newer) {
+    await db.prepare('DELETE FROM daily WHERE student=? AND day=? AND version=? AND details=?').bind(student,reviewDay,version,row.details).run();
+  } else if(completeSubmission(saved)) {
+    // Keep the minimal current-day receipt, but allow approved *partial* work
+    // to remain editable until the missing sections are submitted.
+    await db.prepare('UPDATE daily SET details=NULL WHERE student=? AND day=? AND version=? AND details=?').bind(student,reviewDay,version,row.details).run();
   }
 }
 
 export async function pendingReviews(db) {
-  // Show only latest, not-yet-fully-approved submissions, never history.
-  const {results}=await db.prepare(`SELECT student,day,version,submitted,score,details FROM daily d
-    WHERE d.submitted IS NOT NULL AND d.details IS NOT NULL
-    AND NOT EXISTS (SELECT 1 FROM daily newer WHERE newer.student=d.student AND newer.day=d.day AND newer.version>d.version AND newer.submitted IS NOT NULL)
-    ORDER BY day ASC,student ASC`).all();
-  const {results:approvalRows}=await db.prepare(`SELECT a.student,a.day,a.subject FROM world_approvals a
-    WHERE EXISTS (SELECT 1 FROM daily d WHERE d.student=a.student AND d.day=a.day AND d.details IS NOT NULL)`).all();
-  const approved=new Set(approvalRows.map(a=>[a.student,a.day,a.subject].join(':')));
-  return results.flatMap(row => {
+  const {results}=await db.prepare(`SELECT student,day,version,submitted,score,details FROM daily
+    WHERE submitted IS NOT NULL AND details IS NOT NULL ORDER BY day ASC,student ASC,version ASC`).all();
+  const pending=[];
+  for(const row of results) {
     const saved=decodeSubmission(row);
+    const approved=await submissionApprovals(db,row,saved);
     const subjects=eligibleSubjects(saved);
-    const status=Object.fromEntries(subjects.map(s=>[s,approved.has([row.student,row.day,s].join(':'))]));
-    return subjects.some(s=>!status[s]) ? [{row,saved,status}] : [];
-  });
+    const status=Object.fromEntries(subjects.map(s=>[s,approved.has(s)]));
+    if(subjects.some(s=>!status[s]))pending.push({row,saved,status});
+  }
+  return pending;
 }
