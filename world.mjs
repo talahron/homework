@@ -5,12 +5,15 @@ export const SUBJECTS = {math:'חשבון',english:'אנגלית',reading:'שפ�
 export const MAX_WORLD_LEVEL = 10;
 export const approvalSchema = "CREATE TABLE IF NOT EXISTS world_approvals (student TEXT NOT NULL, day TEXT NOT NULL, subject TEXT NOT NULL CHECK(subject IN ('math','english','reading')), PRIMARY KEY(student,day,subject))";
 export const setApprovalSchema = "CREATE TABLE IF NOT EXISTS world_set_approvals (student TEXT NOT NULL, day TEXT NOT NULL, version INTEGER NOT NULL, subject TEXT NOT NULL CHECK(subject IN ('math','english','reading')), credited INTEGER NOT NULL CHECK(credited IN (0,1)), PRIMARY KEY(student,day,version,subject))";
+// Manual practice awards are independent of submissions: just six possible counters.
+const manualSchema = "CREATE TABLE IF NOT EXISTS world_manual_progress (student TEXT NOT NULL, subject TEXT NOT NULL CHECK(subject IN ('math','english','reading')), count INTEGER NOT NULL CHECK(count>0), PRIMARY KEY(student,subject))";
 const launchSchema = 'CREATE TABLE IF NOT EXISTS world_launch (id INTEGER PRIMARY KEY CHECK(id=1), starts TEXT NOT NULL)';
 const pruned = new WeakMap();
 
 export async function initWorld(db, day) {
   await db.prepare(approvalSchema).run();
   await db.prepare(setApprovalSchema).run();
+  await db.prepare(manualSchema).run();
   await db.prepare(launchSchema).run();
   // A previously reviewed, still-open subject already earned its legacy
   // reward. Reserve that exact set key without counting the reward twice.
@@ -58,10 +61,14 @@ export function completeSubmission(saved) {
 }
 
 export const blankProgress = () => ({math:0,english:0,reading:0});
-export async function allProgress(db) {
-  const {results} = await db.prepare(`SELECT student,subject,COUNT(*) AS count FROM (
-    SELECT student,subject FROM world_approvals UNION ALL
-    SELECT student,subject FROM world_set_approvals WHERE credited=1
+// All three renderers use the same total. A pre-migration game-only read can
+// safely omit the manual table until the first normal worksheet/parent request.
+const progressRows = (includeManual=true) => `SELECT student,subject,1 AS amount FROM world_approvals
+    UNION ALL SELECT student,subject,1 AS amount FROM world_set_approvals WHERE credited=1
+    ${includeManual ? 'UNION ALL SELECT student,subject,count AS amount FROM world_manual_progress' : ''}`;
+export async function allProgress(db,includeManual=true) {
+  const {results} = await db.prepare(`SELECT student,subject,SUM(amount) AS count FROM (
+    ${progressRows(includeManual)}
   ) GROUP BY student,subject`).all();
   const progress={beginner:blankProgress(),advanced:blankProgress()};
   for (const row of results) if(Object.hasOwn(progress,row.student) && Object.hasOwn(SUBJECTS,row.subject)) progress[row.student][row.subject] = row.count;
@@ -69,13 +76,19 @@ export async function allProgress(db) {
 }
 
 export async function studentProgress(db,student) {
-  const {results} = await db.prepare(`SELECT subject,COUNT(*) AS count FROM (
-    SELECT student,subject FROM world_approvals UNION ALL
-    SELECT student,subject FROM world_set_approvals WHERE credited=1
+  const {results} = await db.prepare(`SELECT subject,SUM(amount) AS count FROM (
+    ${progressRows()}
   ) WHERE student=? GROUP BY subject`).bind(student).all();
   const result=blankProgress();
   for(const row of results) if(Object.hasOwn(SUBJECTS,row.subject)) result[row.subject]=row.count;
   return result;
+}
+
+export async function awardManualProgress(db,student,subject) {
+  // An atomic upsert also counts simultaneous explicit awards from both parents.
+  await db.prepare(`INSERT INTO world_manual_progress(student,subject,count) VALUES (?,?,1)
+    ON CONFLICT(student,subject) DO UPDATE SET count=count+1`).bind(student,subject).run();
+  return studentProgress(db,student);
 }
 
 export async function approvedFor(db,student,day) {

@@ -418,6 +418,7 @@ async function parentView() {
   const showProgress=data=>{
     progress.replaceChildren();
     add('h2','התקדמות',progress);
+    add('p','תרגול בבית? לחצו על +1 במקצוע המתאים.',progress).className='manual-hint';
     const table=add('table','',progress);table.className='progress-table';
     const head=add('tr','',add('thead','',table));
     add('th','שם',head);
@@ -427,9 +428,25 @@ async function parentView() {
       const row=add('tr','',rows);add('th',child.label,row);
       for(const subject of Object.keys(subjectNames)){
         const n=data.progress[child.student]?.[subject]??0;
-        const cell=add('td',Math.min(data.worldMax,n)+'/'+data.worldMax,row);
-        cell.dir='ltr';
+        const cell=add('td','',row);
+        const count=add('span',Math.min(data.worldMax,n)+'/'+data.worldMax+(n>data.worldMax?' (+'+(n-data.worldMax)+')':''),cell);
+        count.dir='ltr';
         if(n>=data.worldMax) cell.className='progress-complete';
+        const button=add('button','+1',cell);
+        button.className='manual-progress';
+        button.setAttribute('aria-label','קידום '+subjectNames[subject]+' ל'+child.label);
+        button.dataset.student=child.student;
+        button.dataset.subject=subject;
+        button.onclick=async()=>{
+          if(busy||approving)return;
+          approving=true;button.disabled=true;
+          try{
+            await api('parent/manual-progress',{student:child.student,subject});
+            message.textContent=subjectNames[subject]+' · '+child.label+' התקדמה בשלב אחד.';
+            await load();
+          } catch(err){message.textContent=err.message;await load();}
+          finally{approving=false;button.disabled=false;}
+        };
       }
     }
   };

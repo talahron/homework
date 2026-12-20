@@ -580,3 +580,54 @@ test('already rewarded legacy partial set cannot double-grow when its math is ex
   assert.equal((await json('beginner','world')).progress.math,1);
   sqlite.close();
 });
+
+test('manual parent awards grow the same counters without creating or reviewing a submission',async()=>{
+  const {send,sqlite}=fixture();
+  const json=async(...args)=>{const r=await send(...args);assert.equal(r.status,200);return r.json();};
+  const child=await json('beginner','today');
+  const body={student:'beginner',subject:'math'};
+  assert.equal((await send(null,'parent/manual-progress',body)).status,401);
+  assert.equal((await send('beginner','parent/manual-progress',body)).status,403);
+  assert.equal((await send('parent','parent/manual-progress',{...body,subject:'constructor'})).status,400);
+  assert.equal((await send('parent','parent/manual-progress',{...body,student:'other'})).status,400);
+  assert.deepEqual((await json('parent','parent/manual-progress',body)).progress,{math:1,english:0,reading:0});
+  await Promise.all([json('parent','parent/manual-progress',body),json('parent','parent/manual-progress',body)]);
+  await json('parent','parent/manual-progress',{student:'advanced',subject:'english'});
+  await json('parent','parent/manual-progress',{student:'beginner',subject:'reading'});
+  const expected={math:3,english:0,reading:1};
+  assert.deepEqual(await json('beginner','today'),{...child,progress:expected});
+  assert.deepEqual((await json('beginner','world')).progress,expected);
+  assert.deepEqual((await json('beginner','world?game=1')).progress,expected);
+  assert.deepEqual((await json('advanced','world?game=1')).visit,expected);
+  const parent=await json('parent','parent');
+  assert.deepEqual(parent.progress,{beginner:expected,advanced:{math:0,english:1,reading:0}});
+  assert.equal(parent.reviews.length,0);
+  assert.equal(sqlite.prepare('SELECT COUNT(*) n FROM daily').get().n,0);
+  const row=await json('beginner','submit',{day:child.day,version:child.version,answers:[1,...child.questions.slice(1).map(()=>null)],englishPracticed:[],readingAnswer:''});
+  await json('parent','parent/manual-progress',body);
+  assert.equal((await json('parent','parent')).reviews[0].approved.math,false);
+  const approved=await json('parent','parent/approve',{...body,day:row.day,version:row.version,submitted:row.submitted});
+  assert.equal(approved.grew,true);
+  assert.equal(approved.progress.math,5);
+  const repeated=await json('parent','parent/approve',{...body,day:row.day,version:row.version,submitted:row.submitted});
+  assert.equal(repeated.grew,false);
+  for(let i=0;i<7;i++)await json('parent','parent/manual-progress',body);
+  assert.equal((await json('beginner','world?game=1')).progress.math,12);
+  assert.equal((await json('advanced','world?game=1')).visit.math,10);
+  assert.equal((await json('parent','parent',undefined,after)).progress.beginner.math,12);
+  assert.equal(sqlite.prepare('SELECT COUNT(*) n FROM world_manual_progress').get().n,3);
+  sqlite.close();
+});
+
+test('game remains read-only and shows old rewards before manual table is created',async()=>{
+  const {send,sqlite}=fixture();
+  sqlite.exec("CREATE TABLE world_approvals (student TEXT, day TEXT, subject TEXT, PRIMARY KEY(student,day,subject)); CREATE TABLE world_set_approvals (student TEXT, day TEXT, version INTEGER, subject TEXT, credited INTEGER, PRIMARY KEY(student,day,version,subject)); INSERT INTO world_approvals VALUES ('advanced','2026-12-01','math'); INSERT INTO world_set_approvals VALUES ('advanced','2026-12-02',1,'math',1)");
+  const live=await(await send('advanced','world?game=1')).json();
+  assert.deepEqual(live.progress,{math:2,english:0,reading:0});
+  assert.equal(sqlite.prepare("SELECT COUNT(*) n FROM sqlite_master WHERE name='world_manual_progress'").get().n,0);
+  const res=await send('parent','parent/manual-progress',{student:'advanced',subject:'math'});
+  assert.equal(res.status,200);
+  assert.equal((await res.json()).progress.math,3);
+  assert.equal((await(await send('advanced','world?game=1')).json()).progress.math,3);
+  sqlite.close();
+});

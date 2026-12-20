@@ -3,7 +3,7 @@ import { defaultPlan, exercises, levels, MAX_QUESTIONS, topics, validatePlan } f
 import {DEFAULT_ENGLISH_WORDS, MAX_ENGLISH_WORDS} from './vocabulary.mjs';
 import {dailyEnglish, savedEnglishSet, refreshedEnglish, recordEnglish, englishProgressSchema, englishSetSchema} from './english-progress.mjs';
 import {readingFor, publicReading, MAX_READING_ANSWER, READING_LEVELS, defaultReadingLevel} from './reading.mjs';
-import {SUBJECTS, MAX_WORLD_LEVEL, initWorld, prunePast, allProgress, studentProgress, approvedFor, submittedFor, submissionApprovals, decodeSubmission, eligibleSubjects, finishReview, pendingReviews, practicedWords, mathAnswered, completeSubmission} from './world.mjs';
+import {SUBJECTS, MAX_WORLD_LEVEL, initWorld, prunePast, allProgress, studentProgress, awardManualProgress, approvedFor, submittedFor, submissionApprovals, decodeSubmission, eligibleSubjects, finishReview, pendingReviews, practicedWords, mathAnswered, completeSubmission} from './world.mjs';
 import {gameWorld} from './game-world.mjs';
 export { exercises };
 
@@ -130,6 +130,13 @@ export async function handleApi(request, db, now = new Date(), keys = access) {
         reading:saved.reading?.response?.trim() ? saved.reading : null,approved:status,complete:completeSubmission(saved)
       }));
       return asJSON({day, today, reviews, progress, worldMax:MAX_WORLD_LEVEL, practice:{from,plans,levels,topics,max:MAX_QUESTIONS,englishMax:MAX_ENGLISH_WORDS,readingLevels:READING_LEVELS}});
+    }
+    if (pathname === '/api/parent/manual-progress' && method === 'POST') {
+      const body=await payload(request);
+      if(!body || !isStudent(body.student) || !Object.hasOwn(SUBJECTS,body.subject)) {
+        return asJSON({error:'בחרו ילדה ומקצוע תקינים.'},400);
+      }
+      return asJSON({ok:true,progress:await awardManualProgress(db,body.student,body.subject)});
     }
     if (pathname === '/api/parent/approve' && method === 'POST') {
       const body=await payload(request);

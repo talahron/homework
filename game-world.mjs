@@ -5,11 +5,11 @@ import { allProgress, blankProgress, MAX_WORLD_LEVEL, SUBJECTS } from './world.m
 async function countsForVisit(db) {
   const { results } = await db
     .prepare(
-      "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('world_approvals','world_set_approvals')"
+      "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('world_approvals','world_set_approvals','world_manual_progress')"
     )
     .all();
   const tables = new Set(results.map((row) => row.name));
-  if (tables.has('world_set_approvals')) return allProgress(db);
+  if (tables.has('world_set_approvals')) return allProgress(db,tables.has('world_manual_progress'));
   const counts = { beginner: blankProgress(), advanced: blankProgress() };
   if (tables.has('world_approvals')) {
     // Legacy-only snapshot before the next worksheet initializes set approvals.

@@ -114,7 +114,10 @@ same partially completed set cannot double-count its reward. A parent may
 approve outstanding work from an earlier day. New rewards are durable keys
 (student, day, version, subject); legacy daily rewards are retained without
 double-counting already-reviewed open sets. Raw progress continues beyond
-stage ten, capped visually until more stages are added.
+stage ten, capped visually until more stages are added. The parent can also
+award a manual +1 for any subject at any time, independent of submissions.
+Only six aggregate manual counters are stored; the same total drives the
+progress table, worksheet SVG and interactive game.
 
 Once all available subjects are both completed and individually reviewed, the
 answer/question snapshot is cleared from the database. Today's minimal
