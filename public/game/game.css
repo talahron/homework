@@ -1,0 +1,62 @@
+*{box-sizing:border-box;touch-action:none;-webkit-tap-highlight-color:transparent;user-select:none}
+:root{color-scheme:dark;font-family:Arial,"Noto Sans Hebrew",sans-serif;--glass:rgba(22,24,58,.7);--rim:1px solid #f7eaff55;--pad:clamp(12px,2.1vw,27px)}
+body{margin:0;overflow:hidden;background:radial-gradient(ellipse at 50% 100%,#826895,#302a58 60%,#121a35);color:#fff8ed}
+body,canvas,main,#veil{position:fixed;inset:0;width:100%;height:100%}
+canvas{display:block;outline:none;cursor:grab}
+canvas:active{cursor:grabbing}
+main,#veil{pointer-events:none}
+[hidden]{display:none!important}
+header,nav,.location,button,#actions,#joystick{display:flex;align-items:center;justify-content:center}
+header{position:absolute;top:max(var(--pad),env(safe-area-inset-top));left:max(var(--pad),env(safe-area-inset-left));right:max(var(--pad),env(safe-area-inset-right));justify-content:space-between;gap:8px}
+nav{gap:9px;direction:rtl}
+button,.location,#toast,#hint,.panel{border:var(--rim);border-radius:25px;background:var(--glass);box-shadow:0 4px 16px #22103c27,inset 0 1px 1px #fff2;backdrop-filter:blur(12px)}
+button,.location{min-height:46px;min-width:46px;font:inherit;font-size:16px;font-weight:bold;color:#fff8ed;gap:8px;padding:0 15px;white-space:nowrap}
+button{cursor:pointer;pointer-events:auto;transition:transform .14s,background-color .16s}
+button:hover{background-color:#464572}
+button:active{transform:scale(.935)}
+button:focus-visible{outline:3px solid #ffe7a0;outline-offset:3px}
+button[aria-pressed=true]{border-color:#ffda98;color:#ffe1ae}
+button:has(>svg:only-child),#camera,#audio{padding:0}
+.location{font-size:18px;padding:0 17px 0 19px;background:#1619348a}
+.location i{display:flex;color:#ffe4a2}
+svg.icon{width:23px;height:23px;pointer-events:none;flex:none}
+#travel svg{color:#ffdd9c}
+#actions{position:absolute;right:max(var(--pad),env(safe-area-inset-right));bottom:max(var(--pad),env(safe-area-inset-bottom));gap:12px;align-items:end}
+#actions button{border-radius:50%;width:73px;height:73px;flex-direction:column;font-size:14px;gap:3px;padding:0}
+#actions #action{width:94px;height:94px;color:#352341;background:linear-gradient(140deg,#fff1bd,#f7bc82);border:2px solid #fff2c8;box-shadow:0 4px 0 #ae6d68,0 9px 29px #36164c56,inset 0 0 10px #fff7be;font-size:17px}
+#action svg{width:30px;height:30px}
+#joystick{direction:ltr;position:absolute;left:max(var(--pad),env(safe-area-inset-left));bottom:max(var(--pad),env(safe-area-inset-bottom));width:123px;height:123px;border-radius:50%;border:2px solid #fff8;box-shadow:0 6px 20px #22103c30,inset 0 3px 18px #170f3c40;background:#1d153d45;pointer-events:auto;cursor:grab}
+#joystick:before{content:"";position:absolute;inset:11%;border:2px dashed #fff7;border-radius:50%}
+#joystick i{width:46%;height:46%;border-radius:50%;background:linear-gradient(140deg,#fffcf6,#d4d3f3d1);border:1px solid white;box-shadow:0 3px 11px #23194955;pointer-events:none}
+#state,#toast,#hint{position:absolute;left:50%;transform:translateX(-50%);text-align:center;line-height:1.4}
+#state{top:46%;transform:translate(-50%,-50%);width:min(90%,390px);background:#241f46ef;border-radius:26px;border:var(--rim);padding:28px}
+#state b{font-size:1.8rem;color:#ffe6ab}
+#state p{margin:10px 0 0}
+#state button{margin:16px auto 0}
+#state.soft{top:87px;padding:11px;font-size:14px;display:flex;align-items:center;justify-content:center;gap:8px;pointer-events:auto}
+#state.soft b{display:none}
+#state.soft p,#state.soft button{margin:0}
+#toast,#hint{width:max-content;max-width:80%;padding:9px 20px;font-weight:bold}
+#hint{bottom:var(--pad);font-size:14px;opacity:.94}
+#toast{top:15%;color:#ffe3a3}
+#toast:empty,#hint:empty{display:none}
+#veil{opacity:0;background:radial-gradient(circle at 50% 53%,#fffbe3,#debcef 29%,#74559b 70%);transition:opacity .32s}
+#veil.on{opacity:1}
+@media(max-width:650px),(max-height:499px){
+  :root{--pad:12px}
+  button,.location{min-width:41px;min-height:42px;font-size:14px;gap:5px;padding:0 10px}
+  nav{gap:5px}
+  svg.icon{width:20px;height:20px}
+  #actions{gap:7px}
+  #actions button{width:58px;height:58px;font-size:12px;gap:1px}
+  #actions #action{width:75px;height:75px;font-size:15px}
+  #joystick{width:100px;height:100px}
+  #hint{bottom:126px;font-size:13px}
+}
+@media(max-width:400px){
+  .location{padding:0 9px}
+  #actions button:not(#action){width:53px;height:53px}
+  #floor{position:absolute;bottom:85px;right:6px}
+  #travel{padding:0 9px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}

@@ -1,0 +1,26 @@
+import {createGame} from './play.js';
+import {watchWorld} from './progress.js';
+import {$} from './controls.js';
+
+const state=$('state'),message=state.querySelector('p'),retry=$('retry');
+let game;
+const refresh=watchWorld((next,changed)=>{
+  if(changed){
+    try{
+      game??=createGame();
+      game.set(next);
+    }catch{
+      message.textContent='התצוגה התלת־ממדית לא עלתה. נסי לפתוח בדפדפן שתומך ב־WebGL.';
+      retry.hidden=false;
+      retry.onclick=()=>location.reload();
+      return;
+    }
+  }
+  state.hidden=true;
+},(link,loaded)=>{
+  state.hidden=false;
+  state.classList.toggle('soft',loaded&&!link);
+  message.textContent=link?'פתחי את הקישור האישי שלך למשחק':loaded?'אין עדכון כרגע. אפשר להמשיך לשחק':'לא הצלחנו לטעון את העולם';
+  retry.hidden=link;
+  retry.onclick=refresh;
+});

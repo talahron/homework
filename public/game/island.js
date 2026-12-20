@@ -18,7 +18,7 @@ function platform(world,space) {
   layer(space?'#c7b9dd':'#849ea4',-.262,.153,rx,9.332);
   layer(space?'#a293c3':'#a3bdb0',-.141,.187,rx-.061,rx);
   layer(space?'#b6a7cf':'#b4c9b1',-.062,.124,rx-.449,rx-.018);
-  ring(world,space?'#c7b9dd':'#ccd5b6',0,-.013,0,rx-.394,.028,rz/rx,true);
+  ring(world,space?'#c7b9dd':'#ccd5b6',0,-.033,0,rx-.363,.028,rz/rx,true);
   oval(world,flat('#363652',.19),0,-2.237,0,7.59,.051,3.408,36);
 }
 
@@ -34,24 +34,31 @@ function skyTexture(space) {
   // A fine dither keeps the twilight gradients soft on low bit-depth displays.
   const img=ctx.getImageData(0,0,c.width,c.height);
   for(let i=0;i<img.data.length;i+=4){
-    const noise=2.3*Math.sin(i*1.5143)*Math.sin(i*6.1717);
+    const noise=1.54*Math.sin(i*i*1.5143);
     for(let k=0;k<3;k++)img.data[i+k]+=noise;
   }
   ctx.putImageData(img,0,0);
+  for(let i=0;i<48;i++){
+    const x=(12+(i*97)%618)*.8,y=(9+(i*53)%158)*1.92;
+    const color=i%4===0?'#f9dca8':'#ffffff';
+    if(i%7===0){
+      const halo=ctx.createRadialGradient(x,y,0,x,y,7);
+      halo.addColorStop(0,color+'8a');halo.addColorStop(1,color+'00');
+      ctx.fillStyle=halo;ctx.fillRect(x-8,y-8,16,16);
+    }
+    ctx.beginPath();
+    ctx.ellipse(x,y,i%7===0?1.19:.66,i%7===0?2.26:1.16,0,0,tau);
+    ctx.fillStyle=color+(i%4===0?'ec':'ae');
+    ctx.fill();
+  }
   const texture=new T.CanvasTexture(c);
   texture.colorSpace=T.SRGBColorSpace;
   return texture;
 }
+const clampAspect=aspect=>Math.min(1,aspect*1.16);
 function distantScene(scene,camera,space) {
   scene.background=skyTexture(space);
   const sky=group(camera,0,0,-68);
-  const stars=group(sky);
-  for(let i=0;i<48;i++){
-    const x=(12+(i*97)%618)/640-.5, y=.5-(9+(i*53)%158)/400;
-    const r=i%7===0?.038:.016, c=i%4===0?'#f9dca8':'#fff';
-    oval(stars,flat(c,i%4===0?.92:.57),x*10,y*10,0,r,r,.012,7);
-    if(i%7===0)glow(stars,c,x*10,y*10,.014,.294,.51);
-  }
   const large=group(sky,0,3.296,1);
   const small=group(sky,0,3.162,1);
   if(space){
@@ -67,11 +74,11 @@ function distantScene(scene,camera,space) {
   }
   const horizon=group(sky,0,0,3);
   if(space){
-    for(const [x,y,w] of [[-8,-3.491,6.523],[-.53,-3.197,5.14],[7.434,-3.35,5.1]]){
+    for(const [x,y,w] of [[-8,-3.186,6.523],[-.53,-2.794,5.14],[7.434,-3.08,5.1]]){
       oval(horizon,'#706998',x,y,0,w,3.169,1.461,24);
     }
   }else{
-    for(const [x,y,w,snow] of [[-9,.32,3.91],[-6.79,1.38,3.375],[-2.189,3.264,3.363,true],[3.769,1.472,4.224],[7.975,2.744,3.062,true]]){
+    for(const [x,y,w,snow] of [[-9,.32,3.91],[-6.79,1.38,3.375],[-.992,2.426,3.363,true],[3.769,1.472,4.224],[7.361,2.169,3.062,true]]){
       const h=5.01+y;
       const mountain=cone(horizon,'#64779c',x,y-h/2,0,0,w,h,7);
       mountain.rotation.y=.312;
@@ -82,9 +89,10 @@ function distantScene(scene,camera,space) {
   return (width,height,yaw)=>{
     sky.scale.setScalar(height/10);
     const aspect=width/height;
-    stars.scale.x=aspect;
-    large.position.x=-3.476*aspect-yaw*.34;
-    small.position.x=3.536*aspect-yaw*.267;
+    small.scale.setScalar(clampAspect(aspect));
+    large.scale.setScalar(clampAspect(aspect));
+    large.position.x=-3.886*aspect-yaw*.34;
+    small.position.x=3.16*aspect-yaw*.267;
     horizon.scale.x=Math.max(.76,aspect/1.81);
     horizon.position.x=-yaw*.831;
   };

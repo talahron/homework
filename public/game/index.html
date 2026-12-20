@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>שני איים</title>
+<link rel="stylesheet" href="./game.css">
+</head>
+<body>
+<canvas aria-label="שני איים, משחק תלת ממדי" tabindex="0"></canvas>
+<main id="ui" hidden>
+  <header>
+    <div class="location"><i data-icon="star"></i><b id="name"></b></div>
+    <nav>
+      <button id="travel" data-icon="portal"><span></span></button>
+      <button id="camera" data-icon="zoom" aria-label="שינוי מרחק המצלמה" title="שינוי מרחק המצלמה"></button>
+      <button id="audio" data-icon="music" aria-label="צלילים" title="צלילים"></button>
+    </nav>
+  </header>
+  <div id="joystick" aria-label="גרירה להליכה"><i></i></div>
+  <div id="actions">
+    <button id="floor" hidden data-icon="stairs"><span></span></button>
+    <button id="flight" hidden data-icon="wing"><span></span></button>
+    <button id="action" data-icon="jump"><span>לקפוץ</span></button>
+  </div>
+  <div id="hint" role="status"></div>
+  <div id="toast" role="status"></div>
+</main>
+<div id="veil"></div>
+<section id="state" role="status">
+  <b>שני איים</b><p>העולם מתעורר…</p>
+  <button id="retry" hidden>לנסות שוב</button>
+</section>
+<script type="module" src="./main.js"></script>
+</body>
+</html>

@@ -98,10 +98,10 @@ function wings(g,cat,baby,adult,has) {
   const joints=[];
   for(const d of sides){
     if(has('budWing')&&d===1)continue;
-    const joint=group(g,d*.18,adult?.85:.67,-.17,true);
+    const joint=group(g,d*(adult?.258:.187),adult?.85:.67,-.17,true);
     joints.push({joint,d});
     const k=has('shortFeathers')?.61:has('foldedFans')?.72:has('budWing')?.47:baby?.52:1;
-    joint.scale.setScalar(k);
+    joint.scale.set(k*(adult&&d===-1?1.29:1),k,k);
     const wing=group(joint);
     if(d<0)wing.rotation.y=pi;
     const vein=cat?'#f0eaff':'#f5deec';
@@ -133,12 +133,12 @@ export function createCreature(parent,student,progress) {
   const shade=group(root,0,0,0,true),shadowMesh=shadow(shade,0,0,adult?1.55:1.06,.72);
   const blink=[],legs=[];
   let tail,joints=[];
-  const size=has('egg')?1.42:has('bellyLines')?1.354:baby?1.23:has('budWing')?1.18:adult?1.35:1.37;
+  const size=has('egg')?1.42:has('bellyLines')?1.518:baby?1.38:has('budWing')?1.18:adult?1.438:1.47;
   if(has('egg'))egg(body,cat,has);
   else {
     const c=cat?'#aab5dc':baby?'#e58abb':'#d67fb7';
-    if(has('catFinery')||has('catStar')||has('dragonStar'))glow(body,'#ffd478',0,1.06,-.49,3.79,.65);
-    tail=group(body,adult?.56:.22,adult?.56:.335,-.21,true);
+    if(has('catFinery')||has('catStar')||has('dragonStar'))glow(body,'#ffd478',0,1.06,-.49,3.38,.273);
+    tail=group(body,adult?.603:.231,adult?.56:.335,-.21,true);
     const path=[[0,0,0],[.45,-.08,-.085],[.812,-.012,-.12],[1.007,.25,-.08],[.929,.46,.016],[.726,.436,.083]];
     sweep(tail,c,path,[.18,.111,.097,.083,.073,.036]);
     if(cat && !baby)sweep(tail,'#f1d7ed',[path[4],path[5],[.635,.336,.10]],[.08,.079,0]);
@@ -188,7 +188,7 @@ export function createCreature(parent,student,progress) {
     }
     for(const d of sides){
       for(const front of (adult?[-1,1]:[1])){
-        const leg=group(body,adult?.49*d:.218*d,adult?.541:.211,adult?.187*front:.192,true);
+        const leg=group(body,adult?.52*d+.135*front:.218*d,adult?.541:.211,adult?.187*front:.192,true);
         legs.push({leg,phase:d*front});
         if(adult)sweep(leg,c,[[0,0,0],[.013,-.214,0],[-.077,-.414,.016]],[.152,.098,.085]);
         oval(leg,c,adult?-.119:0,adult?-.438:-.095,.051,adult?.177:.191,.105,.152);
@@ -216,7 +216,7 @@ export function createCreature(parent,student,progress) {
     body.position.y=altitude+hop+.024+Math.abs(stride)*.079+(fly?.119*breath:0);
     body.rotation.z=(has('egg')?.216:.043)*stride+(sleep?.19:breath*.019);
     head.rotation.z=breath*.055+(sleep?.36:0);
-    head.rotation.x=sleep?.39:Math.sin(t*1.7)*.042;
+    head.rotation.x=sleep?.39:-.139+Math.sin(t*1.7)*.042;
     if(tail)tail.rotation.y=Math.sin(t*1.94)*.312;
     for(const {leg,phase} of legs){
       leg.rotation.x=stride*phase*.65;
@@ -226,7 +226,7 @@ export function createCreature(parent,student,progress) {
       joint.rotation.y=d*(sit||inside?1.16:.26+Math.sin(t*(fly?10:2.7))*(fly?.85:.18));
       joint.rotation.z=d*((fly?.05:-.069)+Math.sin(t*(fly?10:2.7))*(fly?.502:.053));
     }
-    for(const e of blink)e.scale.y=sleep?.058:(t%4.1<.118?.09:1);
+    for(const e of blink)e.scale.y=sleep?.058:((t+1.31)%4.1<.098?.09:1);
     shadowMesh.material.opacity=rest?0:.5/(1+altitude+hop);
     shade.scale.setScalar(scale);
   }

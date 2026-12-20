@@ -1,14 +1,14 @@
 import {SphereGeometry} from './three.js';
 import {solid,box,cone,diamond,flat,glow,group,oval,pi,relief,ring,shadow,tube} from './shape.js';
 
-export const left=-7.62, width=6.93, back=-2.17, front=1.1, step=2.81, ground=.18;
+export const left=-7.62, width=6.93, back=-2.17, front=1.1, step=3.015, ground=.18;
 export const inHome=(x,z)=>x>=left && x<=left+width && z>=back && z<=front;
 const pages=['#cc8b9d','#d5b47e','#7f9ab7','#a998bc','#8eac9b'];
 function room(g,space) {
   const w=width,h=step,d=front-back;
   box(g,space?'#b8c2df':'#d9c7b3',w/2,h/2,0,w,h,.16,.09);
   box(g,space?'#7b8db7':'#9d94a1',0,h/2,d/2,.16,h,d);
-  box(g,space?'#8e9ac5':'#b59980',w/2,-.096,d/2,w+.34,.19,d+.23,.088);
+  box(g,space?'#8e9ac5':'#b59980',w/2,-.096,d/2,w+.34,.19,d+.138,.079);
   for(let i=0;i<5;i++)box(g,'#e1d5c8',i*w/5,.001,d/2,.023,.01,d,.004);
   for(const [y,c] of [[h-.088,space?'#8b9bc1':'#bba594'],[.108,space?'#7786ab':'#aa947e']]){
     box(g,c,w/2,y,.101,w,.162,.09);
@@ -23,7 +23,7 @@ function seat(g,space,big) {
   const w=big?2.295:1.12;
   feet(g,w*.387,.357,.297);
   box(g,big?'#687087':c,0,.296,0,w-.09,.288,1.076,.129);
-  box(g,c,0,.804,-.37,w-.141,.931,.395,.172).rotation.x=-.094;
+  box(g,c,0,.804,-.37,w-.141,.859,.395,.172).rotation.x=-.094;
   for(const d of [-1,1]){
     box(g,c,d*(w/2-.117),.537,0,.289,.728,1.105,.134);
     if(big){
@@ -72,12 +72,12 @@ function art(g,space,window) {
 function roof(g,space,has,h) {
   const w=width,d=front-back;
   if(space) {
-    solid(g,new SphereGeometry(1,36,14,0,pi*2,0,pi/2),'#879abc',w/2,h,d*.495,w*.577,1.275,d*.646);
-    box(g,'#879abc',w/2,h-.037,d*.5,w*1.08,.182,d*1.073,.08);
+    solid(g,new SphereGeometry(1,36,14,0,pi*2,0,pi/2),'#879abc',w/2,h+.035,d*.427,w*.577,1.275,d*.563);
+    box(g,'#879abc',w/2,h+.009,d*.499,w*1.08,.167,d*1.002,.08);
     const arc=[];
     for(let i=0;i<=24;i++){
       const a=i*pi/24;
-      arc.push([w/2+w*.557*Math.cos(a),h+1.137*Math.sin(a),d*.5+.878]);
+      arc.push([w/2+w*.557*Math.cos(a),h+1.137*Math.sin(a),d*.5+.933]);
     }
     tube(g,'#ccd9ef',.061,arc,32);
     box(g,'#687ea7',w/2,-.087,d+.09,w+.563,.24,.22,.102);
@@ -90,12 +90,15 @@ function roof(g,space,has,h) {
   } else {
     for(const x of [0,w])box(g,'#8191a5',x,h/2,d,.244,h+.228,.229,.063);
     for(const x of [.36,w/2,w-.36]){
-      const mid=x===w/2, r=mid?2.232:1.314, rise=mid?1.473:1.014;
+      const mid=x===w/2, rise=mid?1.473:1.014;
       const y=h+rise;
-      const peak=cone(g,'#53678c',x,h+rise/2,d/2,0,r,rise,4);
+      const span=mid?1.905:1.589;
+      const roof=group(g,x,h,d/2);
+      const peak=cone(roof,'#53678c',0,rise/2,0,.015,1.414,rise,4);
       peak.rotation.y=pi/4;
-      peak.scale.z=2.624/r;
-      box(g,'#3e5378',x,h,d/2,r*1.44,.139,d+.486,.064);
+      roof.scale.set(span,1,d/2+.081);
+      box(g,'#3e5378',x,h,d/2,span*2,.126,d+.215,.046);
+      tube(g,'#798bb2',.043,[[x-span,h,d+.102],[x,y,d/2+.012],[x+span,h,d+.102]],2);
       if(has('flags')&&x>.37){
         cone(g,'#f4d89f',x,y+.19,d/2,.027,.027,.491);
         relief(g,'#b38bc3',x,y+.414,d/2,[[0,0],[.569,-.11],[0,-.284]],.034,.012);
@@ -108,6 +111,7 @@ export function buildHome({world,space,has,spots,animations}) {
   if(!has('room'))return null;
   const upper=has('upper');
   const floors=[group(world,left,ground,back,true)];
+  shadow(world,left+width/2,-.214,4.619,2.348,.04);
   if(upper) floors.push(group(world,left,ground+step,back,true));
   floors.forEach(f=>room(f,space));
   const cap=group(world,left,ground,back,true);
@@ -118,7 +122,7 @@ export function buildHome({world,space,has,spots,animations}) {
     const g=group(floors[floor],x,0,z);
     const spot={id,kind,label,x:x+left,z:z+back,floor,y:ground+floor*step,height,radius};
     if(label)spots.push(spot);
-    if(height)shadow(g,0,0,radius*1.48,.788,.016);
+    if(height)shadow(g,.11,.102,radius*1.61,.949,.016);
     return {g,spot};
   }
   const rug=item('rug',108,2.333,0,'לנוח','sit',.039,.87).g;
@@ -169,7 +173,7 @@ export function buildHome({world,space,has,spots,animations}) {
     ['pictureLow',46,0,false],['pictureHigh',65,1,false]]){
     if(!has(id))continue;
     const {g}=item(id,x,.136,floor,isWindow?'להביט':'','look',0,.499);
-    g.position.y=isWindow?1.888:2.018;
+    g.position.y=isWindow?1.587:1.697;
     g.scale.setScalar(floor?.96:1);
     art(g,space,isWindow);
   }
