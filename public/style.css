@@ -66,7 +66,9 @@ summary{cursor:pointer;font-weight:650}
 /* Two distinct personal worlds; the artwork is local SVG and independent of the worksheet. */
 .world-card{margin:0 0 1.7rem;border-bottom:2px solid #9dbdaf;padding-bottom:1.2rem}
 .student-page .world-card h2{text-align:center;color:#14524a;font-size:clamp(1.6rem,7vw,2rem);margin:0 0 .75rem}
-.world-art{overflow:hidden;border-radius:1rem;background:#dfe8f2}
+.world-art{display:block;position:relative;overflow:hidden;border-radius:1rem;background:#dfe8f2;cursor:pointer;touch-action:manipulation;text-decoration:none}
+.world-art::after{content:"▶";position:absolute;right:.65rem;bottom:.65rem;display:grid;place-items:center;width:2.6rem;height:2.6rem;border-radius:50%;background:#14524a;color:white;font-size:1.15rem;box-shadow:0 2px 7px #0004}
+.world-art:focus-visible{outline:3px solid #2879c9;outline-offset:3px}
 .world-scene{display:block;width:100%;height:auto}
 .world-done{text-align:center;color:#176350;font-size:3rem;font-weight:800;margin:.6rem 0}
 .world-reward{animation:world-reward 1.4s ease-out;transform-box:fill-box;transform-origin:center}

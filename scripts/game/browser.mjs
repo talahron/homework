@@ -288,6 +288,18 @@ try {
   await page.click('.question-button');
   await page.waitForSelector('.reading-question');
   assert.equal(await page.locator('#review').count(), 0);
+  await page.locator('.world-art').click();
+  await page.waitForSelector('canvas[data-area=beginner]');
+  assert.equal(new URL(page.url()).hash, '#key=' + tokens.beginner);
+  await page.goBack();
+  await page.waitForSelector('.world-scene');
+  const childPhone = await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+  monitor(childPhone);
+  await go(childPhone, 'advanced', '/');
+  await childPhone.locator('.world-art').tap();
+  await childPhone.waitForSelector('canvas[data-area=advanced]');
+  assert.equal(new URL(childPhone.url()).hash, '#key=' + tokens.advanced);
+  await childPhone.close();
   await go(page, 'parent', '/?view=results');
   await page.waitForSelector('table');
   assert.deepEqual(errors, []);

@@ -179,8 +179,10 @@ function worldSection(work) {
   const container=add('div','');
   container.className='world-card';
   add('h2','העולם שלי',container);
-  const art=add('div','',container);
+  const art=add('a','',container);
   art.className='world-art';
+  art.href='/game/#'+new URLSearchParams({key:token});
+  art.setAttribute('aria-label','כניסה לעולם שלי');
   // The scene is composed only of trusted local, numeric-stage SVG artwork.
   let current=null;
   const seenKey='world-seen:'+work.student;
