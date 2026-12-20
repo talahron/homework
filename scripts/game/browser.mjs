@@ -1,81 +1,166 @@
 // Exercise the same /game/#key=… entry as a saved family link. All keys are
 // random, process-local and point at a fresh in-memory database.
 import assert from 'node:assert/strict';
-import {createHash,randomBytes} from 'node:crypto';
-import {mkdirSync} from 'node:fs';
-import {resolve} from 'node:path';
-import {once} from 'node:events';
-import {DatabaseSync} from 'node:sqlite';
-import {chromium} from 'playwright-core';
-import {createLocalServer} from '../../local.mjs';
-import {subjects} from '../../public/game/catalog.js';
-const out=resolve(process.argv[2]||'review');
-mkdirSync(out,{recursive:true});
-const roles=['beginner','advanced','parent'];
-const tokens=Object.fromEntries(roles.map(id=>[id,randomBytes(32).toString('hex')]));
-const keys=Object.fromEntries(roles.map(id=>[createHash('sha256').update(tokens[id]).digest('hex'),id]));
-const db=new DatabaseSync(':memory:');
-const server=createLocalServer(db,keys);
-server.listen(0,'127.0.0.1');
-await once(server,'listening');
-const origin='http://127.0.0.1:'+server.address().port;
-const browser=await chromium.launch({executablePath:process.env.CHROMIUM||'chromium',
-  args:['--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader']});
-const errors=[],requests=[];
-const go=(page,role,path='/game/')=>page.goto(origin+path+'#key='+tokens[role]);
-function monitor(page){
+import { createHash, randomBytes } from 'node:crypto';
+import { mkdirSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { once } from 'node:events';
+import { DatabaseSync } from 'node:sqlite';
+import { chromium } from 'playwright-core';
+import { createLocalServer } from '../../local.mjs';
+import { subjects } from '../../public/game/catalog.js';
+const out = resolve(process.argv[2] || 'review');
+mkdirSync(out, { recursive: true });
+const roles = ['beginner', 'advanced', 'parent'];
+const tokens = Object.fromEntries(roles.map((id) => [id, randomBytes(32).toString('hex')]));
+const keys = Object.fromEntries(roles.map((id) => [createHash('sha256').update(tokens[id]).digest('hex'), id]));
+const db = new DatabaseSync(':memory:');
+const server = createLocalServer(db, keys);
+server.listen(0, '127.0.0.1');
+await once(server, 'listening');
+const origin = 'http://127.0.0.1:' + server.address().port;
+const browser = await chromium.launch({
+  executablePath: process.env.CHROMIUM || 'chromium',
+  args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader'],
+});
+const errors = [],
+  requests = [];
+const go = (page, role, path = '/game/') => page.goto(origin + path + '#key=' + tokens[role]);
+function monitor(page) {
   page.setDefaultTimeout(20000);
-  page.on('pageerror',e=>errors.push(e.message));
-  page.on('request',req=>{
-    const url=new URL(req.url());
-    if(url.origin!==origin||url.searchParams.has('key'))errors.push('Unexpected destination');
-    if(url.pathname.startsWith('/api/'))requests.push([req.method(),url.pathname+url.search]);
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('request', (req) => {
+    const url = new URL(req.url());
+    if (url.origin !== origin || url.searchParams.has('key')) errors.push('Unexpected destination');
+    if (url.pathname.startsWith('/api/')) requests.push([req.method(), url.pathname + url.search]);
   });
 }
-const capture=(page,id)=>page.screenshot({path:out+'/'+id+'.png'});
-const waitForText=(page,id,value)=>page.waitForFunction(([id,v])=>
-  document.getElementById(id).textContent===v,[id,value]);
-async function refresh(page){
-  const event=page.waitForResponse(r=>r.url().endsWith('/api/world?game=1'));
-  await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+const capture = (page, id) => page.screenshot({ path: out + '/' + id + '.png' });
+const waitForText = (page, id, value) =>
+  page.waitForFunction(([id, v]) => document.getElementById(id).textContent === v, [id, value]);
+async function refresh(page) {
+  const event = page.waitForResponse((r) => r.url().endsWith('/api/world?game=1'));
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
   await event;
 }
-async function homework(role,path,body){
-  const res=await fetch(origin+'/api/'+path,{method:body?'POST':'GET',headers:{Authorization:'Bearer '+tokens[role]},body:body&&JSON.stringify(body)});
+async function homework(role, path, body) {
+  const res = await fetch(origin + '/api/' + path, {
+    method: body ? 'POST' : 'GET',
+    headers: { Authorization: 'Bearer ' + tokens[role] },
+    body: body && JSON.stringify(body),
+  });
   assert(res.ok);
   return res.json();
 }
-try{
-  const page=await browser.newPage({viewport:{width:1200,height:750},reducedMotion:'reduce'});
+try {
+  const page = await browser.newPage({ viewport: { width: 1200, height: 750 }, reducedMotion: 'reduce' });
   monitor(page);
-  await page.goto(origin+'/game/');
-  await page.waitForFunction(()=>document.querySelector('#state p').textContent.includes('הקישור'));
-  assert.equal(requests.length,0);
-  await go(page,'parent');
-  await page.waitForFunction(()=>document.querySelector('#state p').textContent.includes('הקישור'));
-  await go(page,'beginner');
+  await page.goto(origin + '/game/');
+  await page.waitForFunction(() => document.querySelector('#state p').textContent.includes('הקישור'));
+  assert.equal(requests.length, 0);
+  await go(page, 'parent');
+  await page.waitForFunction(() => document.querySelector('#state p').textContent.includes('הקישור'));
+  await go(page, 'beginner');
   await page.waitForSelector('canvas[data-area=beginner]');
-  assert(!await page.isVisible('#flight'));
-  assert(!await page.isVisible('#floor'));
+  assert(!(await page.isVisible('#flight')));
+  assert(!(await page.isVisible('#floor')));
+  // Build each isolated 3D stage with the actual browser modules. The SVG
+  // inventory test separately checks all cross-subject combinations.
+  const models = await page.evaluate(async () => {
+    const { createCreature } = await import('/game/creature.js');
+    const { buildHome } = await import('/game/home.js');
+    const { buildGarden } = await import('/game/garden.js');
+    const { inventory, subjects, children } = await import('/game/catalog.js');
+    const { group, dispose } = await import('/game/shape.js');
+    const signatures = {};
+    for (const child of Object.keys(children))
+      for (const subject of subjects) {
+        const counts = [];
+        for (let n = 0; n <= 10; n++) {
+          const progress = { [subject]: n },
+            ids = inventory(child, progress),
+            world = group();
+          const ctx = { space: child === 'beginner', world, has: (id) => ids.has(id), spots: [], animations: [] };
+          if (subject === 'math') {
+            const pet = createCreature(world, child, progress);
+            if (pet.egg !== n < 2 || pet.canFly !== n >= 7) throw Error('Incorrect creature ability');
+          }
+          if (subject === 'english') {
+            const house = buildHome(ctx);
+            if ((house?.floors.length ?? 0) !== (n >= 7 ? 2 : n > 0 ? 1 : 0)) throw Error('Incorrect floor count');
+            for (const id of [
+              'bed',
+              'lamp',
+              'sofa',
+              'chair',
+              'table',
+              'dresser',
+              'shelf',
+              'windowHigh',
+              'windowLow',
+              'lampLow',
+            ]) {
+              const spot = ctx.spots.find((s) => s.id === id);
+              if (ids.has(id) !== !!spot) throw Error('Incorrect indoor interaction ' + id);
+              if (spot && ['bed', 'lamp'].includes(id) && spot.floor !== Number(n >= 7)) throw Error('Wrong bedroom');
+            }
+          }
+          if (subject === 'reading') {
+            buildGarden(ctx);
+            for (const id of ids) {
+              if (['sky', 'island', 'orbit', 'peaks', 'egg', 'glints'].includes(id)) continue;
+              if (!ctx.spots.some((s) => s.id === id)) throw Error('Missing garden action ' + id);
+            }
+          }
+          let vertices = 0,
+            extent = 0;
+          world.updateMatrixWorld(true);
+          world.traverse((m) => {
+            if (!m.isMesh) return;
+            const a = m.geometry.attributes.position;
+            vertices += a.count;
+            m.geometry.computeBoundingBox();
+            const { min, max } = m.geometry.boundingBox.clone().applyMatrix4(m.matrixWorld);
+            extent += max.distanceTo(min);
+            if (!a.array.every(Number.isFinite)) throw Error('Invalid model geometry');
+          });
+          counts.push(vertices ? vertices + '/' + extent.toFixed(4) : 0);
+          dispose(world);
+        }
+        signatures[child + ' ' + subject] = counts;
+      }
+    return signatures;
+  });
+  for (const [part, counts] of Object.entries(models)) {
+    assert.equal(new Set(counts).size, 11, part + ' has duplicate 3D stages ' + counts);
+    if (!part.endsWith('math')) assert.equal(counts[0], 0);
+  }
+  console.log('66 3D builds, finite vertices, floor assignments and action gates passed');
   await page.keyboard.down('ArrowRight');
   await page.waitForTimeout(850);
   await page.keyboard.up('ArrowRight');
   await page.keyboard.press('Space');
-  await capture(page,'egg');
-  const {day,version,questions}=await homework('advanced','today');
-  const saved=await homework('advanced','submit',{day,version,answers:questions.map(()=>0),readingAnswer:'תשובה זמנית'});
-  assert.equal((await homework('advanced','world')).progress.math,0);
-  const approval={student:'advanced',day,version,submitted:saved.submitted,subject:'math'};
-  await homework('parent','parent/approve',approval);
-  await homework('parent','parent/approve',approval);
-  assert.equal((await homework('advanced','world')).progress.math,1);
-  assert.equal((await homework('beginner','world')).progress.math,0);
+  await capture(page, 'egg');
+  const { day, version, questions } = await homework('advanced', 'today');
+  const saved = await homework('advanced', 'submit', {
+    day,
+    version,
+    answers: questions.map(() => 0),
+    readingAnswer: 'תשובה זמנית',
+  });
+  assert.equal((await homework('advanced', 'world')).progress.math, 0);
+  const approval = { student: 'advanced', day, version, submitted: saved.submitted, subject: 'math' };
+  await homework('parent', 'parent/approve', approval);
+  await homework('parent', 'parent/approve', approval);
+  assert.equal((await homework('advanced', 'world')).progress.math, 1);
+  assert.equal((await homework('beginner', 'world')).progress.math, 0);
   console.log('Local role isolation and approval flow passed');
-  const insert=db.prepare('INSERT INTO world_approvals(student,day,subject) VALUES (?,?,?)');
-  for(const subject of subjects)for(let i=1;i<=10;i++)insert.run('advanced','2026-10-'+String(i).padStart(2,'0'),subject);
+  const insert = db.prepare('INSERT INTO world_approvals(student,day,subject) VALUES (?,?,?)');
+  for (const subject of subjects)
+    for (let i = 1; i <= 10; i++) insert.run('advanced', '2026-10-' + String(i).padStart(2, '0'), subject);
   await refresh(page);
-  assert(!await page.isVisible('#flight'));
-  await go(page,'advanced');
+  assert(!(await page.isVisible('#flight')));
+  await go(page, 'advanced');
   await page.waitForSelector('canvas[data-area=advanced]');
   await page.waitForSelector('#flight:visible');
   await page.reload();
@@ -83,81 +168,95 @@ try{
   await page.waitForSelector('#flight:visible');
   await page.click('#audio');
   await page.click('#flight');
-  await waitForText(page,'flight','לנחות');
+  await waitForText(page, 'flight', 'לנחות');
   await page.keyboard.press('KeyF');
-  await waitForText(page,'flight','לעוף');
+  await waitForText(page, 'flight', 'לעוף');
   await page.waitForTimeout(1100);
-  await capture(page,'desktop');
-  await page.route('**/api/world?game=1',r=>r.fulfill({status:503,json:{}}),{times:1});
+  await capture(page, 'desktop');
+  await page.route('**/api/world?game=1', (r) => r.fulfill({ status: 503, json: {} }), { times: 1 });
   await refresh(page);
   await page.waitForSelector('#state.soft:visible');
   assert(await page.isVisible('#flight'));
   await page.click('#retry');
-  await page.waitForSelector('#state',{state:'hidden'});
+  await page.waitForSelector('#state', { state: 'hidden' });
   console.log('Reload, flight and failed refresh recovery passed');
   // Select the visible upstairs bed in the overview, using screen coordinates.
-  await page.mouse.click(277,279);
-  await waitForText(page,'action','לקום');
+  await page.mouse.click(277, 279);
+  await waitForText(page, 'action', 'לקום');
   assert(await page.isVisible('#floor'));
-  await capture(page,'bed');
+  await capture(page, 'bed');
   await page.click('#action');
   await page.click('#floor');
-  await waitForText(page,'floor','לעלות');
+  await waitForText(page, 'floor', 'לעלות');
   await page.waitForTimeout(300);
-  await capture(page,'room');
-  await page.mouse.click(392,388);
-  await waitForText(page,'action','לקום');
-  await capture(page,'sofa');
+  await capture(page, 'room');
+  await page.mouse.click(392, 388);
+  await waitForText(page, 'action', 'לקום');
+  await capture(page, 'sofa');
   await page.click('#action');
   await page.click('#travel');
   await page.waitForSelector('canvas[data-area=beginner]');
   await page.waitForSelector('#flight:visible');
-  await capture(page,'visit');
+  await capture(page, 'visit');
   await page.click('#travel');
   await page.waitForSelector('canvas[data-area=advanced]');
-  assert.equal((await homework('advanced','world')).progress.math,11);
+  assert.equal((await homework('advanced', 'world')).progress.math, 11);
   console.log('Bed, floor, visit, return and raw cap passed');
-  for(const subject of subjects)for(let i=1;i<=10;i++)insert.run('beginner','2026-11-'+String(i).padStart(2,'0'),subject);
-  const mobile=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1.5});
+  for (const subject of subjects)
+    for (let i = 1; i <= 10; i++) insert.run('beginner', '2026-11-' + String(i).padStart(2, '0'), subject);
+  const mobile = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+    deviceScaleFactor: 1.5,
+  });
   monitor(mobile);
-  await go(mobile,'beginner');
+  await go(mobile, 'beginner');
   await mobile.waitForSelector('canvas[data-area=beginner]');
   await mobile.waitForSelector('#flight:visible');
   await mobile.tap('#flight');
-  await waitForText(mobile,'flight','לנחות');
+  await waitForText(mobile, 'flight', 'לנחות');
   await mobile.tap('#flight');
-  await waitForText(mobile,'flight','לעוף');
+  await waitForText(mobile, 'flight', 'לעוף');
   await mobile.tap('#camera');
   await mobile.waitForTimeout(1800);
-  await capture(mobile,'mobile-wide');
+  await capture(mobile, 'mobile-wide');
   await mobile.tap('#camera');
-  const session=await mobile.context().newCDPSession(mobile);
-  for(const [type,x] of [['touchStart',63],['touchMove',31],['touchEnd',0]]){
-    await session.send('Input.dispatchTouchEvent',{type,touchPoints:x?[{x,y:781}]:[]});
+  const session = await mobile.context().newCDPSession(mobile);
+  for (const [type, x] of [
+    ['touchStart', 63],
+    ['touchMove', 31],
+    ['touchEnd', 0],
+  ]) {
+    await session.send('Input.dispatchTouchEvent', { type, touchPoints: x ? [{ x, y: 781 }] : [] });
     await mobile.waitForTimeout(370);
   }
   await mobile.waitForTimeout(600);
-  await capture(mobile,'mobile');
-  assert(requests.length>6&&requests.every(([method,path])=>method==='GET'&&path==='/api/world?game=1'));
-  assert.deepEqual(errors,[]);
+  await capture(mobile, 'mobile');
+  assert(requests.length > 6 && requests.every(([method, path]) => method === 'GET' && path === '/api/world?game=1'));
+  assert.deepEqual(errors, []);
   console.log('Touch, joystick, camera and read-only request log passed');
   await mobile.close();
   // Regression check through both original pages, with the same test server.
-  await go(page,'beginner','/');
+  await go(page, 'beginner', '/');
   await page.waitForSelector('.world-scene');
-  assert(!await page.isVisible('.reading-question'));
+  assert(!(await page.isVisible('.reading-question')));
   await page.locator('.english-picture-button').first().click();
   await page.click('.question-button');
   await page.waitForSelector('.reading-question');
-  assert.equal(await page.locator('#review').count(),0);
-  await go(page,'parent','/?view=results');
+  assert.equal(await page.locator('#review').count(), 0);
+  await go(page, 'parent', '/?view=results');
   await page.waitForSelector('table');
-  assert.deepEqual(errors,[]);
+  assert.deepEqual(errors, []);
   console.log('Original student and parent pages passed');
-} catch(error) {
-  console.error(String(error.stack).replace(/[a-f0-9]{64}/g,'[redacted]').slice(0,900));
-  for(const page of browser.contexts().flatMap(c=>c.pages()))await capture(page,'failure').catch(()=>{});
-  process.exitCode=1;
+} catch (error) {
+  console.error(
+    String(error.stack)
+      .replace(/[a-f0-9]{64}/g, '[redacted]')
+      .slice(0, 900)
+  );
+  for (const page of browser.contexts().flatMap((c) => c.pages())) await capture(page, 'failure').catch(() => {});
+  process.exitCode = 1;
 } finally {
   await browser.close();
   server.closeAllConnections();

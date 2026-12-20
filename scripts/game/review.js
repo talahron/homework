@@ -1,79 +1,93 @@
 // Standalone, synthetic review only. Neither live progress nor credentials are imported.
-import {renderWorld} from '../../public/worlds.js';
-import {children,subjects} from '../../public/game/catalog.js';
-import {createGame} from '../../public/game/play.js';
-import {$} from '../../public/game/controls.js';
+import { renderWorld } from '../../public/worlds.js';
+import { children, subjects } from '../../public/game/catalog.js';
+import { createGame } from '../../public/game/play.js';
+import { $ } from '../../public/game/controls.js';
 
-const full=()=>({math:10,english:10,reading:10});
-const data={player:'advanced',islands:{beginner:full(),advanced:full()}};
-const titles=['חשבון','אנגלית','שפה'];
-const drawer=document.createElement('aside');
-drawer.className='panel';
-drawer.hidden=true;
-drawer.innerHTML=`
+const full = () => ({ math: 10, english: 10, reading: 10 });
+const data = { player: 'advanced', islands: { beginner: full(), advanced: full() } };
+const titles = ['חשבון', 'אנגלית', 'שפה'];
+const drawer = document.createElement('aside');
+drawer.className = 'panel';
+drawer.hidden = true;
+drawer.innerHTML = `
   <div class="reviewLine"><b>הדגמה בלבד</b><button id="close" aria-label="סגירה">×</button></div>
-  <div class="reviewLine">${Object.keys(children).map(k=>'<button id="'+k+'">'+children[k]+'</button>').join('')}</div>
-  ${subjects.map((k,i)=>'<label>'+titles[i]+'<input type="range" min="0" max="10" step="1" id="'+k+'"><output for="'+k+'"></output></label>').join('')}
+  <div class="reviewLine">${Object.keys(children)
+    .map((k) => '<button id="' + k + '">' + children[k] + '</button>')
+    .join('')}</div>
+  ${subjects.map((k, i) => '<label>' + titles[i] + '<input type="range" min="0" max="10" step="1" id="' + k + '"><output for="' + k + '"></output></label>').join('')}
   <div class="reviewLine">
     <button id="zero">התחלה</button><button id="mixed" dir="ltr">2 / 7 / 0</button><button id="ten">הכול</button>
   </div>
   <button id="compare" aria-pressed="false">השוואה למקור</button>
   <div id="source" hidden></div>`;
-const toggle=document.createElement('button');
-toggle.id='review';
-toggle.textContent='הדגמה · שלבים';
-toggle.setAttribute('aria-expanded','false');
-$('ui').append(drawer,toggle);
+const toggle = document.createElement('button');
+toggle.id = 'review';
+toggle.textContent = 'הדגמה · שלבים';
+toggle.setAttribute('aria-expanded', 'false');
+$('ui').append(drawer, toggle);
 
 let game;
-function sync(){
-  const levels=data.islands[data.player];
-  for(const key of Object.keys(children))$(key).setAttribute('aria-pressed',String(key===data.player));
-  for(const key of subjects){
-    $(key).value=levels[key];
-    $(key).nextElementSibling.textContent=levels[key];
+function sync() {
+  const levels = data.islands[data.player];
+  for (const key of Object.keys(children)) $(key).setAttribute('aria-pressed', String(key === data.player));
+  for (const key of subjects) {
+    $(key).value = levels[key];
+    $(key).nextElementSibling.textContent = levels[key];
   }
-  $('source').innerHTML=renderWorld(data.player,levels);
+  $('source').innerHTML = renderWorld(data.player, levels);
 }
-function redraw(){
+function redraw() {
   game.reset(data);
   sync();
 }
-function panel(open){
-  toggle.setAttribute('aria-expanded',String(open));
-  drawer.hidden=!open;
-  if(open){
-    if(game.describe().area!==data.player)redraw();
+function panel(open) {
+  toggle.setAttribute('aria-expanded', String(open));
+  drawer.hidden = !open;
+  if (open) {
+    if (game.describe().area !== data.player) redraw();
     sync();
   }
 }
-$('review').onclick=()=>panel(drawer.hidden);
-$('close').onclick=()=>panel(false);
-window.addEventListener('keydown',e=>{if(e.code==='Escape')panel(false);});
-$('travel').addEventListener('click',()=>panel(false));
-for(const key of subjects){
-  $(key).oninput=()=>{$(key).nextElementSibling.textContent=$(key).value;};
-  $(key).onchange=()=>{
-    data.islands[data.player][key]=Number($(key).value);
+$('review').onclick = () => panel(drawer.hidden);
+$('close').onclick = () => panel(false);
+window.addEventListener('keydown', (e) => {
+  if (e.code === 'Escape') panel(false);
+});
+$('travel').addEventListener('click', () => panel(false));
+for (const key of subjects) {
+  $(key).oninput = () => {
+    $(key).nextElementSibling.textContent = $(key).value;
+  };
+  $(key).onchange = () => {
+    data.islands[data.player][key] = Number($(key).value);
     redraw();
   };
 }
-for(const child of Object.keys(children))$(child).onclick=()=>{data.player=child;redraw();};
-for(const [id,value] of [['zero',[0,0,0]],['mixed',[2,7,0]],['ten',[10,10,10]]]){
-  $(id).onclick=()=>{
-    data.islands[data.player]=Object.fromEntries(subjects.map((s,i)=>[s,value[i]]));
+for (const child of Object.keys(children))
+  $(child).onclick = () => {
+    data.player = child;
+    redraw();
+  };
+for (const [id, value] of [
+  ['zero', [0, 0, 0]],
+  ['mixed', [2, 7, 0]],
+  ['ten', [10, 10, 10]],
+]) {
+  $(id).onclick = () => {
+    data.islands[data.player] = Object.fromEntries(subjects.map((s, i) => [s, value[i]]));
     redraw();
   };
 }
-$('compare').onclick=()=>{
-  $('source').hidden=!$('source').hidden;
-  $('compare').setAttribute('aria-pressed',String(!$('source').hidden));
+$('compare').onclick = () => {
+  $('source').hidden = !$('source').hidden;
+  $('compare').setAttribute('aria-pressed', String(!$('source').hidden));
 };
 try {
-  game=createGame();
+  game = createGame();
   game.set(data);
   sync();
-  $('state').hidden=true;
-}catch{
-  $('state').querySelector('p').textContent='פתחי את קובץ ההדגמה בדפדפן עם תמיכה ב־WebGL';
+  $('state').hidden = true;
+} catch {
+  $('state').querySelector('p').textContent = 'פתחי את קובץ ההדגמה בדפדפן עם תמיכה ב־WebGL';
 }

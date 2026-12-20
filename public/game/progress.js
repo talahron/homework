@@ -1,49 +1,63 @@
-import {children,levels,other,subjects} from './catalog.js';
+import { children, levels, other, subjects } from './catalog.js';
 
 // Cache only in memory. The server chooses the player and returns only the
 // visual levels for the other island. The homework endpoint stays unchanged.
 export function decode(data) {
-  const valid=p=>subjects.every(s=>Number.isSafeInteger(p?.[s]) && p[s]>=0);
-  if(!Object.hasOwn(children,data?.student)||!valid(data.progress)||!valid(data.visit))throw Error('invalid world');
-  return {player:data.student, islands:{
-    [data.student]:levels(data.progress),[other(data.student)]:levels(data.visit)
-  }};
+  const valid = (p) => subjects.every((s) => Number.isSafeInteger(p?.[s]) && p[s] >= 0);
+  if (!Object.hasOwn(children, data?.student) || !valid(data.progress) || !valid(data.visit))
+    throw Error('invalid world');
+  return {
+    player: data.student,
+    islands: {
+      [data.student]: levels(data.progress),
+      [other(data.student)]: levels(data.visit),
+    },
+  };
 }
-export async function readWorld(key,signal,request=fetch) {
-  if(!/^[a-f0-9]{64}$/.test(key)) throw Error('link');
-  const response=await request('/api/world?game=1',{
-    method:'GET',headers:{Authorization:'Bearer '+key},cache:'no-store',
-    mode:'same-origin',redirect:'error',referrerPolicy:'no-referrer',signal
+export async function readWorld(key, signal, request = fetch) {
+  if (!/^[a-f0-9]{64}$/.test(key)) throw Error('link');
+  const response = await request('/api/world?game=1', {
+    method: 'GET',
+    headers: { Authorization: 'Bearer ' + key },
+    cache: 'no-store',
+    mode: 'same-origin',
+    redirect: 'error',
+    referrerPolicy: 'no-referrer',
+    signal,
   });
-  if(!response.ok)throw Error([401,403].includes(response.status)?'link':'retry');
+  if (!response.ok) throw Error([401, 403].includes(response.status) ? 'link' : 'retry');
   return decode(await response.json());
 }
-export function watchWorld(onWorld,onError) {
-  const key=new URLSearchParams(location.hash.slice(1)).get('key');
-  let busy=false, previous, stopped=false;
-  async function refresh(){
-    if(stopped||busy||document.hidden)return;
-    busy=true;
-    const ctrl=new AbortController();
-    const timer=setTimeout(()=>ctrl.abort(),12000);
+export function watchWorld(onWorld, onError) {
+  const key = new URLSearchParams(location.hash.slice(1)).get('key');
+  let busy = false,
+    previous,
+    stopped = false;
+  async function refresh() {
+    if (stopped || busy || document.hidden) return;
+    busy = true;
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 12000);
     try {
-      const data=await readWorld(key,ctrl.signal);
-      const value=JSON.stringify(data);
-      onWorld(data,value!==previous);
-      previous=value;
-    } catch(error){
-      stopped=error.message==='link';
-      onError(stopped,!!previous);
+      const data = await readWorld(key, ctrl.signal);
+      const value = JSON.stringify(data);
+      onWorld(data, value !== previous);
+      previous = value;
+    } catch (error) {
+      stopped = error.message === 'link';
+      onError(stopped, !!previous);
     } finally {
       clearTimeout(timer);
-      busy=false;
+      busy = false;
     }
   }
-  window.addEventListener('hashchange',()=>location.reload());
-  document.addEventListener('visibilitychange',refresh);
-  window.addEventListener('online',refresh);
-  window.addEventListener('pageshow',event=>{if(event.persisted)refresh();});
-  setInterval(refresh,20000);
+  window.addEventListener('hashchange', () => location.reload());
+  document.addEventListener('visibilitychange', refresh);
+  window.addEventListener('online', refresh);
+  window.addEventListener('pageshow', (event) => {
+    if (event.persisted) refresh();
+  });
+  setInterval(refresh, 20000);
   refresh();
   return refresh;
 }

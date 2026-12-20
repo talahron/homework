@@ -1,5 +1,5 @@
-import {writeFileSync} from 'node:fs';
-import {catalog,children} from '../../public/game/catalog.js';
+import { writeFileSync } from 'node:fs';
+import { catalog, children } from '../../public/game/catalog.js';
 export const matrix = [
   '# Two islands • מפת התאמה למשחק',
   '',
@@ -7,14 +7,25 @@ export const matrix = [
   '',
   'Only the background, platform and egg exist at 0/0/0. English 0 has no home or path. Reading 0 has no garden. Each subject changes independently. Flight is a game action reserved for both mature wings at math 7. Travel between islands is navigation outside the island and independent of the flower arch. The SVG description and old function name still say purple. The actual dragon fills are pink.',
   '',
-  ...['base','math','english','reading'].flatMap(subject=>[
-    '## '+({base:'Setting',math:'חשבון · character',english:'אנגלית · home',reading:'שפה · garden'})[subject],
+  ...['base', 'math', 'english', 'reading'].flatMap((subject) => [
+    '## ' +
+      { base: 'Setting', math: 'חשבון · character', english: 'אנגלית · home', reading: 'שפה · garden' }[subject],
     '',
     'ID | Child | Stage | Appearance and replacements | Action',
     '---|---|---|---|---',
-    ...catalog.filter(i=>i.subject===subject).sort((a,b)=>a.from-b.from).map(i=>
-      ['`'+i.id+'`',children[i.child]??'Both',i.from===i.through?i.from:i.from+'–'+i.through,i.detail,i.action??'—'].join(' | ')),
-    ''
-  ])
+    ...catalog
+      .filter((i) => i.subject === subject)
+      .sort((a, b) => a.from - b.from)
+      .map((i) =>
+        [
+          '`' + i.id + '`',
+          children[i.child] ?? 'Both',
+          i.from === i.through ? i.from : i.from + '–' + i.through,
+          i.detail,
+          i.action ?? '—',
+        ].join(' | ')
+      ),
+    '',
+  ]),
 ].join('\n');
-if(import.meta.main) writeFileSync(new URL('../../docs/matrix.md',import.meta.url),matrix);
+if (import.meta.main) writeFileSync(new URL('../../docs/matrix.md', import.meta.url), matrix);

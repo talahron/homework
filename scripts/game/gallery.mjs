@@ -1,79 +1,103 @@
 // Render the actual standalone demo in Chromium. This is an offline test.
 import assert from 'node:assert/strict';
-import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
-import {resolve} from 'node:path';
-import {pathToFileURL} from 'node:url';
-import {chromium} from 'playwright-core';
-import {renderWorld} from '../../public/worlds.js';
-import {children,subjects} from '../../public/game/catalog.js';
-const preview=resolve(process.argv[2]||'game-preview.html');
-const out=resolve(process.argv[3]||'review');
-mkdirSync(out,{recursive:true});
-const browser=await chromium.launch({executablePath:process.env.CHROMIUM||'chromium',
-  args:['--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader']});
-const errors=[];
-try{
-  const page=await browser.newPage({viewport:{width:800,height:500},reducedMotion:'reduce'});
-  page.on('pageerror',error=>errors.push(error.message));
-  page.on('request',req=>{if(req.url().startsWith('http'))errors.push('unexpected network request');});
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { chromium } from 'playwright-core';
+import { renderWorld } from '../../public/worlds.js';
+import { children, subjects } from '../../public/game/catalog.js';
+const preview = resolve(process.argv[2] || 'game-preview.html');
+const out = resolve(process.argv[3] || 'review');
+mkdirSync(out, { recursive: true });
+const browser = await chromium.launch({
+  executablePath: process.env.CHROMIUM || 'chromium',
+  args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader'],
+});
+const errors = [];
+try {
+  const page = await browser.newPage({ viewport: { width: 800, height: 500 }, reducedMotion: 'reduce' });
+  page.on('pageerror', (error) => errors.push(error.message));
+  page.on('request', (req) => {
+    if (req.url() !== pathToFileURL(preview).href && !req.url().startsWith('data:')) errors.push('external dependency');
+  });
   await page.goto(pathToFileURL(preview).href);
-  await page.waitForSelector('#ui:visible',{timeout:12000});
+  await page.waitForSelector('#ui:visible', { timeout: 12000 });
   await page.click('#review');
   await page.click('#compare');
-  assert.equal(await page.locator('#source svg').count(),1);
+  assert.equal(await page.locator('#source svg').count(), 1);
   await page.click('#close');
-  const cases=Array.from({length:11},(_,i)=>[i,i,i]);
-  cases.push([2,7,0],[0,0,10],[0,10,0],[10,0,0],[5,6,3],[1,9,7]);
-  const proof=[];
-  for(const child of Object.keys(children)){
-    for(const values of cases){
-      const state=Object.fromEntries(subjects.map((s,i)=>[s,values[i]]));
-      const id=child+'-'+values.join('-');
-      const source=renderWorld(child,state);
-      await page.evaluate(([child,state])=>{
-        const el=id=>document.getElementById(id);
-        if(el(child).getAttribute('aria-pressed')!=='true')el(child).click();
-        for(const [key,n] of Object.entries(state)){
-          if(+el(key).value===n)continue;
-          el(key).value=n;
-          el(key).dispatchEvent(new Event('change'));
-        }
-        el('ui').style.visibility='hidden';
-      },[child,state]);
-      await page.waitForFunction(child=>document.querySelector('canvas').dataset.area===child,child);
-      assert.equal(await page.locator('#flight').evaluate(e=>!e.hidden),state.math>=7,id);
-      assert.equal(await page.locator('#source svg linearGradient').first().getAttribute('id'),
-        'sky'+(child==='advanced'?'s':'u')+'-'+values.join('-'));
-      await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r()))));
-      const jpg=await page.screenshot({type:'jpeg',quality:90,path:out+'/'+id+'.jpg'});
-      assert.ok(jpg.length>6000,'empty frame '+id);
-      proof.push('<section><h2>'+children[child]+' · '+['חשבון','אנגלית','שפה'].map((s,i)=>s+' '+values[i]).join(' / ')+
-        '</h2><div><figure>'+source+'<figcaption>שיעורי הבית</figcaption></figure><figure><img alt="משחק" src="data:image/jpeg;base64,'+
-        jpg.toString('base64')+'"><figcaption>המשחק בתלת־ממד</figcaption></figure></div></section>');
+  const cases = Array.from({ length: 11 }, (_, i) => [i, i, i]);
+  cases.push([2, 7, 0], [0, 0, 10], [0, 10, 0], [10, 0, 0], [5, 6, 3], [1, 9, 7]);
+  const proof = [];
+  for (const child of Object.keys(children)) {
+    for (const values of cases) {
+      const state = Object.fromEntries(subjects.map((s, i) => [s, values[i]]));
+      const id = child + '-' + values.join('-');
+      const source = renderWorld(child, state);
+      await page.evaluate(
+        ([child, state]) => {
+          const el = (id) => document.getElementById(id);
+          if (el(child).getAttribute('aria-pressed') !== 'true') el(child).click();
+          for (const [key, n] of Object.entries(state)) {
+            if (+el(key).value === n) continue;
+            el(key).value = n;
+            el(key).dispatchEvent(new Event('change'));
+          }
+          el('ui').style.visibility = 'hidden';
+        },
+        [child, state]
+      );
+      await page.waitForFunction((child) => document.querySelector('canvas').dataset.area === child, child);
+      assert.equal(await page.locator('#flight').evaluate((e) => !e.hidden), state.math >= 7, id);
+      assert.equal(
+        await page.locator('#source svg linearGradient').first().getAttribute('id'),
+        'sky' + (child === 'advanced' ? 's' : 'u') + '-' + values.join('-')
+      );
+      await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
+      const jpg = await page.screenshot({ type: 'jpeg', quality: 90, path: out + '/' + id + '.jpg' });
+      assert.ok(jpg.length > 6000, 'empty frame ' + id);
+      proof.push(
+        '<section><h2>' +
+          children[child] +
+          ' · ' +
+          ['חשבון', 'אנגלית', 'שפה'].map((s, i) => s + ' ' + values[i]).join(' / ') +
+          '</h2><div><figure>' +
+          source +
+          '<figcaption>שיעורי הבית</figcaption></figure><figure><img alt="משחק" src="data:image/jpeg;base64,' +
+          jpg.toString('base64') +
+          '"><figcaption>המשחק בתלת־ממד</figcaption></figure></div></section>'
+      );
     }
-    console.log('Captured',child,cases.length);
+    console.log('Captured', child, cases.length);
   }
-  assert.deepEqual(errors,[]);
-  const report=`<!doctype html><html lang="he" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>שני איים · בדיקת התאמה</title>
+  assert.deepEqual(errors, []);
+  const report = `<!doctype html><html lang="he" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>שני איים · בדיקת התאמה</title>
     <style>body{margin:auto;max-width:1440px;background:#171831;color:#fff3e6;font:16px Arial;padding:3%}figure{margin:0;text-align:center}div{display:grid;grid-template-columns:1fr 1fr;gap:1.2%}img,svg{width:100%;border-radius:14px;display:block}figcaption{margin:9px}h2{font-size:1.15rem}section{margin:3.1em 0;break-inside:avoid}p{line-height:1.5;color:#ede5ff}@media(max-width:660px){div{grid-template-columns:1fr}}</style>
     <h1>שני איים · השוואה לאיור המקורי</h1>
     <p>כל התמונות מבוססות על שלבי דמה. לכל ילדה מוצגים שלבים 0 עד 10 ושישה שילובים נוספים. במחשב האיור המקורי נמצא מימין. בטלפון הוא מופיע מעל צילום המשחק.</p>
     ${proof.join('')}</html>`;
-  writeFileSync(out+'/world-review.html',report);
-  console.log('Standalone WebGL comparisons',proof.length,'bytes',readFileSync(out+'/world-review.html').length);
-  const sheet=await browser.newPage({viewport:{width:1300,height:865}});
-  await sheet.goto(pathToFileURL(out+'/world-review.html').href);
-  await sheet.addStyleTag({content:'body{padding:8px}h1,p,figcaption{display:none}section{margin:0 0 9px}h2{font-size:13px;margin:5px 0}div{gap:3px}img,svg{border-radius:4px}'});
-  for(const i of [0,1]){
-    const rows=sheet.locator('section');
-    for(let j=0;j<cases.length;j+=6){
-      await sheet.evaluate(([from,to])=>{
-        document.body.style.display='grid';
-        document.body.style.gridTemplateColumns='1fr 1fr';
-        document.body.style.columnGap='8px';
-        document.querySelectorAll('section').forEach((e,k)=>e.hidden=k<from||k>=to);
-      },[i*cases.length+j,i*cases.length+Math.min(j+6,cases.length)]);
-      await sheet.screenshot({path:out+'/sheet-'+i+'-'+j+'.png',fullPage:true});
+  writeFileSync(out + '/world-review.html', report);
+  console.log('Standalone WebGL comparisons', proof.length, 'bytes', readFileSync(out + '/world-review.html').length);
+  const sheet = await browser.newPage({ viewport: { width: 1300, height: 865 } });
+  await sheet.goto(pathToFileURL(out + '/world-review.html').href);
+  await sheet.addStyleTag({
+    content:
+      'body{padding:8px}h1,p,figcaption{display:none}section{margin:0 0 9px}h2{font-size:13px;margin:5px 0}div{gap:3px}img,svg{border-radius:4px}',
+  });
+  for (const i of [0, 1]) {
+    for (let j = 0; j < cases.length; j += 6) {
+      await sheet.evaluate(
+        ([from, to]) => {
+          document.body.style.display = 'grid';
+          document.body.style.gridTemplateColumns = '1fr 1fr';
+          document.body.style.columnGap = '8px';
+          document.querySelectorAll('section').forEach((e, k) => (e.hidden = k < from || k >= to));
+        },
+        [i * cases.length + j, i * cases.length + Math.min(j + 6, cases.length)]
+      );
+      await sheet.screenshot({ path: out + '/sheet-' + i + '-' + j + '.png', fullPage: true });
     }
   }
-} finally {await browser.close();}
+} finally {
+  await browser.close();
+}

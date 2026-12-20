@@ -90,9 +90,17 @@ done
 These tools are never installed or executed on the Cloudflare Worker.
 
 
+## Separate 3D game
+
+[Play and review instructions](docs/game.md) · [Item and unlock matrix](docs/matrix.md)
+
+The optional `/game/` entry uses the same child link fragment and the existing
+approval counts. The worksheet keeps the original independent SVG. The standalone
+review build uses only synthetic levels and includes an SVG comparison panel.
+
 ## Personal worlds and parent approvals
 Each child starts with an egg on a bare surface. Math approvals develop the
-creature (purple dragon for Shaked, winged cat for Yuval), English approvals
+creature (pink dragon for Shaked, winged cat for Yuval), English approvals
 add furnishings to the open castle/spaceship, and reading approvals grow
 the surrounding garden. Each subject independently has ten visual stages.
 The same local, deterministic SVG renderer composes all combinations; no AI

@@ -1,0 +1,60 @@
+# שני איים
+
+הדגמת משחק לשחקנית אחת. לכל ילדה אי משלה. האי השני מציג את שלבי ההתפתחות האחרונים שקיבל המשחק מהשרת. הדמות שפוגשים בביקור נעה באופן מקומי ואפשר לברך אותה לשלום. אין שידור נוכחות, צ׳אט או שחקנים מבחוץ.
+
+## איך משחקים
+
+- גררי את העיגול השמאלי או נגעי בנקודה על האי. במחשב אפשר להשתמש בחצים או ב־WASD.
+- גרירה על הנוף מסובבת ומטה את המצלמה. כפתור המסגרת משנה מרחק. בטלפון הוא מציג גם את האי כולו.
+- נגיעה בחפץ מובילה אליו ומפעילה אותו. מקרוב אפשר גם ללחוץ על הכפתור הזהוב, על רווח או על E.
+- הביצה יכולה לנוע ולקפוץ. אחרי אישור חשבון אחד מופיע סדק, אחרי שניים בוקעת הדמות, ובשלב 7 אפשר לעוף ולנחות עם כפתור הכנף או F.
+- כשהבית פתוח אפשר להיכנס, לנוח, לשבת, לישון ולכבות מנורה לפי הריהוט שנפתח. הקישי על המיטה או על הספה, ועל ״לקום״ כדי להמשיך. כשנפתחת קומה נוספת, נגיעה בחפץ בקומה העליונה או לחיצה על המדרגות בבית מעבירה בין הקומות. במקלדת אפשר ללחוץ Q.
+- בגינה אפשר לנגן בפרחים ובגבישים, לקפוץ על הפטריות, להתיז מים ולקרוא לפרפר. שבעת הפרחים הקדמיים מנגנים שבעה צלילים שונים.
+- למעבר לאי השני לחצי על שם האחות או על T. השער מופיע בקצה האי בזמן המעבר. הוא נפרד מקשת הפרחים שמופיעה רק בשפה 8. ״הביתה״ מחזיר לאי שלך.
+
+## הדגמה ובדיקת שלבים
+
+פתחו את קובץ ה־HTML העצמאי בדפדפן תומך WebGL. הוא מכיל נתוני דמה בלבד. כפתור ״הדגמה · שלבים״ מאפשר לבחור ילדה, לכוון כל מקצוע בנפרד מ־0 עד 10 ולהציג את האיור המקורי. הסדר בקיצור 2 / 7 / 0 הוא חשבון, אנגלית, שפה. סגרו את הלוח ב־× או ב־Escape. אין צורך בקישור אישי בהדגמה.
+
+[מטריצת הפריטים והמעברים](matrix.md) נגזרת מקטלוג המשחק. המודל התלת־ממדי מפרש את צורות המקור בעומק. אפשר לסובב את המצלמה כדי לראות חפצים שמסתירים זה את זה. בחדר המצלמה מתקרבת, הגג או הקומה שמעל השחקנית מוסתרים זמנית והדמות מותאמת לגודל הרהיטים.
+
+## כניסה אישית לאחר אישור פריסה
+
+באותו דומיין של שיעורי הבית, נתיב המשחק הוא `/game/`. הקישור האישי משתמש באותו מקטע `#key=…` של הילדה. אין לשתף את הקישור או להוסיף אותו לקוד, לצילומים או ליומן. נתיב שיעורי הבית המקורי נשאר פעיל ללא שינוי. דף המשחק לא נכלל בקובצי האתחול שלו.
+
+### Progress and privacy
+
+The only game request is a same-origin authenticated GET to `/api/world?game=1`. The existing Bearer validator chooses the student. Parent and missing credentials are rejected. The ordinary worksheet response keeps its active day, version, review status and counts. The opt-in game view returns the player's identity, untouched counts and three capped visual levels for the other island. The other child's homework, detailed counts beyond ten, history and token stay out of this response.
+
+The read path bypasses worksheet setup, migration and pruning. On initialized D1 it calls the existing `allProgress` from `world.mjs`. This includes the old daily credits and only credited per-set approvals. Different approved versions on one Israel day can each advance a subject. Approving one version twice or extending a partial submission does not earn a duplicate credit. Before initialization the reader recognizes an empty database or a legacy-only table. A failed query is an error. The client keeps the last good scene in memory on a transient error, retries when visible, online or on demand, and polls every 20 seconds while visible. No browser storage is needed. No new progress or asset table is created by the game.
+
+### Build and check
+
+Use Node 24.2+ with the repository root as the working directory. The game is served straight from `public/game/`. The renderer is bundled locally with its MIT notice. Production needs no build service or external requests. `worker.mjs` re-exports only the existing default handler so that workerd does not attempt to register the test schema string as a handler.
+
+```sh
+node --test smoke.test.mjs game.test.mjs
+npm ci --prefix scripts/game --ignore-scripts --no-audit --no-fund
+node scripts/game/vendor.mjs
+node scripts/game/matrix.mjs
+node scripts/game/preview.mjs game-preview.html
+CHROMIUM=/path/to/chromium node scripts/game/browser.mjs review
+CHROMIUM=/path/to/chromium node scripts/game/gallery.mjs game-preview.html review
+```
+
+The browser harness listens only on loopback and uses a new in-memory SQLite database with ephemeral keys. The gallery opens the offline build and produces `review/world-review.html`, paired screenshots and contact sheets. Neither test needs a family link. The ordinary local server is still available with `node local.mjs`.
+
+| Check | What it measures |
+| --- | --- |
+| All 2,662 subject combinations | Exact SVG output fingerprint, observed SVG helper calls, gated motifs and palette checks against the catalog for both children |
+| 66 isolated 3D stages | Geometry size and extent, finite vertices, movement gates, floor placement and garden actions in a browser |
+| 34 comparison pairs | Stages 0–10 together plus six asymmetric cases per child, using the same standalone controls |
+| Entry and regressions | Authentication, individual and duplicate approvals, partial sets, visits, failure and retry, reload, keyboard, mobile touch, original student and parent screens |
+
+These checks do not assert pixel equality across a 2D illustration and a moving 3D scene. Portrait and desktop checks use Chromium emulation. Physical-device performance, production links and live simultaneous visits remain untested.
+
+### Extension points
+
+- `catalog.js` selects stable IDs. The original `public/worlds.js` is unchanged and is used directly for offline comparisons. Update both maps and the reference tests when a drawing rule changes.
+- `shape.js` batches static geometry with vertex colors. The game renders one island at a time, limits resolution, lowers it on slow frames and stops rendering in the background. `creature.js`, `home.js`, `garden.js` and `island.js` construct local models from primitives and curved profiles.
+- `play.js` separates the controlled actor and visiting-island resident. A future family-only presence transport could feed the resident position, heading and action through an authenticated Worker connection. Keep all rewards and access checks on the existing server and discard movement on disconnect. No live transport is active in this branch.

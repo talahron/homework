@@ -1,236 +1,299 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync,statSync,readdirSync} from 'node:fs';
-import {createHash,randomBytes} from 'node:crypto';
-import {DatabaseSync} from 'node:sqlite';
-import {runInNewContext} from 'node:vm';
-import worker,{handleApi} from './app.mjs';
+import { readFileSync, statSync, readdirSync } from 'node:fs';
+import { createHash, randomBytes } from 'node:crypto';
+import { DatabaseSync } from 'node:sqlite';
+import { runInNewContext } from 'node:vm';
+import worker, { handleApi } from './app.mjs';
 import * as entry from './worker.mjs';
-import {approvalSchema} from './world.mjs';
-import {renderWorld} from './public/worlds.js';
-import {catalog,inventory,children,levels,subjects,flowerColor} from './public/game/catalog.js';
-import {decode,readWorld} from './public/game/progress.js';
-import {matrix} from './scripts/game/matrix.mjs';
+import { approvalSchema } from './world.mjs';
+import { renderWorld } from './public/worlds.js';
+import { catalog, inventory, children, levels, subjects, flowerColor } from './public/game/catalog.js';
+import { decode, readWorld } from './public/game/progress.js';
+import { matrix } from './scripts/game/matrix.mjs';
 
-const zero={math:0,english:0,reading:0};
-const students=Object.keys(children);
-const read=path=>readFileSync(new URL(path,import.meta.url),'utf8');
-test('only the original default handler is exposed as the Worker entry point',()=>{
-  assert.deepEqual(Object.keys(entry),['default']);
-  assert.equal(entry.default,worker);
-  assert.equal(JSON.parse(read('./wrangler.jsonc')).main,'worker.mjs');
+const zero = { math: 0, english: 0, reading: 0 };
+const students = Object.keys(children);
+const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
+test('only the original default handler is exposed as the Worker entry point', () => {
+  assert.deepEqual(Object.keys(entry), ['default']);
+  assert.equal(entry.default, worker);
+  assert.equal(JSON.parse(read('./wrangler.jsonc')).main, 'worker.mjs');
 });
 
-test('catalog, generated matrix and deployment limits',()=>{
-  assert.equal(read('./docs/matrix.md'),matrix);
-  assert.equal(new Set(catalog.map(x=>x.id)).size,catalog.length);
-  for(const child of students){
-    assert.deepEqual([...inventory(child,zero)],['sky','island',child==='beginner'?'orbit':'peaks','egg']);
-    for(const subject of subjects){
-      const stages=new Set();
-      for(let n=0;n<=10;n++)stages.add([...inventory(child,{[subject]:n})].join('|'));
-      assert.equal(stages.size,11);
+test('catalog, generated matrix and deployment limits', () => {
+  assert.equal(read('./docs/matrix.md'), matrix);
+  assert.equal(new Set(catalog.map((x) => x.id)).size, catalog.length);
+  for (const child of students) {
+    assert.deepEqual([...inventory(child, zero)], ['sky', 'island', child === 'beginner' ? 'orbit' : 'peaks', 'egg']);
+    for (const subject of subjects) {
+      const stages = new Set();
+      for (let n = 0; n <= 10; n++) stages.add([...inventory(child, { [subject]: n })].join('|'));
+      assert.equal(stages.size, 11);
     }
   }
-  const paths=readdirSync('./public',{recursive:true});
-  assert(paths.length<20000);
-  for(const path of paths)assert(statSync('public/'+path).size<25*1024*1024);
+  const paths = readdirSync('./public', { recursive: true });
+  assert(paths.length < 20000);
+  for (const path of paths) assert(statSync('public/' + path).size < 25 * 1024 * 1024);
 });
 
 // Instrument a disposable copy to observe which drawing functions the real
 // SVG calls. Verify its exact output against the unaltered module every time.
-const trace=[];
-const instrumented=read('./public/worlds.js').replace('export function renderWorld','function renderWorld')
-  .replace(/function (\w+)\(([^)]*)\)\s*\{/g,(_,fn,args)=>
-    'function '+fn+'('+args+'){ trace.push(["'+fn+'",...arguments]);');
-const observe=runInNewContext(instrumented+'\nrenderWorld',{trace});
-function svgInventory(child,p,svg) {
-  const space=child==='beginner', ids=new Set(['sky','island',space?'orbit':'peaks']);
-  const add=(flag,...names)=>{if(flag)for(const name of names)ids.add(name);};
-  const calls=name=>trace.filter(t=>t[0]===name);
-  const called=name=>calls(name).length>0;
-  const has=str=>svg.includes(str);
-  add(called('magicEgg'),'egg');
-  add(calls('magicEgg')[0]?.[4],'crack');
-  add(has('#ead7ee')||has('#e7d9f2'),'shell');
-  add(has('#f1b7d8'),'tuft');
-  add(has('#f4c3dc'),'bellyLines');
-  add(has('#fff2e1'),'earLines');
-  add(called('cutePurpleDragon'),'hatchling');
-  add(called('magicDragon'),'dragon');
-  add(has('M-22 -34 Q-34 -76'),'budWing');
-  add(has('M13 -41 C13 -99'),'sails');
-  add(has('#e8a4cd'),'mane');
-  add(has('#ffe1f0'),'scales');
-  add(has('#edc98d'),'dragonStar');
-  add(called('babyCat'),'kitten');
-  add(has('M438 214 l5'),'kittenGem');
-  add(called('cat'),'cat');
-  add(has('translate(0 -19) scale(0.61)'),'shortFeathers');
-  add(has('#7d6eaf'),'catFinery');
-  add(called('matureCat'),'lynx');
-  add(has('translate(0 -10) scale(.72)'),'foldedFans');
-  add(called('matureCat')&&!ids.has('foldedFans'),'fans');
-  add(has('#e4d5f3'),'stripes');
-  add(has('#8173b5'),'collar');
-  add(has('#f8d58d'),'catStar');
-  for(const id of ['room','rug','bed','lamp','sofa','table','chair','dresser','shelf','mushrooms','arch','waterfall','butterfly'])
-    add(called(id),id==='waterfall'?'falls':id);
-  add(called('room'),space?'saucer':'castle');
-  add(has('#dfd5c9'),'path');
-  add(calls('room').length===2,'upper');
-  add(calls('lamp').length===2,'lampLow');
-  add(called('windowArt'),'windowLow');
-  add(calls('windowArt').length===2,'windowHigh');
-  add(called('wallArt'),'pictureLow');
-  add(calls('wallArt').length===2,'pictureHigh');
-  add(calls('pathFlag').length===2,'flags');
-  add(has('#f6da97'),'beacon');
-  add(called('sproutFirst'),'sprout');
-  add(called('pondNew'),'pond');
-  add(has('translate(510 145)'),'glints');
-  for(const [,x] of calls('treeNew'))ids.add(({605:'firEast',292:'firWest',542:'firBack'})[x]);
-  for(const [,x] of calls('gems'))ids.add(x===299?'geodes':'crystals');
-  for(const [,x,,,color] of calls('flower')){
-    if(x===19)continue; // lily on the pond
-    const id=({539:'bloom',486:'rose',508:'violet',588:'tall'})[x]??'border'+((x-35)/48);
-    assert.equal(color,flowerColor(id,space));
+const trace = [];
+const instrumented = read('./public/worlds.js')
+  .replace('export function renderWorld', 'function renderWorld')
+  .replace(
+    /function (\w+)\(([^)]*)\)\s*\{/g,
+    (_, fn, args) => 'function ' + fn + '(' + args + '){ trace.push(["' + fn + '",...arguments]);'
+  );
+const observe = runInNewContext(instrumented + '\nrenderWorld', { trace });
+function svgInventory(child, p, svg) {
+  const space = child === 'beginner',
+    ids = new Set(['sky', 'island', space ? 'orbit' : 'peaks']);
+  const add = (flag, ...names) => {
+    if (flag) for (const name of names) ids.add(name);
+  };
+  const calls = (name) => trace.filter((t) => t[0] === name);
+  const called = (name) => calls(name).length > 0;
+  const has = (str) => svg.includes(str);
+  add(called('magicEgg'), 'egg');
+  add(calls('magicEgg')[0]?.[4], 'crack');
+  add(has('#ead7ee') || has('#e7d9f2'), 'shell');
+  add(has('#f1b7d8'), 'tuft');
+  add(has('#f4c3dc'), 'bellyLines');
+  add(has('#fff2e1'), 'earLines');
+  add(called('cutePurpleDragon'), 'hatchling');
+  add(called('magicDragon'), 'dragon');
+  add(has('M-22 -34 Q-34 -76'), 'budWing');
+  add(has('M13 -41 C13 -99'), 'sails');
+  add(has('#e8a4cd'), 'mane');
+  add(has('#ffe1f0'), 'scales');
+  add(has('#edc98d'), 'dragonStar');
+  add(called('babyCat'), 'kitten');
+  add(has('M438 214 l5'), 'kittenGem');
+  add(called('cat'), 'cat');
+  add(has('translate(0 -19) scale(0.61)'), 'shortFeathers');
+  add(has('#7d6eaf'), 'catFinery');
+  add(called('matureCat'), 'lynx');
+  add(has('translate(0 -10) scale(.72)'), 'foldedFans');
+  add(called('matureCat') && !ids.has('foldedFans'), 'fans');
+  add(has('#e4d5f3'), 'stripes');
+  add(has('#8173b5'), 'collar');
+  add(has('#f8d58d'), 'catStar');
+  for (const id of [
+    'room',
+    'rug',
+    'bed',
+    'lamp',
+    'sofa',
+    'table',
+    'chair',
+    'dresser',
+    'shelf',
+    'mushrooms',
+    'arch',
+    'waterfall',
+    'butterfly',
+  ])
+    add(called(id), id === 'waterfall' ? 'falls' : id);
+  add(called('room'), space ? 'saucer' : 'castle');
+  add(has('#dfd5c9'), 'path');
+  add(calls('room').length === 2, 'upper');
+  add(calls('lamp').length === 2, 'lampLow');
+  add(called('windowArt'), 'windowLow');
+  add(calls('windowArt').length === 2, 'windowHigh');
+  add(called('wallArt'), 'pictureLow');
+  add(calls('wallArt').length === 2, 'pictureHigh');
+  add(calls('pathFlag').length === 2, 'flags');
+  add(has('#f6da97'), 'beacon');
+  add(called('sproutFirst'), 'sprout');
+  add(called('pondNew'), 'pond');
+  add(has('translate(510 145)'), 'glints');
+  for (const [, x] of calls('treeNew')) ids.add({ 605: 'firEast', 292: 'firWest', 542: 'firBack' }[x]);
+  for (const [, x] of calls('gems')) ids.add(x === 299 ? 'geodes' : 'crystals');
+  for (const [, x, , , color] of calls('flower')) {
+    if (x === 19) continue; // lily on the pond
+    const id = { 539: 'bloom', 486: 'rose', 508: 'violet', 588: 'tall' }[x] ?? 'border' + (x - 35) / 48;
+    assert.equal(color, flowerColor(id, space));
     ids.add(id);
   }
-  for(const [name,low,high] of [['bed',43,55],['lamp',92,115],['sofa',153,52],['chair',63,173],['table',116,117]]){
-    if(called(name))assert.equal(calls(name)[0][1],ids.has('upper')?high:low);
+  for (const [name, low, high] of [
+    ['bed', 43, 55],
+    ['lamp', 92, 115],
+    ['sofa', 153, 52],
+    ['chair', 63, 173],
+    ['table', 116, 117],
+  ]) {
+    if (called(name)) assert.equal(calls(name)[0][1], ids.has('upper') ? high : low);
   }
-  if(called('magicEgg'))assert.equal(calls('magicEgg')[0][1],p.math===0?320:430);
+  if (called('magicEgg')) assert.equal(calls('magicEgg')[0][1], p.math === 0 ? 320 : 430);
   return ids;
 }
-test('every one of the 2662 catalog inventories agrees with the original SVG calls, colours and gated motifs',()=>{
-  const fingerprint=createHash('sha256');
-  for(const child of students)for(let math=0;math<=10;math++)for(let english=0;english<=10;english++)for(let reading=0;reading<=10;reading++){
-    const p={math,english,reading};
-    trace.length=0;
-    const svg=renderWorld(child,p);
-    assert.equal(observe(child,p),svg);
-    fingerprint.update(svg);
-    assert.deepEqual(inventory(child,p),svgInventory(child,p,svg),child+' '+JSON.stringify(p));
-  }
+test('every one of the 2662 catalog inventories agrees with the original SVG calls, colours and gated motifs', () => {
+  const fingerprint = createHash('sha256');
+  for (const child of students)
+    for (let math = 0; math <= 10; math++)
+      for (let english = 0; english <= 10; english++)
+        for (let reading = 0; reading <= 10; reading++) {
+          const p = { math, english, reading };
+          trace.length = 0;
+          const svg = renderWorld(child, p);
+          assert.equal(observe(child, p), svg);
+          fingerprint.update(svg);
+          assert.deepEqual(inventory(child, p), svgInventory(child, p, svg), child + ' ' + JSON.stringify(p));
+        }
   // All outputs at the pre-game commit, in the loop order above.
-  assert.equal(fingerprint.digest('hex'),'b93e62ae8fb662f7cfcde555ef5133749a6451cee1a78cb5c9085d9a83948edc');
+  assert.equal(fingerprint.digest('hex'), 'b93e62ae8fb662f7cfcde555ef5133749a6451cee1a78cb5c9085d9a83948edc');
 });
 
-function family(){
-  const sql=new DatabaseSync(':memory:');
-  const keys={},roles={};
-  for(const role of [...students,'parent']){
-    const key=roles[role]=randomBytes(32).toString('hex');
-    keys[createHash('sha256').update(key).digest('hex')]=role;
+function family() {
+  const sql = new DatabaseSync(':memory:');
+  const keys = {},
+    roles = {};
+  for (const role of [...students, 'parent']) {
+    const key = (roles[role] = randomBytes(32).toString('hex'));
+    keys[createHash('sha256').update(key).digest('hex')] = role;
   }
-  let writes=0;
-  const db={prepare(q){
-    const statement=sql.prepare(q);
-    function bind(...params){
-      return {run:async()=>{writes++;return statement.run(...params);},
-        first:async()=>statement.get(...params)??null,all:async()=>({results:statement.all(...params)})};
-    }
-    return {...bind(),bind};
-  }};
-  const now=new Date('2026-12-03T22:02:00Z');
-  const send=(role,path,body)=>handleApi(new Request('https://test.invalid/api/'+path,{
-    method:body?'POST':'GET',headers:role?{Authorization:'Bearer '+roles[role]}:{},
-    body:body&&JSON.stringify(body)
-  }),db,now,keys);
+  let writes = 0;
+  const db = {
+    prepare(q) {
+      const statement = sql.prepare(q);
+      function bind(...params) {
+        return {
+          run: async () => {
+            writes++;
+            return statement.run(...params);
+          },
+          first: async () => statement.get(...params) ?? null,
+          all: async () => ({ results: statement.all(...params) }),
+        };
+      }
+      return { ...bind(), bind };
+    },
+  };
+  const now = new Date('2026-12-03T22:02:00Z');
+  const send = (role, path, body) =>
+    handleApi(
+      new Request('https://test.invalid/api/' + path, {
+        method: body ? 'POST' : 'GET',
+        headers: role ? { Authorization: 'Bearer ' + roles[role] } : {},
+        body: body && JSON.stringify(body),
+      }),
+      db,
+      now,
+      keys
+    );
   async function live(role) {
-    const before=writes;
-    const result=await readWorld(roles[role],undefined,(path,options)=>{
-      assert.equal(path,'/api/world?game=1');
-      assert.equal(options.method,'GET');
-      assert.equal(options.cache,'no-store');
-      return handleApi(new Request('https://test.invalid'+path,options),db,now,keys);
+    const before = writes;
+    const result = await readWorld(roles[role], undefined, (path, options) => {
+      assert.equal(path, '/api/world?game=1');
+      assert.equal(options.method, 'GET');
+      assert.equal(options.cache, 'no-store');
+      return handleApi(new Request('https://test.invalid' + path, options), db, now, keys);
     });
-    assert.equal(writes,before,'game must not initialize, prune or write');
+    assert.equal(writes, before, 'game must not initialize, prune or write');
     return result;
   }
-  return {sql,send,live};
+  return { sql, send, live };
 }
 
-test('game without a token or with parent access is denied. Empty DB stays empty',async()=>{
-  const {send,live,sql}=family();
-  assert.equal((await send(null,'world?game=1&student=advanced')).status,401);
-  assert.equal((await send('parent','world?game=1')).status,403);
-  assert.deepEqual((await live('beginner')).islands,{beginner:zero,advanced:zero});
-  assert.equal(sql.prepare('SELECT COUNT(*) n FROM sqlite_master').get().n,0);
-  assert.equal((await (await send('advanced','world?game=1&student=beginner')).json()).student,'advanced');
+test('game without a token or with parent access is denied. Empty DB stays empty', async () => {
+  const { send, live, sql } = family();
+  assert.equal((await send(null, 'world?game=1&student=advanced')).status, 401);
+  assert.equal((await send('parent', 'world?game=1')).status, 403);
+  assert.deepEqual((await live('beginner')).islands, { beginner: zero, advanced: zero });
+  assert.equal(sql.prepare('SELECT COUNT(*) n FROM sqlite_master').get().n, 0);
+  assert.equal((await (await send('advanced', 'world?game=1&student=beginner')).json()).student, 'advanced');
   sql.close();
 });
-for(const subject of subjects)test('real local submission and duplicate approval only affect Shaked '+subject,async()=>{
-  const {send,live,sql}=family();
-  const role='advanced';
-  const {day,version,questions}=await (await send(role,'today')).json();
-  assert.equal(day,'2026-12-04');
-  const row=await (await send(role,'submit',{day,version,answers:questions.map(()=>0),readingAnswer:'דוגמה'})).json();
-  assert(row.submitted);
-  assert.deepEqual((await live(role)).islands.advanced,zero);
-  const body={student:role,day,version,submitted:row.submitted,subject};
-  for(let i=0;i<2;i++){
-    assert.equal((await send('parent','parent/approve',body)).status,200);
-    const expected={...zero,[subject]:1};
-    const state=await live(role);
-    assert.deepEqual(state.islands.advanced,expected);
-    assert.deepEqual((await live('beginner')).islands,{beginner:zero,advanced:expected});
-    assert.deepEqual(await (await send(role,'world')).json(),{progress:expected,day,version,reviewed:false});
-    assert.deepEqual(await live(role),state);
-  }
-  assert.equal(sql.prepare('select count(*) n from world_set_approvals where credited=1').get().n,1);
+for (const subject of subjects)
+  test('real local submission and duplicate approval only affect Shaked ' + subject, async () => {
+    const { send, live, sql } = family();
+    const role = 'advanced';
+    const { day, version, questions } = await (await send(role, 'today')).json();
+    assert.equal(day, '2026-12-04');
+    const row = await (
+      await send(role, 'submit', { day, version, answers: questions.map(() => 0), readingAnswer: 'דוגמה' })
+    ).json();
+    assert(row.submitted);
+    assert.deepEqual((await live(role)).islands.advanced, zero);
+    const body = { student: role, day, version, submitted: row.submitted, subject };
+    for (let i = 0; i < 2; i++) {
+      assert.equal((await send('parent', 'parent/approve', body)).status, 200);
+      const expected = { ...zero, [subject]: 1 };
+      const state = await live(role);
+      assert.deepEqual(state.islands.advanced, expected);
+      assert.deepEqual((await live('beginner')).islands, { beginner: zero, advanced: expected });
+      assert.deepEqual(await (await send(role, 'world')).json(), {
+        progress: expected,
+        day,
+        version,
+        reviewed: false,
+      });
+      assert.deepEqual(await live(role), state);
+    }
+    assert.equal(sql.prepare('select count(*) n from world_set_approvals where credited=1').get().n, 1);
+    sql.close();
+  });
+test('visual cap is independent of raw history and guest view only returns visual levels', async () => {
+  const { send, live, sql } = family();
+  await send('beginner', 'today');
+  const insert = sql.prepare('INSERT INTO world_approvals VALUES (?,?,?)');
+  for (let i = 1; i <= 14; i++) insert.run('beginner', '2026-11-' + String(i).padStart(2, '0'), 'english');
+  const raw = await (await send('beginner', 'world?game=1')).json();
+  assert.equal(raw.progress.english, 14);
+  assert.equal(decode(raw).islands.beginner.english, 10);
+  assert.equal(raw.progress.english, 14);
+  assert.equal((await live('advanced')).islands.beginner.english, 10);
+  assert.equal((await (await send('beginner', 'world')).json()).progress.english, 14);
+  assert.deepEqual(levels({ math: NaN, english: -1, reading: 11.22 }), { ...zero, reading: 10 });
   sql.close();
 });
-test('visual cap is independent of raw history and guest view only returns visual levels',async()=>{
-  const {send,live,sql}=family();
-  await send('beginner','today');
-  const insert=sql.prepare('INSERT INTO world_approvals VALUES (?,?,?)');
-  for(let i=1;i<=14;i++)insert.run('beginner','2026-11-'+String(i).padStart(2,'0'),'english');
-  const raw=await (await send('beginner','world?game=1')).json();
-  assert.equal(raw.progress.english,14);
-  assert.equal(decode(raw).islands.beginner.english,10);
-  assert.equal(raw.progress.english,14);
-  assert.equal((await live('advanced')).islands.beginner.english,10);
-  assert.equal((await (await send('beginner','world')).json()).progress.english,14);
-  assert.deepEqual(levels({math:NaN,english:-1,reading:11.22}),{...zero,reading:10});
-  sql.close();
-});
-test('API errors and incomplete responses cannot become an empty world',async()=>{
-  for(const response of [Response.json({},{status:503}),Response.json({student:'beginner',progress:zero}),Response.json({student:'advanced',progress:{math:4},visit:zero})]){
-    await assert.rejects(readWorld(randomBytes(32).toString('hex'),undefined,async()=>response));
+test('API errors and incomplete responses cannot become an empty world', async () => {
+  for (const response of [
+    Response.json({}, { status: 503 }),
+    Response.json({ student: 'beginner', progress: zero }),
+    Response.json({ student: 'advanced', progress: { math: 4 }, visit: zero }),
+  ]) {
+    await assert.rejects(readWorld(randomBytes(32).toString('hex'), undefined, async () => response));
   }
 });
 
-test('old approvals remain visible before initialization. A legacy reservation cannot add a second credit',async()=>{
-  const {sql,send,live}=family();
+test('old approvals remain visible before initialization. A legacy reservation cannot add a second credit', async () => {
+  const { sql, send, live } = family();
   sql.exec(approvalSchema);
-  sql.prepare('INSERT INTO world_approvals VALUES (?,?,?)').run('advanced','2026-12-01','english');
-  const saved=await live('advanced');
-  assert.deepEqual(saved.islands.advanced,{...zero,english:1});
-  assert.equal(sql.prepare("SELECT COUNT(*) n FROM sqlite_master WHERE name='world_set_approvals'").get().n,0);
-  await send('advanced','today');
-  sql.prepare('INSERT INTO world_set_approvals VALUES (?,?,?,?,0)').run('advanced','2026-12-01',0,'english');
-  assert.deepEqual(await live('advanced'),saved);
+  sql.prepare('INSERT INTO world_approvals VALUES (?,?,?)').run('advanced', '2026-12-01', 'english');
+  const saved = await live('advanced');
+  assert.deepEqual(saved.islands.advanced, { ...zero, english: 1 });
+  assert.equal(sql.prepare("SELECT COUNT(*) n FROM sqlite_master WHERE name='world_set_approvals'").get().n, 0);
+  await send('advanced', 'today');
+  sql.prepare('INSERT INTO world_set_approvals VALUES (?,?,?,?,0)').run('advanced', '2026-12-01', 0, 'english');
+  assert.deepEqual(await live('advanced'), saved);
   sql.close();
 });
 
-test('partial sets on the same Israeli day earn separately. Same-set retries do not grow the game',async()=>{
-  const {sql,send,live}=family();
-  const student='advanced';
-  for(let i=0;i<2;i++){
-    if(i)assert.equal((await send('parent','new-set',{student})).status,200);
-    const {version,day,questions}=await (await send(student,'today')).json();
-    const partial={day,version,answers:questions.map((_,k)=>k===0?1:null),englishPracticed:[],readingAnswer:''};
-    const row=await (await send(student,'submit',partial)).json();
-    assert.equal(row.complete,false);
-    assert.equal((await live(student)).islands[student].math,i);
-    const approval={student,day,version,submitted:row.submitted,subject:'math'};
-    assert.equal((await send('parent','parent/approve',{...approval,subject:'english'})).status,400);
-    assert.equal((await (await send('parent','parent/approve',approval)).json()).grew,true);
-    assert.equal((await (await send('parent','parent/approve',approval)).json()).grew,false);
-    assert.deepEqual((await live(student)).islands[student],{...zero,math:i+1});
-    assert.deepEqual((await live('beginner')).islands.beginner,zero);
+test('partial sets on the same Israeli day earn separately. Same-set retries do not grow the game', async () => {
+  const { sql, send, live } = family();
+  const student = 'advanced';
+  for (let i = 0; i < 2; i++) {
+    if (i) assert.equal((await send('parent', 'new-set', { student })).status, 200);
+    const { version, day, questions } = await (await send(student, 'today')).json();
+    const partial = {
+      day,
+      version,
+      answers: questions.map((_, k) => (k === 0 ? 1 : null)),
+      englishPracticed: [],
+      readingAnswer: '',
+    };
+    const row = await (await send(student, 'submit', partial)).json();
+    assert.equal(row.complete, false);
+    assert.equal((await live(student)).islands[student].math, i);
+    const approval = { student, day, version, submitted: row.submitted, subject: 'math' };
+    assert.equal((await send('parent', 'parent/approve', { ...approval, subject: 'english' })).status, 400);
+    assert.equal((await (await send('parent', 'parent/approve', approval)).json()).grew, true);
+    assert.equal((await (await send('parent', 'parent/approve', approval)).json()).grew, false);
+    assert.deepEqual((await live(student)).islands[student], { ...zero, math: i + 1 });
+    assert.deepEqual((await live('beginner')).islands.beginner, zero);
   }
   sql.close();
 });
