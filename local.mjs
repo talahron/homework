@@ -1,5 +1,5 @@
 import { createServer } from 'node:http';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { handleApi } from './app.mjs';
 
@@ -26,6 +26,11 @@ const files = new Map([
   ['/ui.js', ['ui.js', 'text/javascript; charset=utf-8']],
   ['/worlds.js', ['worlds.js', 'text/javascript; charset=utf-8']],
 ]);
+files.set('/game/', ['game/index.html','text/html; charset=utf-8']);
+for(const name of readdirSync(new URL('./public/game/',import.meta.url))) {
+  if(!/^[a-z-]+\.(js|css)$/.test(name))continue;
+  files.set('/game/'+name,['game/'+name,name.endsWith('.js')?'text/javascript; charset=utf-8':'text/css; charset=utf-8']);
+}
 const server = createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://localhost');
