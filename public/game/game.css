@@ -19,8 +19,7 @@ body {
 }
 body,
 canvas,
-main,
-#veil {
+main {
   position: fixed;
   inset: 0;
   width: 100%;
@@ -34,8 +33,7 @@ canvas {
 canvas:active {
   cursor: grabbing;
 }
-main,
-#veil {
+main {
   pointer-events: none;
 }
 [hidden] {
@@ -261,13 +259,78 @@ svg.icon {
 #hint:empty {
   display: none;
 }
-#veil {
-  opacity: 0;
-  background: radial-gradient(circle at 50% 53%, #fffbe3, #debcef 29%, #74559b 70%);
-  transition: opacity 0.32s;
+#map {
+  position: absolute;
+  pointer-events: none;
+  bottom: calc(var(--pad) + 9px);
+  left: 50%;
+  width: 188px;
+  height: 57px;
+  transform: translateX(-50%);
+  border-radius: 44px;
+  background: #191a3ba1;
+  box-shadow: 0 2px 11px #1a163230;
+  border: var(--rim);
 }
-#veil.on {
-  opacity: 1;
+#map i {
+  position: absolute;
+  top: 8px;
+  left: 7px;
+  width: 72px;
+  height: 39px;
+  border: 1px solid #f9f3d3c9;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 55% 43%, #cfddbe, #84a698);
+  box-shadow: 0 3px 0 #697e95;
+}
+#map i + i {
+  left: 107px;
+  background: radial-gradient(ellipse at 55% 43%, #e1cde4, #9686bd);
+  box-shadow: 0 3px 0 #685986;
+}
+#map:before {
+  content: '';
+  position: absolute;
+  top: 24px;
+  left: 72px;
+  width: 43px;
+  height: 5px;
+  border: 1px solid #fff0a6;
+  background: #ffca8b;
+  box-shadow: 0 0 8px #edce89;
+}
+#marker {
+  position: absolute;
+  top: 22px;
+  left: 38px;
+  width: 11px;
+  height: 11px;
+  border: 2px solid white;
+  background: #643b83;
+  box-shadow:
+    0 0 0 2px #4422429e,
+    0 0 9px #fff;
+  border-radius: 50%;
+}
+@media (max-width: 650px) {
+  #map {
+    bottom: 119px;
+    transform: translateX(-50%) scale(0.84);
+  }
+  #toast {
+    top: 19%;
+  }
+}
+@media (max-height: 490px) {
+  #map {
+    bottom: 4px;
+    transform: translateX(-50%) scale(0.78);
+  }
+  #toast {
+    top: 18%;
+    padding: 4px 12px;
+    font-size: 13px;
+  }
 }
 @media (max-width: 650px), (max-height: 499px) {
   :root {
@@ -329,8 +392,14 @@ svg.icon {
   }
 }
 @media (max-width: 355px) {
-  .location i { display: none; }
-  .location, #travel { padding: 0 7px; font-size: 13px; }
+  .location i {
+    display: none;
+  }
+  .location,
+  #travel {
+    padding: 0 7px;
+    font-size: 13px;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   * {

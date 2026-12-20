@@ -14,11 +14,12 @@
       <header>
         <div class="location"><i data-icon="star"></i><b id="name"></b></div>
         <nav>
-          <button id="travel" data-icon="portal"><span></span></button>
+          <button id="travel" data-icon="bridge"><span></span></button>
           <button id="camera" data-icon="zoom" aria-label="שינוי מרחק המצלמה" title="שינוי מרחק המצלמה"></button>
           <button id="audio" data-icon="music" aria-label="צלילים" title="צלילים"></button>
         </nav>
       </header>
+      <div id="map" hidden aria-hidden="true"><i></i><i></i><b id="marker"></b></div>
       <div id="joystick" aria-label="גרירה להליכה"><i></i></div>
       <div id="actions">
         <button id="floor" hidden data-icon="stairs"><span></span></button>
@@ -28,7 +29,6 @@
       <div id="hint" role="status"></div>
       <div id="toast" role="status"></div>
     </main>
-    <div id="veil"></div>
     <section id="state" role="status">
       <b>שני איים</b>
       <p>העולם מתעורר…</p>

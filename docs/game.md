@@ -5,12 +5,28 @@
 ## איך משחקים
 
 - גררי את העיגול השמאלי או נגעי בנקודה על האי. במחשב אפשר להשתמש בחצים או ב־WASD.
-- גרירה על הנוף מסובבת ומטה את המצלמה. כפתור המסגרת משנה מרחק. בטלפון הוא מציג גם את האי כולו.
+- גרירה על הנוף מסובבת ומטה את המצלמה. כפתור המסגרת או V מחליפים בין מעקב קרוב למבט על האי כולו. אם בחרת במבט הרחב, אפשר להמשיך ללכת בו. לחצי שוב כדי לחזור למעקב.
 - נגיעה בחפץ מובילה אליו ומפעילה אותו. מקרוב אפשר גם ללחוץ על הכפתור הזהוב, על רווח או על E.
 - הביצה יכולה לנוע ולקפוץ. אחרי אישור חשבון אחד מופיע סדק, אחרי שניים בוקעת הדמות, ובשלב 7 אפשר לעוף ולנחות עם כפתור הכנף או F.
 - כשהבית פתוח אפשר להיכנס, לנוח, לשבת, לישון ולכבות מנורה לפי הריהוט שנפתח. הקישי על המיטה או על הספה, ועל ״לקום״ כדי להמשיך. כשנפתחת קומה נוספת, נגיעה בחפץ בקומה העליונה או לחיצה על המדרגות בבית מעבירה בין הקומות. במקלדת אפשר ללחוץ Q.
 - בגינה אפשר לנגן בפרחים ובגבישים, לקפוץ על הפטריות, להתיז מים ולקרוא לפרפר. שבעת הפרחים הקדמיים מנגנים שבעה צלילים שונים.
-- למעבר לאי השני לחצי על שם האחות או על T. השער מופיע בקצה האי בזמן המעבר. הוא נפרד מקשת הפרחים שמופיעה רק בשפה 8. ״הביתה״ מחזיר לאי שלך.
+- לחצי על ״לפתוח גשר״ או על T. הדמות נשארת במקום והמצלמה מראה איפה הגשר. האי הירוק של שקד משמאל והאי הסגלגל של יובל מימין. הנקודה במפה הקטנה מראה איפה את.
+- לכי אל הגשר בעזרת החצים או הג׳ויסטיק, או הקישי על לוח בגשר. אפשר לעצור באמצע, להסתובב ולחזור באותו גשר. לחיצה נוספת על ״גשר פתוח״ מראה שוב את הדרך.
+- אפשר לחצות גם עם הביצה. השבילים הבהירים נפתחים באנגלית 4 וקשת הפרחים בשפה 8.
+
+## מרחקים ושטח
+
+החישוב לכל אי משתמש ברדיוסים שאפשר ללכת בהם בפועל, בלי שפת הסלע ובלי הגשר. שטח האליפסה הוא מכפלת שני הרדיוסים ב־π. הבית והגינה נכללים בשטח שאפשר להגיע אליו.
+
+| מדד | גרסה קודמת c710092 | גרסת הגשר |
+| --- | ---: | ---: |
+| רוחב הליכה | 18.078 | 42.2 |
+| עומק הליכה | 9.634 | 23.8 |
+| שטח הליכה ביחידות ריבועיות | 136.79 | 788.82 |
+| מהירות בחוץ ביחידות לשנייה | 3.987 | 3.987 |
+| זמן תאורטי לחציית רוחב אי במישור בשניות | 4.53 | 10.58 |
+
+שטח ההליכה גדל פי 5.77. המרחק בין מרכזי האיים הוא 60 יחידות. לאורך הגשר יש 19 יחידות הליכה, כ־4.8 שניות בקצב רגיל. הדמויות, גודל הבית, הריהוט והצמחים נשארו בקנה המידה הקודם. המיקום של הבית ושל קבוצות הצמחים השתנה כדי לפנות מקום לתנועה.
 
 ## הדגמה ובדיקת שלבים
 
@@ -33,13 +49,14 @@ The read path bypasses worksheet setup, migration and pruning. On initialized D1
 Use Node 24.2+ with the repository root as the working directory. The game is served straight from `public/game/`. The renderer is bundled locally with its MIT notice. Production needs no build service or external requests. `worker.mjs` re-exports only the existing default handler so that workerd does not attempt to register the test schema string as a handler.
 
 ```sh
-node --test smoke.test.mjs game.test.mjs
+node --test smoke.test.mjs game.test.mjs bridge.test.mjs
 npm ci --prefix scripts/game --ignore-scripts --no-audit --no-fund
 node scripts/game/vendor.mjs
 node scripts/game/matrix.mjs
 node scripts/game/preview.mjs game-preview.html
 CHROMIUM=/path/to/chromium node scripts/game/browser.mjs review
 CHROMIUM=/path/to/chromium node scripts/game/gallery.mjs game-preview.html review
+CHROMIUM=/path/to/chromium node scripts/game/offline.mjs game-preview.html review
 ```
 
 The browser harness listens only on loopback and uses a new in-memory SQLite database with ephemeral keys. The gallery opens the offline build and produces `review/world-review.html`, paired screenshots and contact sheets. Neither test needs a family link. The ordinary local server is still available with `node local.mjs`.
@@ -49,6 +66,7 @@ The browser harness listens only on loopback and uses a new in-memory SQLite dat
 | All 2,662 subject combinations | Exact SVG output fingerprint, observed SVG helper calls, gated motifs and palette checks against the catalog for both children |
 | 66 isolated 3D stages | Geometry size and extent, finite vertices, movement gates, floor placement and garden actions in a browser |
 | 34 comparison pairs | Stages 0–10 together plus six asymmetric cases per child, using the same standalone controls |
+| Movement and bridge | Walkable area, unchanged outdoor speed, edge probes, both seams, no movement on open, pause, rail limits, keyboard and touch round trips, taps on the offline file |
 | Entry and regressions | Authentication, individual and duplicate approvals, partial sets, visits, failure and retry, reload, keyboard, mobile touch, original student and parent screens |
 
 These checks do not assert pixel equality across a 2D illustration and a moving 3D scene. Portrait and desktop checks use Chromium emulation. Physical-device performance, production links and live simultaneous visits remain untested.
@@ -56,5 +74,6 @@ These checks do not assert pixel equality across a 2D illustration and a moving 
 ### Extension points
 
 - `catalog.js` selects stable IDs. The original `public/worlds.js` is unchanged and is used directly for offline comparisons. Update both maps and the reference tests when a drawing rule changes.
-- `shape.js` batches static geometry with vertex colors. The game renders one island at a time, limits resolution, lowers it on slow frames and stops rendering in the background. `creature.js`, `home.js`, `garden.js` and `island.js` construct local models from primitives and curved profiles.
+- `shape.js` batches static geometry with vertex colors. The second island is built when the bridge opens. Both shores share one coordinate system and camera. The renderer culls distant terrain, caps resolution, lowers it on slow frames and stops rendering in the background. `creature.js`, `home.js`, `garden.js` and `island.js` construct local models from primitives and curved profiles.
+- `route.js` defines the two walkable ellipses, the bridge corridor and walking routes. `bridge.js` builds its 24 planks along the same height curve. Crossing never reloads the scene. The bridge stays open across progress updates in the same session.
 - `play.js` separates the controlled actor and visiting-island resident. A future family-only presence transport could feed the resident position, heading and action through an authenticated Worker connection. Keep all rewards and access checks on the existing server and discard movement on disconnect. No live transport is active in this branch.

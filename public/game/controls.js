@@ -1,7 +1,7 @@
 export const $ = (id) => document.getElementById(id);
 const icons = {
   star: 'M12 2Q13 11 22 12Q13 13 12 22Q11 13 2 12Q11 11 12 2ZM4 2V6M2 4H6M20 18V22M18 20H22',
-  portal: 'M4 19V11a8 9 0 0 1 16 0V19M7 18v-7a5 6 0 0 1 10 0v7M2 21h20M12 8v6m-3-3h6',
+  bridge: 'M3 20V6m18 14V6M1 13h22M3 6q9 11 18 0M7 10v3m5-2v2m5-3v3M2 19h3m14 0h3',
   zoom: 'M10 5H5v5m9-5h5v5M5 14v5h5m9-5v5h-5M5 5l5 5m9-5-5 5m-4 4-5 5m9-5 5 5',
   music: 'M9 17V6l11-3v12M9 10l11-3M9 17a3 2.5 0 1 1-6 0a3 2.5 0 1 1 6 0m11-2a3 2.5 0 1 1-6 0a3 2.5 0 1 1 6 0',
   mute: 'M3 9h4l5-5v16l-5-5H3ZM16 9l6 6M22 9l-6 6',
@@ -66,7 +66,8 @@ export function inputs(canvas, doAction, tap, orbit, zoom) {
     const length = Math.max(Math.hypot(x, z), r.width * 0.29);
     dx = x / length;
     dz = z / length;
-    joy.firstElementChild.style.transform = 'translate(' + dx * r.width * 0.29 + 'px,' + dz * r.height * 0.29 + 'px)';
+    joy.firstElementChild.style.transform =
+      'translate(' + dx * r.width * 0.29 + 'px,' + dz * r.height * 0.29 + 'px)';
   };
   joy.onpointerdown = (e) => {
     stickId = e.pointerId;
@@ -111,9 +112,14 @@ export function inputs(canvas, doAction, tap, orbit, zoom) {
       keys.add(e.code);
       e.preventDefault();
     }
-    const action = { Space: 'action', KeyE: 'action', KeyF: 'flight', KeyQ: 'floor', KeyV: 'camera', KeyT: 'travel' }[
-      e.code
-    ];
+    const action = {
+      Space: 'action',
+      KeyE: 'action',
+      KeyF: 'flight',
+      KeyQ: 'floor',
+      KeyV: 'camera',
+      KeyT: 'travel',
+    }[e.code];
     if (action && !e.repeat && !(e.code === 'Space' && e.target.matches('button:focus-visible'))) {
       e.preventDefault();
       doAction(action);

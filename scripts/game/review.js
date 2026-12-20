@@ -44,10 +44,7 @@ function redraw() {
 function panel(open) {
   toggle.setAttribute('aria-expanded', String(open));
   drawer.hidden = !open;
-  if (open) {
-    if (game.describe().area !== data.player) redraw();
-    sync();
-  }
+  if (open) sync();
 }
 $('review').onclick = () => panel(drawer.hidden);
 $('close').onclick = () => panel(false);

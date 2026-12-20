@@ -2,10 +2,65 @@ import * as T from './three.js';
 import { inventory } from './catalog.js';
 import { buildHome } from './home.js';
 import { buildGarden } from './garden.js';
-import { batch, cone, flat, glow, group, oval, pi, ring, tau, tube } from './shape.js';
+import { batch, cone, flat, glow, group, oval, ring, solid, tau } from './shape.js';
 
-export const rx = 9.36,
-  rz = 5.03;
+import { rx, rz, origin } from './route.js';
+
+// Paint faint bands and speckling into the ground itself. The zero level
+// remains an empty platform with no paths, plants or other rewards.
+function meadow(world, space) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1024;
+  canvas.height = 576;
+  const ctx = canvas.getContext('2d');
+  ctx.scale(1024 / 2, 576 / 2);
+  ctx.translate(1, 1);
+  const g = ctx.createRadialGradient(-0.116, -0.087, 0.105, 0, 0, 1);
+  g.addColorStop(0, space ? '#c9bada' : '#c6d6b7');
+  g.addColorStop(0.72, space ? '#b6a7cf' : '#b4c9b1');
+  g.addColorStop(1, space ? '#a69ac6' : '#9ab7a3');
+  ctx.fillStyle = g;
+  ctx.fillRect(-1, -1, 2, 2);
+  let seed = 77;
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 99; i++) {
+    ctx.fillStyle = i % 2 ? '#fff6da15' : space ? '#796ba30d' : '#6792820f';
+    ctx.beginPath();
+    ctx.ellipse(
+      random() * 2 - 1,
+      random() * 2 - 1,
+      0.04 + random() * 0.19,
+      0.03 + random() * 0.073,
+      random() * 0.7 - 0.35,
+      0,
+      tau,
+    );
+    ctx.fill();
+  }
+  for (let i = 0; i < 1600; i++) {
+    ctx.fillStyle = i % 3 ? '#fffbd233' : space ? '#6f649e26' : '#4b826635';
+    const x = random() * 2 - 1,
+      y = random() * 2 - 1;
+    ctx.beginPath();
+    ctx.ellipse(x, y, 0.001 + random() * 0.005, 0.001 + random() * 0.003, random() - 0.5, 0, tau);
+    ctx.fill();
+  }
+  const map = new T.CanvasTexture(canvas);
+  map.colorSpace = T.SRGBColorSpace;
+  const mesh = solid(
+    world,
+    new T.CircleGeometry(1, 96),
+    new T.MeshBasicMaterial({ map }),
+    0,
+    0.004,
+    0,
+    rx - 0.45,
+    ((rx - 0.45) * rz) / rx,
+    1,
+  );
+  mesh.rotation.x = -Math.PI / 2;
+  return map;
+}
 function platform(world, space) {
   // Rounded shelf and three tapered stone bands. The top is a flat walkable oval.
   function layer(c, y, h, top, bottom, n = 64) {
@@ -13,14 +68,15 @@ function platform(world, space) {
     m.scale.z = rz / rx;
     return m;
   }
-  layer(space ? '#49416e' : '#38495d', -1.419, 0.643, 8.231, 6.512, 32);
-  layer(space ? '#786aa6' : '#657c92', -0.881, 0.664, 8.973, 8.224, 32);
-  layer(space ? '#9f87c5' : '#788fa2', -0.472, 0.294, 9.332, 8.976);
-  layer(space ? '#c7b9dd' : '#849ea4', -0.262, 0.153, rx, 9.332);
+  layer(space ? '#49416e' : '#38495d', -2.054, 1.342, rx - 2.345, rx - 6.052, 32);
+  layer(space ? '#786aa6' : '#657c92', -1.008, 0.802, rx - 0.86, rx - 2.345, 32);
+  layer(space ? '#9f87c5' : '#788fa2', -0.472, 0.294, rx - 0.082, rx - 0.86);
+  layer(space ? '#c7b9dd' : '#849ea4', -0.262, 0.153, rx, rx - 0.082);
   layer(space ? '#a293c3' : '#a3bdb0', -0.141, 0.187, rx - 0.061, rx);
   layer(space ? '#b6a7cf' : '#b4c9b1', -0.062, 0.124, rx - 0.449, rx - 0.018);
   ring(world, space ? '#c7b9dd' : '#ccd5b6', 0, -0.033, 0, rx - 0.363, 0.028, rz / rx, true);
-  oval(world, flat('#363652', 0.19), 0, -2.237, 0, 7.59, 0.051, 3.408, 36);
+  oval(world, flat('#363652', 0.19), 0, -3.38, 0, 17.449, 0.051, 8.289, 36);
+  return meadow(world, space);
 }
 
 function skyTexture(space, aspect = innerWidth / innerHeight) {
@@ -61,10 +117,8 @@ function skyTexture(space, aspect = innerWidth / innerHeight) {
   return texture;
 }
 const clampAspect = (aspect) => Math.min(1, aspect * 1.16);
-function distantScene(scene, camera, space) {
-  let ratio = innerWidth / innerHeight;
-  scene.background = skyTexture(space, ratio);
-  const sky = group(camera, 0, 0, -68);
+function backdrop(camera, space) {
+  const sky = group(camera, 0, 0, -222);
   const large = group(sky, 0, 3.296, 1);
   const small = group(sky, 0, 3.162, 1);
   if (space) {
@@ -102,33 +156,68 @@ function distantScene(scene, camera, space) {
     }
     for (const x of [-10, -4.481, 1.793, 8.436]) cone(horizon, '#8297ad', x, -2.754, 1.646, 0, 5.194, 6.21, 8);
   }
-  return (width, height, yaw) => {
+  return (width, height, yaw, offset) => {
+    sky.visible = Math.abs(offset) < 1;
     sky.scale.setScalar(height / 10);
+    sky.position.x = offset * width * 1.2;
     const aspect = width / height;
-    if (Math.abs(aspect - ratio) > 0.17) {
-      scene.background.dispose();
-      ratio = aspect;
-      scene.background = skyTexture(space, ratio);
-    }
     small.scale.setScalar(clampAspect(aspect));
     large.scale.setScalar(clampAspect(aspect));
     large.position.x = -(aspect < 1 ? 3.096 : 3.886) * aspect - yaw * 0.34;
     small.position.x = 3.16 * aspect - yaw * 0.267;
     horizon.scale.x = Math.max(0.76, aspect / 1.81);
-    horizon.position.x = -yaw * 0.831;
+    // Portrait horizons extend well beyond the narrow viewport. Move them
+    // independently so the mountains clear the alien sky at the far shore.
+    horizon.position.x = -yaw * 0.831 + offset * Math.max(0, 13.1 - 6.4 * aspect);
   };
 }
-export function buildIsland(scene, camera, student, progress) {
+// Blend the two skies as the player crosses. Both landscapes are tied to a
+// single orthographic camera. No scene reconstruction at either landing.
+export function buildSky(scene, camera) {
+  let ratio = innerWidth / innerHeight;
+  const mountains = backdrop(camera, false),
+    orbit = backdrop(camera, true);
+  scene.background = skyTexture(false, ratio);
+  const stars = new T.Sprite(
+    new T.SpriteMaterial({ map: skyTexture(true, ratio), depthWrite: false, transparent: true }),
+  );
+  stars.renderOrder = -10;
+  stars.position.z = -366;
+  camera.add(stars);
+  return {
+    resize(width, height, yaw, blend) {
+      const aspect = width / height;
+      if (Math.abs(aspect - ratio) > 0.17) {
+        scene.background.dispose();
+        stars.material.map.dispose();
+        ratio = aspect;
+        scene.background = skyTexture(false, ratio);
+        stars.material.map = skyTexture(true, ratio);
+      }
+      stars.visible = blend > 0;
+      stars.material.opacity = blend;
+      stars.scale.set(width * 1.01, height * 1.01, 1);
+      orbit(width, height, yaw, 1 - blend);
+      mountains(width, height, yaw, -blend);
+    },
+    dispose() {
+      scene.background.dispose();
+      stars.material.map.dispose();
+    },
+  };
+}
+
+export function buildIsland(scene, student, progress) {
   const space = student === 'beginner',
     ids = inventory(student, progress);
   const world = group(scene),
     spots = [],
     animations = [];
   const ctx = { world, space, has: (id) => ids.has(id), spots, animations };
-  const resizeSky = distantScene(scene, camera, space);
-  platform(world, space);
+  const grass = platform(world, space);
   const house = buildHome(ctx);
   buildGarden(ctx);
   batch(world);
-  return { world, house, spots, animations, resizeSky, ids };
+  world.position.x = origin[student];
+  return { world, house, spots, animations, grass, ids, x: origin[student] };
 }

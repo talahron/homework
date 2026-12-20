@@ -1,9 +1,25 @@
 import * as T from './three.js';
 import { children, other } from './catalog.js';
-import { buildIsland, rx, rz } from './island.js';
+import { buildIsland, buildSky } from './island.js';
+import { buildBridge } from './bridge.js';
+import {
+  origin,
+  west,
+  east,
+  span,
+  walkingSpeed,
+  arrival,
+  onIsland,
+  onBridge,
+  side,
+  deck,
+  crossing,
+  advance,
+  route,
+} from './route.js';
 import { back, front, ground, inHome, left, step, width as houseWidth } from './home.js';
 import { createCreature } from './creature.js';
-import { clamp, dispose, flat, glow, group, pi, ring, spark, tau, vec } from './shape.js';
+import { clamp, dispose, pi, spark, tau, vec } from './shape.js';
 import { $, button, inputs, sound } from './controls.js';
 
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -14,7 +30,7 @@ const labels = ['כוכב קטן נפל אל האגם.', 'חתולה עם כנפ
 export function createGame() {
   const canvas = document.querySelector('canvas');
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'low-power' });
-  const camera = new T.OrthographicCamera(-10, 10, 6, -6, 0.1, 100);
+  const camera = new T.OrthographicCamera(-10, 10, 6, -6, 0.1, 400);
   const pointer = new T.Vector2(),
     ray = new T.Raycaster(),
     plane = new T.Plane(vec(0, 1, 0), 0);
@@ -33,14 +49,17 @@ export function createGame() {
     altitude = 0,
     jump = -10,
     jumpHeight = 0.61,
-    transition = null,
+    preview = false,
     skyView = false;
   let t = 0,
     last = 0,
-    yaw = 0.086,
-    pitch = 0.276,
+    yaw = 0,
+    cameraYaw = 0,
+    pitch = 0.504,
+    cameraPitch = 0.504,
     zoom = 1,
-    inspect = false,
+    overview = false,
+    pinned = false,
     angle = 0.08;
   let quality = Math.min(devicePixelRatio || 1, innerWidth < 760 ? 1.35 : 1.5),
     frames = 0,
@@ -50,8 +69,13 @@ export function createGame() {
     first = true,
     toastTimer;
   const particles = [];
-  let gate,
+  let sky,
+    islands,
+    bridge,
+    openedAt = 0,
+    started = false,
     page = 0;
+  const deckMeshes = [];
   function toast(text) {
     clearTimeout(toastTimer);
     $('toast').textContent = text;
@@ -81,40 +105,20 @@ export function createGame() {
       particles.push({ item, x, y, z, dx: Math.cos(a), dz: Math.sin(a), start: t });
     }
   }
-  function mount(next, visit = false) {
-    const prev = data,
-      was = area;
-    data = next;
-    area = visit ? other(area) : prev?.player === data.player ? area : data.player;
-    if (scene) {
-      scene.background.dispose();
-      scene.remove(camera);
-      for (const sky of [...camera.children]) dispose(sky);
-      dispose(scene);
-      particles.length = 0;
-      renderer.renderLists.dispose();
-    }
-    scene = new T.Scene();
-    scene.add(camera);
-    const hemi = new T.HemisphereLight('#fff5fa', '#ad8ebc', 1.82);
-    const sun = new T.DirectionalLight('#ffe8d2', 2.148);
-    sun.position.set(-6, 10, 6);
-    const rim = new T.DirectionalLight('#e3e7ff', 1.285);
-    rim.position.set(4, 6, -7);
-    scene.add(hemi, sun, rim);
-    land = buildIsland(scene, camera, area, data.islands[area]);
-    pet = createCreature(scene, data.player, data.islands[data.player]);
-    resident = area === data.player ? null : createCreature(scene, area, data.islands[area]);
-    const spawn = land.ids.has('egg') && !land.ids.has('crack') ? 0 : 2.875;
-    if (resident) {
-      resident.root.position.set(spawn, 0, -0.311);
+  function addIsland(id) {
+    const island = buildIsland(scene, id, data.islands[id]);
+    islands[id] = island;
+    if (id !== data.player) {
+      resident = createCreature(island.world, id, data.islands[id]);
+      const x = island.ids.has('egg') && !island.ids.has('crack') ? 0 : 3.264;
+      resident.root.position.set(x, 0, -0.984);
       resident.root.rotation.y = 0.215;
       resident.root.scale.setScalar(0.859);
-      land.spots.push({
+      island.spots.push({
         id: 'visitor',
-        x: spawn,
+        x,
         y: 0,
-        z: -0.311,
+        z: -0.984,
         floor: 0,
         height: 1.1,
         radius: 1.1,
@@ -123,33 +127,78 @@ export function createGame() {
         last: -10,
       });
     }
-    if (was !== area || prev?.player !== data.player) {
-      p = { x: resident ? (spawn === 0 ? 3.902 : -1.431) : spawn, z: resident ? 2.249 : 0.514, floor: 0 };
-      inspect = false;
-      zoom = 1;
-      yaw = 0.086;
-      pitch = 0.276;
-      angle = 0.08;
+  }
+  function openBridge(restore = false) {
+    if (!bridge) {
+      addIsland(other(data.player));
+      bridge = buildBridge(scene, data.player, reduced, deckMeshes);
+      openedAt = restore ? t - 2 : t;
+      $('map').hidden = false;
+      $('travel').setAttribute('aria-pressed', 'true');
+      button('travel', 'bridge', 'גשר פתוח');
     }
+    // No movement, floor changes, flight changes or queued walk on opening.
+    if (!restore) {
+      target = null;
+      preview = true;
+      pinned = false;
+      yaw = 0;
+      note(3);
+      toast('לכי אל הגשר וחצי אותו');
+    }
+  }
+  function mount(next) {
+    const fresh = !data || next.player !== data.player;
+    const restore = !fresh && !!bridge;
+    data = next;
+    if (scene) {
+      sky.dispose();
+      for (const island of Object.values(islands)) island.grass.dispose();
+      dispose(scene);
+      camera.clear();
+      particles.length = 0;
+      renderer.renderLists.dispose();
+    }
+    scene = new T.Scene();
+    scene.add(camera);
+    sky = buildSky(scene, camera);
+    const hemi = new T.HemisphereLight('#fff5fa', '#ad8ebc', 1.82);
+    const sun = new T.DirectionalLight('#ffe8d2', 2.148);
+    sun.position.set(-6, 10, 6);
+    const rim = new T.DirectionalLight('#e3e7ff', 1.285);
+    rim.position.set(4, 6, -7);
+    scene.add(hemi, sun, rim);
+    islands = {};
+    deckMeshes.length = 0;
+    resident = bridge = null;
+    addIsland(data.player);
+    pet = createCreature(scene, data.player, data.islands[data.player]);
+    if (fresh) {
+      area = data.player;
+      const ids = islands[area].ids;
+      p = { x: origin[area] + (ids.has('egg') && !ids.has('crack') ? 0 : 3.264), z: 0.414, floor: 0 };
+      preview = false;
+      pinned = false;
+      overview = innerWidth >= innerHeight;
+      angle = 0.08;
+      zoom = 1;
+      yaw = 0;
+      pitch = 0.504;
+      first = true;
+    }
+    $('map').hidden = true;
+    button('travel', 'bridge', 'לפתוח גשר');
+    $('travel').setAttribute('aria-pressed', 'false');
+    if (restore) openBridge(true);
+    land = islands[area];
     if (!land.ids.has('upper')) p.floor = 0;
-    target = rest = nearest = transition = null;
+    target = rest = nearest = null;
     fly = skyView = false;
     altitude = 0;
     jump = -10;
-    gate = group(scene, 9.245, 1.657, 0.287);
-    gate.visible = false;
-    ring(gate, flat('#fff5ce'), 0, 0, 0, 1.073, 0.057, 1.489);
-    ring(gate, flat('#b5fffb'), 0, 0, 0, 1.175, 0.026, 1.5);
-    glow(gate, '#a6f8ff', 0, 0, 0, 4.928, 0.941);
-    for (let i = 0; i < 12; i++)
-      spark(gate, 1.148 * Math.cos((i * pi) / 6), 1.727 * Math.sin((i * pi) / 6), 0.12, 0.147);
-    $('name').textContent = 'העולם של ' + children[area];
-    button('travel', 'portal', area === data.player ? 'אל ' + children[other(area)] : 'הביתה');
-    $('flight').hidden = !pet.canFly;
     $('ui').hidden = false;
-    $('veil').classList.remove('on');
-    first = true;
-    if (!prev) {
+    if (!started) {
+      started = true;
       $('hint').textContent = matchMedia('(pointer: coarse)').matches
         ? 'גררי את העיגול או נגעי באי'
         : 'חצים להליכה · גרירה לסיבוב · רווח לפעולה';
@@ -158,10 +207,21 @@ export function createGame() {
       }, 6000);
       requestAnimationFrame(frame);
     }
-    syncCamera(1);
     update(0);
     renderer.render(scene, camera);
-    canvas.dataset.area = area;
+  }
+  function local() {
+    return { x: p.x - land.x, z: p.z, floor: p.floor };
+  }
+  function ready() {
+    return !!bridge && (reduced || t - openedAt >= 1.6);
+  }
+  function aim(point, spot) {
+    const path = route(p, point, area, ready());
+    path.at(-1).spot = spot;
+    target = path;
+    preview = false;
+    overview = pinned && !spot;
   }
   function stand() {
     if (rest) {
@@ -174,7 +234,8 @@ export function createGame() {
     stand();
     fly = false;
     p.floor = floor;
-    p.x = left + houseWidth / 2;
+    preview = overview = false;
+    p.x = land.x + left + houseWidth / 2;
     p.z = front - 0.439;
     target = null;
     burst(p.x, ground + floor * step + 0.31, p.z);
@@ -183,13 +244,14 @@ export function createGame() {
     if (!s) return;
     stand();
     fly = false;
+    preview = overview = false;
     s.last = t;
     note(s.note ?? 4);
-    burst(s.x, s.y + (s.height || 0.67), s.z, s.kind === 'splash' ? '#cafaff' : '#fff2bc');
+    burst(land.x + s.x, s.y + (s.height || 0.67), s.z, s.kind === 'splash' ? '#cafaff' : '#fff2bc');
     switch (s.kind) {
       case 'sit':
       case 'sleep':
-        p.x = s.x + (s.kind === 'sleep' ? 0.211 : 0);
+        p.x = land.x + s.x + (s.kind === 'sleep' ? 0.211 : 0);
         p.z = s.z + (s.kind === 'sit' ? 0.192 : 0);
         angle = 0.08;
         rest = s;
@@ -206,7 +268,7 @@ export function createGame() {
         skyView = true;
         break;
       case 'pass':
-        target = { x: s.x, z: p.z > s.z ? s.z - 1.095 : s.z + 1.14 };
+        aim({ x: land.x + s.x, z: p.z > s.z ? s.z - 1.095 : s.z + 1.14 });
         break;
       case 'bounce':
         jump = t;
@@ -219,25 +281,18 @@ export function createGame() {
         break;
     }
   }
-  function travel() {
-    stand();
-    fly = false;
-    if (p.floor) goFloor(0);
-    gate.visible = true;
-    transition = { start: t, x: p.x, z: p.z };
-    note(3);
-    target = null;
-  }
   function action(id) {
-    if (!data || transition) return;
+    if (!data) return;
     $('hint').textContent = '';
-    if (id === 'travel') return travel();
+    if (id === 'travel') return openBridge();
     if (id === 'camera') {
       skyView = false;
-      inspect = !inspect;
+      overview = preview || !overview;
+      pinned = overview;
+      preview = false;
       zoom = 1;
-      yaw = 0.086;
-      pitch = 0.276;
+      yaw = 0;
+      pitch = 0.504;
       return;
     }
     if (id === 'floor' && !$('floor').hidden) {
@@ -267,8 +322,28 @@ export function createGame() {
       burst(p.x, 0.125, p.z);
     }
   }
+  // In portrait the whole bridge can be thinner than a fingertip. Allow
+  // near misses around the visible edge, without attracting taps on land.
+  function nearbyBoard(x, y) {
+    if (!matchMedia('(pointer: coarse)').matches) return;
+    const projected = vec(0, 0, 0);
+    let best = 22,
+      destination;
+    for (let i = 0; i <= 48; i++) {
+      const u = west + (span * i) / 48;
+      for (const z of [-1.86, 0, 1.86]) {
+        projected.set(u, deck(u), z).project(camera);
+        const d = Math.hypot(((projected.x + 1) * innerWidth) / 2 - x, ((1 - projected.y) * innerHeight) / 2 - y);
+        if (d < best) {
+          best = d;
+          destination = { x: u, z: 0 };
+        }
+      }
+    }
+    return destination;
+  }
   function tap(x, y) {
-    if (!scene || transition) return;
+    if (!scene) return;
     $('hint').textContent = '';
     if (skyView) {
       stand();
@@ -278,158 +353,221 @@ export function createGame() {
       best = Infinity;
     for (const s of land.spots) {
       if (s.floor === 1 && !land.house.floors[1].visible) continue;
-      const v = vec(s.x, s.y + (s.kind === 'look' ? 1.89 : s.height), s.z).project(camera);
+      const v = vec(land.x + s.x, s.y + (s.kind === 'look' ? 1.89 : s.height), s.z).project(camera);
       const dx = ((v.x + 1) * innerWidth) / 2 - x,
         dy = ((1 - v.y) * innerHeight) / 2 - y;
-      const score = Math.hypot(dx, dy) / Math.max(19, (innerWidth * s.radius) / distance);
-      if (score <= 1.26 && score < best) {
+      const score =
+        Math.hypot(dx, dy) / Math.max(overview || preview ? 10 : 18, (innerWidth * s.radius) / distance);
+      if (score <= 1.17 && score < best) {
         best = score;
         picked = s;
       }
     }
     stand();
     if (picked) {
-      if (p.floor !== picked.floor) goFloor(picked.floor);
+      if (p.floor && !picked.floor) goFloor(0);
       fly = false;
-      target = {
-        x: picked.x + (picked.kind === 'greet' ? (p.x > picked.x ? 3.31 : -3.31) : 0),
-        z: picked.z + (picked.kind === 'pass' ? 0.763 : 0.476),
-        spot: picked,
-      };
+      const x = land.x + picked.x;
+      if (!p.floor && picked.floor) {
+        aim({ x: land.x + left + houseWidth / 2, z: front - 0.4 });
+        target.at(-1).upstairs = picked;
+        return;
+      }
+      aim(
+        {
+          x: x + (picked.kind === 'greet' ? (p.x > x ? 2.95 : -2.95) : 0),
+          z: picked.z + (picked.kind === 'pass' ? 0.763 : 0.476),
+        },
+        picked,
+      );
       return;
     }
     pointer.set((2 * x) / innerWidth - 1, 1 - (2 * y) / innerHeight);
     ray.setFromCamera(pointer, camera);
+    // Intersect the actual raised planks before the horizontal ground plane.
+    if (ready()) {
+      const hit = ray.intersectObjects(deckMeshes, false)[0];
+      if (hit) {
+        if (p.floor) goFloor(0);
+        aim(hit.point);
+        return;
+      }
+    }
     plane.constant = p.floor ? -(step + ground) : 0;
-    const point = ray.ray.intersectPlane(plane, vec(0, 0, 0));
+    let point = ray.ray.intersectPlane(plane, vec(0, 0, 0));
     if (!point) return;
-    if (p.floor && !inHome(point.x, point.z)) goFloor(0);
-    const factor = Math.max(1, Math.hypot(point.x / (rx - 0.564), point.z / (rz - 0.497)));
-    target = { x: point.x / factor, z: point.z / factor };
+    if (p.floor && !inHome(point.x - land.x, point.z)) {
+      goFloor(0);
+      plane.constant = 0;
+      point = ray.ray.intersectPlane(plane, vec(0, 0, 0));
+    }
+    if (!ready() || onIsland(point.x, point.z, side(point.x)) || (crossing(point.x) && Math.abs(point.z) < 2.3))
+      aim(point);
+    else {
+      const board = nearbyBoard(x, y);
+      if (board) aim(board);
+      else if (!onBridge(p)) aim({ x: land.x + clamp(point.x - land.x, -21, 21), z: point.z });
+    }
   }
   const input = inputs(
     canvas,
     action,
     tap,
     (dx, dy) => {
+      preview = false;
       yaw = clamp(yaw - dx * 0.006, -1.02, 1.02);
       pitch = clamp(pitch + dy * 0.004, 0.196, 0.856);
     },
     (delta) => {
+      pinned = preview = overview = false;
       zoom = clamp(zoom + delta * 0.00082, 0.518, 1.113);
-    }
+    },
   );
   for (const id of ['travel', 'camera', 'action', 'flight', 'floor']) $(id).onclick = () => action(id);
   function syncCamera(k) {
-    if (!scene) return;
     const aspect = innerWidth / innerHeight;
-    const close = (aspect >= 1 && inspect) || p.floor || (land.house && inHome(p.x, p.z));
-    let w = close ? Math.max(7.85, aspect * 6.04) : Math.max(20.97, aspect * 12.432);
-    if (aspect < 1 && !close) w = inspect ? 20.813 : 9.642;
-    if (transition) w = Math.max(13, aspect * 9.2);
-    w *= zoom;
-    if (resident && aspect < 1 && !inspect) w = Math.max(12, w);
-    const follow = close || transition || w < 19.81;
-    let x = follow ? p.x : 0,
-      z = follow ? p.z : 0;
-    if (close && land.house && inHome(p.x, p.z)) {
-      x = mix(p.x, left + houseWidth / 2, 0.417);
-      z = -0.031;
-    }
-    if (!close && !transition) x = clamp(x, -Math.max(0, 10.136 - w * 0.5), Math.max(0, 10.136 - w * 0.5));
-    let y = close ? 1.225 + p.floor * step + altitude : 2.421;
-    if (transition) y = 1.914;
-    if (skyView) {
+    const inside = !!land.house && inHome(p.x - land.x, p.z);
+    const travel = clamp((p.x - west) / span, 0, 1);
+    const blend = travel * travel * (3 - 2 * travel);
+    const above = ready() && onBridge(p) ? deck(p.x) : 0;
+    const approaching = clamp((Math.min(p.x - west, east - p.x) + 6) / 6, 0, 1);
+    let w = aspect < 1 ? 10.87 : Math.max(21.4, aspect * 12.84),
+      x = p.x,
+      y = 1.84 + altitude * 0.81 + above,
+      z = p.z;
+    let tilt = pitch;
+    if (preview) {
+      // Widen just enough to show the stationary player and both landings.
+      const lo = Math.min(p.x - 3.4, west - 5),
+        hi = Math.max(p.x + 3.4, east + 5);
+      x = (lo + hi) / 2;
+      z = p.z * 0.5;
+      y = 1.1;
+      w = Math.max(hi - lo + 3, aspect * (15 + Math.abs(p.z)));
+      tilt = 0.563;
+    } else if (overview) {
+      w = Math.max(48.5, aspect * 26.4);
+      x = origin.beginner * blend;
+      y = 1.78;
+      z = 0;
+    } else if (skyView) {
       y = 2.361 + p.floor * step;
       w = 5.946;
       z = back + 0.48;
+    } else if (inside || p.floor) {
+      w = Math.max(7.85, aspect * 6.04);
+      x = mix(p.x, land.x + left + houseWidth / 2, 0.417);
+      z = back + 2.135;
+      y = 1.225 + p.floor * step + altitude;
+      tilt = clamp(pitch - 0.156, 0.239, 0.725);
+    } else {
+      w = mix(w, aspect < 1 ? 12.95 : Math.max(28.92, aspect * 12.66), approaching);
+      tilt = mix(pitch, Math.max(0.37, pitch - 0.114), approaching);
     }
-    const ease = first || reduced ? 1 : k;
+    if (!preview && !overview) w *= zoom;
+    const ease = first ? 1 : k;
     first = false;
     focus.lerp(vec(x, y, z), ease);
     distance = mix(distance, w, ease);
+    cameraPitch = mix(cameraPitch, tilt, ease);
+    cameraYaw = mix(cameraYaw, preview ? 0 : yaw, ease);
     const h = distance / aspect;
     camera.left = -distance / 2;
     camera.right = distance / 2;
     camera.top = h / 2;
     camera.bottom = -h / 2;
-    const cp = Math.cos(pitch);
+    const cp = Math.cos(cameraPitch);
     camera.position
-      .set(Math.sin(yaw) * cp, Math.sin(pitch), Math.cos(yaw) * cp)
-      .multiplyScalar(32)
+      .set(Math.sin(cameraYaw) * cp, Math.sin(cameraPitch), Math.cos(cameraYaw) * cp)
+      .multiplyScalar(91)
       .add(focus);
     camera.lookAt(focus);
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
-    land.resizeSky(distance, h, yaw);
+    sky.resize(distance, h, cameraYaw, blend);
+    // Keep the active area and the approaches visible, cull the distant island.
+    for (const island of Object.values(islands)) {
+      island.world.visible =
+        Math.abs((island.x - focus.x) * Math.cos(cameraYaw) + focus.z * Math.sin(cameraYaw)) < distance * 0.5 + 24;
+    }
+    $('camera').setAttribute('aria-pressed', String(overview && !preview));
   }
   function update(dt) {
-    let [sx, sz] = input();
-    let dx = Math.cos(yaw) * sx + Math.sin(yaw) * sz,
-      dz = -Math.sin(yaw) * sx + Math.cos(yaw) * sz;
-    let mag = Math.hypot(dx, dz);
-    const speed = fly ? 5.86 : inHome(p.x, p.z) ? 2.57 : 3.987;
-    if (transition) {
-      const f = clamp((t - transition.start) / 1.392, 0, 1);
-      p.x = mix(transition.x, 9.101, f * f * (3 - 2 * f));
-      p.z = mix(transition.z, 0.39, f);
-      if (f > 0.736) $('veil').classList.add('on');
-      if (f >= 1) {
-        mount(data, true);
-        note(7);
-        return;
-      }
-      mag = 1;
-      dx = 1;
-      dz = 0;
-    } else {
-      if (mag > 0.111) {
-        stand();
-        target = null;
-        $('hint').textContent = '';
-      } else if (target) {
-        const d = dist(p, target);
-        if (d < 0.092) {
-          const spot = target.spot;
-          target = null;
-          if (spot) use(spot);
-        } else {
-          dx = (target.x - p.x) / d;
-          dz = (target.z - p.z) / d;
-          mag = Math.min(1, d / (speed * dt || 1));
-        }
-      }
-      if (mag > 0.111) {
-        const scale = Math.min(1, mag) / Math.max(0.0001, Math.hypot(dx, dz));
-        p.x += dx * scale * speed * dt;
-        p.z += dz * scale * speed * dt;
-        if (target && !target.spot && land.house && target.x > left && target.x < left + houseWidth)
-          target.z = Math.max(back + 0.2, target.z);
-        const norm = Math.max(1, Math.hypot(p.x / (rx - 0.321), p.z / (rz - 0.213)));
-        p.x /= norm;
-        p.z /= norm;
-        if (p.floor) {
-          p.x = clamp(p.x, left + 0.366, left + houseWidth - 0.346);
-          p.z = clamp(p.z, back + 0.233, front - 0.141);
-        } else if (land.house && !fly && p.x > left && p.x < left + houseWidth && p.z < back + 0.191) {
-          p.z = back + 0.191;
-        }
+    const [sx, sz] = input();
+    let dx = Math.cos(cameraYaw) * sx + Math.sin(cameraYaw) * sz,
+      dz = -Math.sin(cameraYaw) * sx + Math.cos(cameraYaw) * sz,
+      mag = Math.hypot(dx, dz);
+    const speed = fly ? 5.86 : land.house && inHome(p.x - land.x, p.z) ? 2.57 : walkingSpeed;
+    if (mag > 0.111) {
+      stand();
+      preview = false;
+      overview = pinned;
+      target = null;
+      $('hint').textContent = '';
+    } else if (target) {
+      const next = target[0],
+        d = dist(p, next);
+      if (d < 0.087) {
+        target.shift();
+        if (!target.length) target = null;
+        if (next.upstairs) {
+          const s = next.upstairs;
+          goFloor(1);
+          aim({ x: land.x + s.x, z: s.z + 0.476 }, s);
+        } else if (next.spot) use(next.spot);
+      } else {
+        dx = (next.x - p.x) / d;
+        dz = (next.z - p.z) / d;
+        mag = Math.min(1, d / (speed * dt || 1));
       }
     }
+    if (mag > 0.111) {
+      const unit = Math.min(1, mag) / Math.max(0.0001, Math.hypot(dx, dz));
+      const next = advance(p, p.x + dx * unit * speed * dt, p.z + dz * unit * speed * dt, area, ready());
+      if (p.floor) {
+        next.x = clamp(next.x, land.x + left + 0.366, land.x + left + houseWidth - 0.346);
+        next.z = clamp(next.z, back + 0.233, front - 0.141);
+      }
+      if (dt && target && dist(p, next) < 0.00001) target = null;
+      Object.assign(p, next);
+    }
+    const current = arrival(p.x, area);
+    if (current !== area) {
+      area = current;
+      land = islands[area];
+      note(7);
+    }
+    const crossingNow = ready() && onBridge(p);
+    const title = crossingNow ? 'גשר הכוכבים' : 'העולם של ' + children[area];
+    if ($('name').textContent !== title) $('name').textContent = title;
+    canvas.dataset.area = area;
+    canvas.dataset.x = p.x.toFixed(3);
+    canvas.dataset.z = p.z.toFixed(3);
+    canvas.dataset.surface = crossingNow ? 'bridge' : 'island';
+    canvas.dataset.bridge = ready() ? 'open' : bridge ? 'opening' : 'closed';
+    if (bridge) {
+      bridge(t, clamp((t - openedAt) / 1.6, 0, 1));
+      $('marker').style.transform = 'translate(' + (100 * p.x) / 60 + 'px,' + p.z * 1.51 + 'px)';
+    }
     if (mag > 0.111) angle = mix(angle, clamp(dx, -1, 1) * 0.965, 1 - Math.exp(-dt * 9));
-    const inside = !!land.house && inHome(p.x, p.z);
+    const here = local();
+    const inside = !!land.house && inHome(here.x, here.z);
     altitude = mix(altitude, fly ? 1.986 : 0, 1 - Math.exp(-dt * 6.2));
     const hop = Math.sin(clamp((t - jump) / 0.731, 0, 1) * pi) * jumpHeight;
     if (land.house) {
+      const atWall = here.x + Math.tan(cameraYaw) * (back - here.z);
+      const behind = here.z < back && atWall > left - 1.33 && atWall < left + houseWidth + 1.33;
       land.house.cap.visible = !inside;
       if (land.house.floors[1]) land.house.floors[1].visible = !inside || p.floor === 1;
+      land.house.fade(behind);
     }
-    const y = inside ? ground + step * p.floor : 0;
+    const y = inside ? ground + step * p.floor : crossingNow ? deck(p.x) : 0;
     pet.root.position.set(p.x, y + (rest?.height || 0), p.z);
     pet.root.rotation.y = angle;
     pet.update(reduced ? 1 : t, { walk: Math.min(mag, 1), fly, rest: rest?.kind, altitude, inside, hop });
     if (resident) {
-      const greeting = t - land.spots.at(-1).last;
+      const guest = islands[other(data.player)];
+      const greeting = t - guest.spots.at(-1).last;
       resident.update(reduced ? 1 : t + 0.713, {
         hop: greeting < 0.854 ? 0.62 * Math.sin((pi * greeting) / 0.854) : 0,
       });
@@ -438,13 +576,17 @@ export function createGame() {
     let best = 1.088;
     for (const s of land.spots) {
       if (s.floor !== p.floor) continue;
-      const score = dist(s, p) - s.radius * 0.512;
+      const score = dist(s, here) - s.radius * 0.512;
       if (score < best) {
         nearest = s;
         best = score;
       }
     }
-    for (const animate of land.animations) animate(t, p);
+    for (const island of Object.values(islands)) {
+      if (!island.world.visible) continue;
+      const player = { x: p.x - island.x, z: p.z };
+      for (const animate of island.animations) animate(t, player);
+    }
     for (let i = particles.length - 1; i >= 0; i--) {
       const { item, start, x, y, z, dx, dz } = particles[i],
         f = (t - start) / 0.934;

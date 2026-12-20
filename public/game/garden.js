@@ -11,7 +11,7 @@ function flower(g, c) {
       [-0.023, 0.411, 0],
       [0.052, 0.721, 0],
     ],
-    8
+    8,
   );
   for (const d of [-1, 1])
     oval(g, '#91b9aa', d * 0.142, 0.31 + d * 0.063, 0, 0.191, 0.079, 0.066, 9).rotation.z = d * 0.638;
@@ -26,7 +26,17 @@ function flower(g, c) {
 function fir(g, space) {
   cone(g, '#9b8f91', 0, 0.529, 0, 0.148, 0.194, 1.06, 9);
   for (let k = 0; k < 3; k++) {
-    const crown = cone(g, space ? '#8e87c1' : '#648b85', 0, 1.031 + 0.718 * k, 0, 0.012, 1.222 - k * 0.16, 1.618, 10);
+    const crown = cone(
+      g,
+      space ? '#8e87c1' : '#648b85',
+      0,
+      1.031 + 0.718 * k,
+      0,
+      0.012,
+      1.222 - k * 0.16,
+      1.618,
+      10,
+    );
     crown.rotation.y = k * 0.257;
   }
   for (const [x, y, z, c] of [
@@ -73,7 +83,7 @@ function butterfly(g, space, animations, spot) {
         [0.035 * d, 0.256, 0],
         [d * 0.133, 0.318, 0],
       ],
-      7
+      7,
     );
     animations.push((t) => {
       side.rotation.y = d * Math.sin(t * 9) * 0.93;
@@ -102,7 +112,7 @@ export function buildGarden({ world, has, space, spots, animations }) {
     return { g, spot };
   }
   if (has('sprout')) {
-    const { g } = plant('sprout', 6.045, 1.191, 1.13, 'ללטף');
+    const { g } = plant('sprout', 12.233, 3.36, 1.13, 'ללטף');
     oval(g, space ? '#8b7db7' : '#8fae8a', 0, 0.054, 0, 0.492, 0.069, 0.298);
     tube(g, '#678e89', 0.043, [
       [0, 0, 0],
@@ -113,14 +123,14 @@ export function buildGarden({ world, has, space, spots, animations }) {
     oval(g, space ? '#d7a9d3' : '#a0c8a1', 0.216, 0.693, 0, 0.304, 0.152, 0.091).rotation.z = 0.342;
   }
   const flowers = [
-    ['bloom', 6.045, 1.191, 0.75],
-    ['rose', 4.66, 1.79, 0.73],
-    ['violet', 5.271, 1.434, 0.54],
-    ['tall', 7.61, 1.435, 1.01],
+    ['bloom', 12.233, 3.36, 0.75],
+    ['rose', 8.48, 4.87, 0.73],
+    ['violet', 10.071, 3.42, 0.54],
+    ['tall', 16.174, 4.548, 1.01],
     ...Array.from({ length: 7 }, (_, i) => [
       'border' + i,
-      -7.141 + i * 1.128,
-      2.466 + Math.sin(i * 0.406) * 1.086 - (i % 2) * 0.417,
+      -15.486 + i * 2.316,
+      5.031 + Math.sin(i * 0.318) * 3.655 - (i % 2) * 0.847,
       0.67,
     ]),
   ];
@@ -131,24 +141,24 @@ export function buildGarden({ world, has, space, spots, animations }) {
       flower(g, flowerColor(id, space));
     }
   if (has('mushrooms')) {
-    const { g } = plant('mushrooms', 3.322, 2.863, 0.937, 'לקפוץ', 'bounce', 0.518, 0.618);
+    const { g } = plant('mushrooms', 5.41, 6.505, 0.937, 'לקפוץ', 'bounce', 0.518, 0.618);
     mushroom(g, space, -1);
     mushroom(g, space, 1);
   }
   for (const [id, x, z, s] of [
-    ['firEast', 8.097, -0.691, 0.58],
-    ['firWest', -0.17, -1.673, 0.51],
-    ['firBack', 5.188, -2.417, 0.66],
+    ['firEast', 17.04, -3.64, 0.58],
+    ['firWest', -3.981, -5.644, 0.51],
+    ['firBack', 10.51, -7.774, 0.66],
   ]) {
     if (has(id)) fir(plant(id, x, z, s * 1.413, 'לנער', 'shake', 1.182, 0.676).g, space);
   }
   for (const [id, x, z, s, c] of [
-    ['crystals', 8.143, 0.67, 0.92, space ? '#91dcd6' : '#9abbdc'],
-    ['geodes', -0.21, 2.541, 0.65, '#d0b9df'],
+    ['crystals', 17.74, 2.105, 0.92, space ? '#91dcd6' : '#9abbdc'],
+    ['geodes', 0.18, 8.636, 0.65, '#d0b9df'],
   ])
     if (has(id)) crystals(plant(id, x, z, s, 'לנגן').g, c);
   if (has('pond')) {
-    const { g, spot } = plant('pond', 6.17, 2.862, 1, 'להשפריץ', 'splash', 0.116, 0.875);
+    const { g, spot } = plant('pond', 14.197, 8.149, 1, 'להשפריץ', 'splash', 0.116, 0.875);
     oval(g, space ? '#8b81b9' : '#7da6a0', 0, 0.058, 0, 1.147, 0.097, 0.687, 32);
     oval(g, space ? '#8ebbd1' : '#8cc5c7', 0, 0.121, 0, 1.032, 0.071, 0.582, 32);
     oval(g, '#c0e1e2', 0, 0.184, -0.107, 0.654, 0.025, 0.195, 20);
@@ -163,7 +173,7 @@ export function buildGarden({ world, has, space, spots, animations }) {
           [0.367 * d, 0.211, z - 0.046],
           [d * 0.367 + 0.137, 0.211, z],
         ],
-        6
+        6,
       );
     }
     oval(g, '#aac6ad', 0.442, 0.197, -0.211, 0.236, 0.031, 0.147);
@@ -178,7 +188,7 @@ export function buildGarden({ world, has, space, spots, animations }) {
     });
   }
   if (has('arch')) {
-    const { g } = plant('arch', 6.439, -1.092, 1, 'לעבור', 'pass', 1.16, 0.877);
+    const { g } = plant('arch', 13, -3.5, 1, 'לעבור', 'pass', 1.16, 0.877);
     const pts = [[-0.931, 0, 0]];
     for (let i = 0; i < 7; i++) {
       const a = (pi * i) / 6,
@@ -192,11 +202,11 @@ export function buildGarden({ world, has, space, spots, animations }) {
     tube(g, space ? '#91bdc5' : '#81a68c', 0.103, pts, 32, 10);
   }
   if (has('butterfly')) {
-    const { g, spot } = plant('butterfly', 6.714, -1.121, 0.946, 'בואי איתי', 'butterfly', 3.21, 0.54);
+    const { g, spot } = plant('butterfly', 13.331, -3.64, 0.946, 'בואי איתי', 'butterfly', 3.21, 0.54);
     butterfly(g, space, animations, spot);
   }
   if (has('falls')) {
-    const { g } = plant('falls', 7.138, 2.988, 1, 'להשפריץ', 'splash', 0, 0.643);
+    const { g } = plant('falls', 15.092, 8.375, 1, 'להשפריץ', 'splash', 0, 0.643);
     const pts = [
       [0, 0.046, 0],
       [0.117, 0.065, 0.26],
@@ -210,7 +220,7 @@ export function buildGarden({ world, has, space, spots, animations }) {
       '#d6f1ee',
       0.052,
       pts.map(([x, y, z]) => [x - 0.069, y + 0.092, z + 0.169]),
-      28
+      28,
     );
     for (let i = 0; i < 6; i++) {
       const drop = oval(g, flat('#d6f1ee'), 0, 0, 0, 0.035, 0.081, 0.034, 8);
@@ -222,10 +232,10 @@ export function buildGarden({ world, has, space, spots, animations }) {
   }
   if (has('glints'))
     for (const [x, y, z, s] of [
-      [7.64, 3.693, -0.7, 0.183],
-      [5.51, 3.941, -2, 0.15],
-      [8.139, 1.77, 0.689, 0.218],
-      [8.672, 1.359, 0.433, 0.136],
+      [16.91, 3.693, -3.56, 0.183],
+      [10.88, 3.941, -7.42, 0.15],
+      [17.896, 1.77, 2.105, 0.218],
+      [18.45, 1.359, 1.927, 0.136],
     ])
       spark(world, x, y, z, s);
 }

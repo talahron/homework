@@ -1,6 +1,7 @@
 // Exercise the same /game/#key=… entry as a saved family link. All keys are
 // random, process-local and point at a fresh in-memory database.
 import assert from 'node:assert/strict';
+import { hold, trip, position } from './crossing.mjs';
 import { createHash, randomBytes } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -27,7 +28,7 @@ const errors = [],
   requests = [];
 const go = (page, role, path = '/game/') => page.goto(origin + path + '#key=' + tokens[role]);
 function monitor(page) {
-  page.setDefaultTimeout(20000);
+  page.setDefaultTimeout(50000);
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('request', (req) => {
     const url = new URL(req.url());
@@ -102,7 +103,8 @@ try {
             ]) {
               const spot = ctx.spots.find((s) => s.id === id);
               if (ids.has(id) !== !!spot) throw Error('Incorrect indoor interaction ' + id);
-              if (spot && ['bed', 'lamp'].includes(id) && spot.floor !== Number(n >= 7)) throw Error('Wrong bedroom');
+              if (spot && ['bed', 'lamp'].includes(id) && spot.floor !== Number(n >= 7))
+                throw Error('Wrong bedroom');
             }
           }
           if (subject === 'reading') {
@@ -181,29 +183,27 @@ try {
   await page.waitForSelector('#state', { state: 'hidden' });
   console.log('Reload, flight and failed refresh recovery passed');
   // Select the visible upstairs bed in the overview, using screen coordinates.
-  await page.mouse.click(277, 279);
+  await page.mouse.click(302, 275);
   await waitForText(page, 'action', 'לקום');
   assert(await page.isVisible('#floor'));
   await capture(page, 'bed');
   await page.click('#action');
   await page.click('#floor');
   await waitForText(page, 'floor', 'לעלות');
-  await page.waitForTimeout(300);
+  await page.waitForTimeout(2400);
   await capture(page, 'room');
-  await page.mouse.click(392, 388);
+  await page.mouse.click(380, 370);
   await waitForText(page, 'action', 'לקום');
   await capture(page, 'sofa');
   await page.click('#action');
-  await page.click('#travel');
-  await page.waitForSelector('canvas[data-area=beginner]');
-  await page.waitForSelector('#flight:visible');
-  await capture(page, 'visit');
-  await page.click('#travel');
-  await page.waitForSelector('canvas[data-area=advanced]');
+  await hold(page, 'Down', -0.27);
+  await trip(page, capture);
+  assert(await page.isVisible('#flight'));
   assert.equal((await homework('advanced', 'world')).progress.math, 11);
   console.log('Bed, floor, visit, return and raw cap passed');
   for (const subject of subjects)
     for (let i = 1; i <= 10; i++) insert.run('beginner', '2026-11-' + String(i).padStart(2, '0'), subject);
+  await page.goto('about:blank');
   const mobile = await browser.newPage({
     viewport: { width: 390, height: 844 },
     isMobile: true,
@@ -233,7 +233,16 @@ try {
   }
   await mobile.waitForTimeout(600);
   await capture(mobile, 'mobile');
-  assert(requests.length > 6 && requests.every(([method, path]) => method === 'GET' && path === '/api/world?game=1'));
+  await trip(mobile, capture, session);
+  await hold(mobile, 'Right', 80.95, session);
+  const edge = await position(mobile);
+  assert(edge.x <= 81.101 && edge.area === 'beginner');
+  await hold(mobile, 'Left', 78, session);
+  assert((await position(mobile)).x < 79);
+  console.log('Expanded edge reached and left on mobile');
+  assert(
+    requests.length > 6 && requests.every(([method, path]) => method === 'GET' && path === '/api/world?game=1'),
+  );
   assert.deepEqual(errors, []);
   console.log('Touch, joystick, camera and read-only request log passed');
   await mobile.close();
@@ -253,7 +262,7 @@ try {
   console.error(
     String(error.stack)
       .replace(/[a-f0-9]{64}/g, '[redacted]')
-      .slice(0, 900)
+      .slice(0, 900),
   );
   for (const page of browser.contexts().flatMap((c) => c.pages())) await capture(page, 'failure').catch(() => {});
   process.exitCode = 1;

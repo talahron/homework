@@ -1,10 +1,10 @@
-import { SphereGeometry } from './three.js';
+import { SphereGeometry, CatmullRomCurve3, Vector3 } from './three.js';
 import { solid, box, cone, diamond, flat, glow, group, oval, pi, relief, ring, shadow, tube } from './shape.js';
 
-export const left = -7.62,
+export const left = -13.84,
   width = 6.93,
-  back = -2.17,
-  front = 1.1,
+  back = -5.42,
+  front = -2.15,
   step = 3.015,
   ground = 0.18;
 export const inHome = (x, z) => x >= left && x <= left + width && z >= back && z <= front;
@@ -67,7 +67,7 @@ function table(g, space) {
       i ? 0.335 : 0.482,
       0.085,
       0.267,
-      0.021
+      0.021,
     ).rotation.y = i * 0.31;
 }
 function art(g, space, window) {
@@ -99,7 +99,7 @@ function art(g, space, window) {
       [0.343, 0],
     ],
     0.023,
-    0.006
+    0.006,
   );
   if (window) {
     box(g, '#d8e3ed', 0, 0, 0.155, 0.041, 0.998, 0.045, 0.014);
@@ -119,7 +119,7 @@ function roof(g, space, has, h) {
       d * 0.427,
       w * 0.577,
       1.275,
-      d * 0.563
+      d * 0.563,
     );
     box(g, '#879abc', w / 2, h + 0.009, d * 0.499, w * 1.08, 0.167, d * 1.002, 0.08);
     const arc = [];
@@ -157,7 +157,7 @@ function roof(g, space, has, h) {
           [x, y, d / 2 + 0.012],
           [x + span, h, d + 0.102],
         ],
-        2
+        2,
       );
       if (has('flags') && x > 0.37) {
         cone(g, '#f4d89f', x, y + 0.19, d / 2, 0.027, 0.027, 0.491);
@@ -173,7 +173,7 @@ function roof(g, space, has, h) {
             [0, -0.284],
           ],
           0.034,
-          0.012
+          0.012,
         );
       }
     }
@@ -184,7 +184,7 @@ export function buildHome({ world, space, has, spots, animations }) {
   if (!has('room')) return null;
   const upper = has('upper');
   const floors = [group(world, left, ground, back, true)];
-  shadow(world, left + width / 2, -0.214, 4.619, 2.348, 0.04);
+  shadow(world, left + width / 2, back + 1.956, 4.619, 2.348, 0.04);
   if (upper) floors.push(group(world, left, ground + step, back, true));
   floors.forEach((f) => room(f, space));
   const cap = group(world, left, ground, back, true);
@@ -262,23 +262,96 @@ export function buildHome({ world, space, has, spots, animations }) {
     g.scale.setScalar(floor ? 0.96 : 1);
     art(g, space, isWindow);
   }
-  if (has('path')) {
-    const path = tube(
-      world,
-      '#dfd5c9',
-      0.197,
-      [
-        [-7.022, 0, 1.356],
-        [-4.271, 0, 1.289],
-        [-0.287, 0, 1.878],
-        [2.13, 0, 1.984],
-        [4.21, 0, 1.05],
-      ],
-      36,
-      10
-    );
-    path.scale.y = 0.118;
-    path.position.y = 0.024;
+  if (has('path')) trails(world, space);
+  // The expanded rear lawn can put the whole house between the player
+  // and the camera. Fade its batched meshes only when they obstruct her.
+  let faded = false;
+  function fade(behind) {
+    if (behind === faded) return;
+    faded = behind;
+    for (const part of [...floors, cap])
+      part.traverse((m) => {
+        if (!m.isMesh || !m.material.vertexColors) return;
+        m.material.transparent = behind;
+        m.material.depthWrite = !behind;
+        m.material.opacity = behind ? 0.16 : 1;
+        m.material.needsUpdate = true;
+      });
   }
-  return { floors, cap };
+  return { floors, cap, fade };
+}
+
+// Keep the English-4 reward. The original cream path now winds past the
+// front door, branches towards the arch and reaches the two shores.
+function trails(world, space) {
+  const road = (coords, r) => {
+    const pts = coords.map(([x, z]) => [x, 0, z]);
+    for (const [fill, w, y] of [
+      [space ? '#ae95bd' : '#a5af96', r + 0.108, 0.014],
+      ['#dfd5c9', r, 0.031],
+    ]) {
+      const surface = tube(world, fill, w, pts, coords.length * 9, 10);
+      surface.scale.y = 0.024;
+      surface.position.y = y;
+    }
+    const path = new CatmullRomCurve3(pts.map((p) => new Vector3(...p)));
+    const count = Math.floor(path.getLength() / 1.52);
+    for (let i = 1; i < count; i++) {
+      const p = path.getPointAt(i / count),
+        v = path.getTangentAt(i / count);
+      const d = Math.sin(i * 7.54) * r * 0.471;
+      oval(
+        world,
+        i % 3 ? '#eee1cd' : '#d3c0b9',
+        p.x + v.z * d,
+        0.054,
+        p.z - v.x * d,
+        0.221,
+        0.014,
+        0.104,
+        8,
+      ).rotation.y = Math.atan2(-v.z, v.x);
+    }
+  };
+  road(
+    [
+      [-20.6, 0],
+      [-17.97, 0.34],
+      [-14.29, -0.326],
+      [-10.42, -1.469],
+      [-7.1, 0.52],
+      [-3.4, 2.438],
+      [1.3, 2.866],
+      [5.77, 1.69],
+      [9.8, 1.407],
+      [14.61, 0.11],
+      [17.319, -0.381],
+      [20.6, 0],
+    ],
+    0.624,
+  );
+  road(
+    [
+      [-7.1, 0.52],
+      [-5.1, 4.83],
+      [-0.2, 7.115],
+      [5.952, 7.784],
+      [11.6, 6.79],
+      [14.61, 4.933],
+      [14.61, 0.11],
+    ],
+    0.402,
+  );
+  road(
+    [
+      [14.61, 0.11],
+      [13.1, -2.22],
+      [13, -3.5],
+      [12.75, -5.338],
+      [8.27, -6.08],
+      [3.77, -3.46],
+      [1.3, 2.866],
+    ],
+    0.407,
+  );
 }
