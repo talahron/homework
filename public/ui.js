@@ -1,4 +1,4 @@
-import {renderWorld} from './worlds.js';
+import {renderWorld} from './worlds.js?v=2';
 import {audioClips} from './english-audio.js';
 const readingAudioModules = {
   easy:()=>import('./reading-audio-easy.js'),

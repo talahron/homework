@@ -125,15 +125,15 @@ function pondNew(x,y,s,space){
 
 function magicDragon(x,y,id,level=10){
  // Smooth sweeping curves, champagne horns, rose-gold membranes, elegant quadruped.
- const g='<defs><linearGradient id="dragbody'+id+'" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#d5b8ee"/><stop offset=".48" stop-color="#a16cc8"/><stop offset="1" stop-color="#62468f"/></linearGradient><linearGradient id="dragwing'+id+'" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#eed0ee"/><stop offset=".48" stop-color="#ba90d7"/><stop offset="1" stop-color="#7950ac"/></linearGradient><linearGradient id="dragbelly'+id+'" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f7e4eb"/><stop offset="1" stop-color="#d1b2db"/></linearGradient></defs>';
+ const g='<defs><linearGradient id="dragbody'+id+'" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f3c3df"/><stop offset=".48" stop-color="#d67fb7"/><stop offset="1" stop-color="#995581"/></linearGradient><linearGradient id="dragwing'+id+'" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffe2ef"/><stop offset=".48" stop-color="#e0a4ce"/><stop offset="1" stop-color="#b66aaf"/></linearGradient><linearGradient id="dragbelly'+id+'" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f7e4eb"/><stop offset="1" stop-color="#e8b5d6"/></linearGradient></defs>';
  let q=g+E(0,13,104,12,'#35435f38')+(level >= 10 ? C(3,-87,102,'url(#halo'+id+')') : '');
- const body='url(#dragbody'+id+')',wing='url(#dragwing'+id+')',belly='url(#dragbelly'+id+')',outline='stroke="#71528e" stroke-width="2.2" stroke-linejoin="round"';
+ const body='url(#dragbody'+id+')',wing='url(#dragwing'+id+')',belly='url(#dragbelly'+id+')',outline='stroke="#985b86" stroke-width="2.2" stroke-linejoin="round"';
  // tail curls up and blooms into a distinctive leaf-shaped plume
- q+=P('M33 -16 C71 3 121 -5 130 -31 C144 -70 113 -83 106 -62 C103 -52 119 -52 117 -42 C113 -25 72 -23 39 -37Z',body,outline)+P('M127 -69 Q142 -91 157 -83 Q151 -60 132 -56 Q125 -57 127 -69Z','#cdb5d1','stroke="#8793b5" stroke-width="1.5"')+P('M130 -65 Q142 -76 151 -79','none','stroke="#f5d8df" stroke-width="1.7"');
+ q+=P('M33 -16 C71 3 121 -5 130 -31 C144 -70 113 -83 106 -62 C103 -52 119 -52 117 -42 C113 -25 72 -23 39 -37Z',body,outline)+P('M127 -69 Q142 -91 157 -83 Q151 -60 132 -56 Q125 -57 127 -69Z','#eab5d2','stroke="#8793b5" stroke-width="1.5"')+P('M130 -65 Q142 -76 151 -79','none','stroke="#f5d8df" stroke-width="1.7"');
  // back wing has a long graceful taper and a scalloped trailing edge
  if(level >= 7) q+=P('M13 -41 C13 -99 45 -143 109 -165 Q78 -127 90 -100 Q68 -107 62 -77 Q46 -89 36 -51 Q25 -64 20 -36Z',wing,outline)+P('M13 -41 Q47 -124 109 -165 M20 -36 Q46 -102 90 -100 M36 -51 Q62 -112 83 -132','none','stroke="#d7bedf" stroke-width="1.8" stroke-linecap="round"');
  // front wing sweeps into the sky, then curves into the shoulder
- if(level >= 7) q+=P('M-14 -36 C-36 -92 -92 -139 -134 -144 Q-109 -117 -117 -91 Q-91 -95 -87 -67 Q-65 -79 -57 -45 Q-41 -59 -36 -20Z',wing,'stroke="#765a9a" stroke-width="2.5" stroke-linejoin="round"')+P('M-14 -36 Q-68 -126 -134 -144 M-36 -20 Q-62 -88 -117 -91 M-57 -45 Q-83 -96 -117 -120','none','stroke="#e4cbe3" stroke-width="1.9" stroke-linecap="round"')+P('M-122 -137 Q-77 -117 -48 -91','none','stroke="#f5deec" stroke-width="2.1" opacity=".65" stroke-linecap="round"');
+ if(level >= 7) q+=P('M-14 -36 C-36 -92 -92 -139 -134 -144 Q-109 -117 -117 -91 Q-91 -95 -87 -67 Q-65 -79 -57 -45 Q-41 -59 -36 -20Z',wing,'stroke="#9b618e" stroke-width="2.5" stroke-linejoin="round"')+P('M-14 -36 Q-68 -126 -134 -144 M-36 -20 Q-62 -88 -117 -91 M-57 -45 Q-83 -96 -117 -120','none','stroke="#e4cbe3" stroke-width="1.9" stroke-linecap="round"')+P('M-122 -137 Q-77 -117 -48 -91','none','stroke="#f5deec" stroke-width="2.1" opacity=".65" stroke-linecap="round"');
  if(level < 7) q+=P('M-22 -34 Q-34 -76 -79 -91 Q-64 -64 -67 -47 Q-49 -63 -37 -29Z',wing,outline);
  // long arched body and chest
  q+=P('M-58 -23 C-39 -48 -5 -56 33 -45 Q74 -38 72 -12 Q67 7 24 5 L-35 2 Q-64 -2 -58 -23Z',body,outline)+P('M-49 -15 Q-4 8 64 -14 Q53 8 16 6 L-35 3Z',belly);
@@ -144,12 +144,12 @@ function magicDragon(x,y,id,level=10){
  P('M-103 -143 Q-90 -153 -76 -143 Q-73 -145 -70 -149','none','stroke="#59446f" stroke-width="2.2" stroke-linecap="round"');
  // two tapered swept horns and petal-like crest
  q+=P('M-76 -155 Q-95 -183 -78 -193 Q-69 -173 -59 -154Z','#edddc1','stroke="#9b9cba" stroke-width="1.6"')+P('M-59 -154 Q-58 -183 -37 -185 Q-47 -170 -40 -151Z','#f1dfc6','stroke="#9b9cba" stroke-width="1.6"')+
- P('M-46 -143 Q-23 -150 -27 -127 Q-19 -134 -16 -121 Q-25 -106 -41 -116Z','#dcafd9','stroke="#788aab" stroke-width="1.7"');
- if(level >= 8) q+=P('M-48 -116 Q-30 -126 -20 -114 Q-24 -104 -12 -98 Q-2 -87 -12 -77 Q3 -73 1 -58 Q-6 -49 -17 -45Z','#cd9ed9','stroke="#8497af" stroke-width="1.3"');
+ P('M-46 -143 Q-23 -150 -27 -127 Q-19 -134 -16 -121 Q-25 -106 -41 -116Z','#efb7d6','stroke="#788aab" stroke-width="1.7"');
+ if(level >= 8) q+=P('M-48 -116 Q-30 -126 -20 -114 Q-24 -104 -12 -98 Q-2 -87 -12 -77 Q3 -73 1 -58 Q-6 -49 -17 -45Z','#e8a4cd','stroke="#8497af" stroke-width="1.3"');
  // lifted chest, slim limbs and curved talons
  q+=P('M-47 -13 Q-52 4 -63 11 H-76 Q-80 7 -67 1 L-58 -23 M-21 -8 Q-22 4 -32 12 H-43 Q-47 7 -35 1 L-31 -13 M44 -12 Q55 -2 49 12 H29 Q24 7 37 2 L33 -18 M20 -5 Q18 5 9 12 H-5 Q-9 7 2 2 L6 -13Z',body,outline)+P('M-76 10 l-3 4 m10 -4 l-3 4 m29 -3 l-3 4 m91 -3 l-3 4 m-9 -4 l-3 4','none','stroke="#f7e4eb" stroke-width="1.6" stroke-linecap="round"');
  // curved scale motifs and a small magical forehead jewel
- if(level >= 9) q+=P('M-26 -37 q12 -12 24 -6 M1 -36 q12 -12 24 -6 M27 -31 q12 -10 24 -5 M-20 -24 q11 -10 22 -5 M5 -22 q11 -10 22 -5 M30 -18 q11 -10 20 -5','none','stroke="#e9c7fb" stroke-width="2.2" stroke-linecap="round"');
+ if(level >= 9) q+=P('M-26 -37 q12 -12 24 -6 M1 -36 q12 -12 24 -6 M27 -31 q12 -10 24 -5 M-20 -24 q11 -10 22 -5 M5 -22 q11 -10 22 -5 M30 -18 q11 -10 20 -5','none','stroke="#ffe1f0" stroke-width="2.2" stroke-linecap="round"');
  if(level >= 10) q+=P('M-65 -151 l5 7 l-5 7 l-5 -7Z','#edc98d','stroke="#978cac" stroke-width="1.1"')+sparkle(-125,-159,.7,'#fce6ba')+sparkle(151,-84,.8,'#fce6ba')+sparkle(73,-144,.6,'#fff0d1');
  return G(x,y,level === 6 ? .77 : .88,q)
 }
@@ -174,8 +174,8 @@ function sproutFirst(x,y,space){
 }
 
 function cutePurpleDragon(x,y,id,level=2){
- const g='<defs><linearGradient id="babyBody'+id+'" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ddc5f3"/><stop offset=".55" stop-color="#ae78d4"/><stop offset="1" stop-color="#764d99"/></linearGradient><linearGradient id="babyWing'+id+'" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f4cee7"/><stop offset="1" stop-color="#ab83cf"/></linearGradient></defs>';
- const body='url(#babyBody'+id+')',wing='url(#babyWing'+id+')',outline='stroke="#785a9b" stroke-width="2" stroke-linejoin="round"';
+ const g='<defs><linearGradient id="babyBody'+id+'" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffe0eb"/><stop offset=".55" stop-color="#e58abb"/><stop offset="1" stop-color="#a65d98"/></linearGradient><linearGradient id="babyWing'+id+'" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f4cee7"/><stop offset="1" stop-color="#d398cb"/></linearGradient></defs>';
+ const body='url(#babyBody'+id+')',wing='url(#babyWing'+id+')',outline='stroke="#9b6090" stroke-width="2" stroke-linejoin="round"';
  let q=g+E(0,20,65,11,'#594b7933')+
  P('M23 4 Q71 17 82 -11 Q88 -30 68 -30 Q58 -27 61 -19 Q71 -17 69 -9 Q64 0 27 -8Z',body,outline)+P('M76 -29 Q86 -43 96 -38 Q96 -24 86 -17Z','#eab5de','stroke="#986fae" stroke-width="1.2"')+
  P('M-23 -18 Q-53 -57 -73 -48 Q-64 -29 -70 -25 Q-47 -27 -36 -11Z',wing,outline)+P('M23 -18 Q53 -57 73 -48 Q64 -29 70 -25 Q47 -27 36 -11Z',wing,outline)+P('M-36 -11 Q-49 -36 -73 -48 M36 -11 Q49 -36 73 -48','none','stroke="#f5d8ef" stroke-width="1.5"')+
@@ -183,14 +183,14 @@ function cutePurpleDragon(x,y,id,level=2){
  E(-23,23,17,8,body,outline)+E(23,23,17,8,body,outline)+E(-30,4,11,15,body,outline)+E(30,4,11,15,body,outline)+
  P('M-35 -47 Q-47 -78 -34 -85 Q-24 -72 -18 -58 M35 -47 Q47 -78 34 -85 Q24 -72 18 -58Z','#f1d8a8','stroke="#b49ab6" stroke-width="1.4"')+
  P('M-29 -43 Q-47 -64 -57 -51 Q-51 -36 -31 -32 M29 -43 Q47 -64 57 -51 Q51 -36 31 -32Z',wing,outline)+
- E(0,-38,44,35,body,outline)+E(0,-29,31,23,'#e9cff1')+
+ E(0,-38,44,35,body,outline)+E(0,-29,31,23,'#f9dbea')+
  E(-16,-42,10,13,'#51436f')+E(16,-42,10,13,'#51436f')+E(-16,-41,5,8,'#c69c6a')+E(16,-41,5,8,'#c69c6a')+E(-16,-42,2.6,6,'#433753')+E(16,-42,2.6,6,'#433753')+C(-20,-47,3.4,'#fff')+C(12,-47,3.4,'#fff')+C(-14,-36,1.4,'#fff')+C(18,-36,1.4,'#fff')+
  E(-27,-25,8,4,'#eaa4cc')+E(27,-25,8,4,'#eaa4cc')+E(-4,-25,2,2,'#81638f')+E(4,-25,2,2,'#81638f')+P('M-8 -17 Q-4 -12 0 -15 Q4 -12 8 -17','none','stroke="#7b5f8f" stroke-width="1.8" stroke-linecap="round"')+
  P('M0 -71 L5 -64 L0 -57 L-5 -64Z','#f4d99b','stroke="#ae8cb8" stroke-width="1"')+sparkle(50,-70,.6,'#fdf1c5')+sparkle(-59,-65,.55,'#fff2cd');
  // shell fragments remain briefly after hatching
  if(level === 2) q+=P('M-63 19 L-58 5 L-49 13 L-43 7 L-40 24 Q-50 28 -63 19Z','#ead7ee','stroke="#ac91b9" stroke-width="1.3"')+P('M52 23 L47 10 L58 15 L67 7 L71 23 Q61 28 52 23Z','#ead7ee','stroke="#ac91b9" stroke-width="1.3"');
- if(level >= 3) q+= P('M-5 -73 Q-8 -88 0 -92 Q7 -86 9 -73Z','#dcb8e9','stroke="#785a9b" stroke-width="1.3"');
- if(level >= 4) q+= P('M-15 5 Q0 -1 15 5 M-13 10 Q0 6 13 10 M-11 16 Q0 13 11 16','none','stroke="#dbb6e3" stroke-width="2" stroke-linecap="round"');
+ if(level >= 3) q+= P('M-5 -73 Q-8 -88 0 -92 Q7 -86 9 -73Z','#f1b7d8','stroke="#9b6090" stroke-width="1.3"');
+ if(level >= 4) q+= P('M-15 5 Q0 -1 15 5 M-13 10 Q0 6 13 10 M-11 16 Q0 13 11 16','none','stroke="#f4c3dc" stroke-width="2" stroke-linecap="round"');
  if(level >= 5) q+= P('M-53 -40 Q-48 -24 -37 -25 M53 -40 Q48 -24 37 -25','none','stroke="#fff2e1" stroke-width="3" stroke-linecap="round"')+sparkle(86,-42,.7);
  return G(x,y,level >= 4 ? 1.10 : 1,q)
 }
