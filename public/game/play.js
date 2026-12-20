@@ -2,6 +2,7 @@ import * as T from './three.js';
 import { children, other } from './catalog.js';
 import { buildIsland, buildSky } from './island.js';
 import { buildBridge } from './bridge.js';
+import { activities as createActivities, choice } from './activities.js';
 import {
   origin,
   west,
@@ -43,7 +44,9 @@ export function createGame() {
     area,
     target,
     nearest,
-    rest = null;
+    activities,
+    pose = {},
+    elevation = 0;
   let p,
     fly = false,
     altitude = 0,
@@ -192,7 +195,9 @@ export function createGame() {
     if (restore) openBridge(true);
     land = islands[area];
     if (!land.ids.has('upper')) p.floor = 0;
-    target = rest = nearest = null;
+    target = nearest = null;
+    activities = createActivities(scene, pet, reduced);
+    elevation = p.floor * step;
     fly = skyView = false;
     altitude = 0;
     jump = -10;
@@ -224,48 +229,90 @@ export function createGame() {
     overview = pinned && !spot;
   }
   function stand() {
-    if (rest) {
-      p.z = Math.min(front - 0.122, p.z + 0.617);
-      rest = null;
+    if ($('toast').textContent && activities.current(t) === 'read') {
+      clearTimeout(toastTimer);
+      $('toast').textContent = '';
     }
-    skyView = false;
+    activities.stop(t);
+    skyView = null;
   }
   function goFloor(floor) {
     stand();
     fly = false;
     p.floor = floor;
-    preview = overview = false;
-    p.x = land.x + left + houseWidth / 2;
-    p.z = front - 0.439;
+    preview = overview = pinned = false;
     target = null;
     burst(p.x, ground + floor * step + 0.31, p.z);
   }
+  function approach(s) {
+    if (!s || !land.spots.includes(s)) return;
+    fly = false;
+    if (p.floor && !s.floor) goFloor(0);
+    if (!p.floor && s.floor) {
+      aim({ x: land.x + left + houseWidth / 2, z: front - 0.439 });
+      target.at(-1).upstairs = s;
+      return;
+    }
+    const x = land.x + s.x;
+    const dx =
+      s.kind === 'greet' ? (p.x > x ? 2.95 : -2.95) : s.kind === 'drink' ? 0.76 : s.kind === 'sleep' ? 0.371 : 0;
+    const dz =
+      { sleep: 0, sit: 0.192, swim: 0, pass: 0.763, drink: 0.349, water: -0.96, pick: -0.96 }[s.kind] ?? 0.476;
+    aim({ x: x + dx, z: s.z + dz }, s);
+  }
   function use(s) {
-    if (!s) return;
+    if (!s || !land.spots.includes(s)) return;
     stand();
     fly = false;
-    preview = overview = false;
+    preview = overview = pinned = false;
     s.last = t;
+    s.previous = s.kind;
     note(s.note ?? 4);
-    burst(land.x + s.x, s.y + (s.height || 0.67), s.z, s.kind === 'splash' ? '#cafaff' : '#fff2bc');
+    burst(
+      land.x + s.x,
+      s.y + (s.height || 0.67),
+      s.z,
+      ['water', 'splash', 'swim'].includes(s.kind) ? '#cafaff' : '#fff2bc',
+    );
+    activities.begin(s, land, t);
     switch (s.kind) {
       case 'sit':
       case 'sleep':
-        p.x = land.x + s.x + (s.kind === 'sleep' ? 0.211 : 0);
-        p.z = s.z + (s.kind === 'sit' ? 0.192 : 0);
-        angle = 0.08;
-        rest = s;
+      case 'swim':
         break;
+      case 'drink':
+        s.kind = 'read';
+        s.label = 'לקרוא';
+        break;
+      case 'pick':
+        if (!s.id.startsWith('border')) {
+          s.kind = 'water';
+          s.label = 'להשקות';
+        }
+        break;
+      case 'water': {
+        const butterfly = land.spots.find((item) => item.id === 'butterfly');
+        if (butterfly) butterfly.last = t;
+        if (s.color) {
+          s.kind = 'pick';
+          s.label = 'לקטוף';
+        }
+        break;
+      }
       case 'drawer':
       case 'lamp':
         s.open = !s.open;
         break;
       case 'read':
+        if (s.id === 'table') {
+          s.kind = 'drink';
+          s.label = 'לשתות';
+        }
         toast(labels[page++ % labels.length] + '  ✧');
         note(7);
         break;
       case 'look':
-        skyView = true;
+        skyView = s;
         break;
       case 'pass':
         aim({ x: land.x + s.x, z: p.z > s.z ? s.z - 1.095 : s.z + 1.14 });
@@ -276,8 +323,6 @@ export function createGame() {
         break;
       case 'greet':
         toast('שלום ' + children[area] + '!');
-        break;
-      case 'butterfly':
         break;
     }
   }
@@ -307,12 +352,14 @@ export function createGame() {
       return;
     }
     if (id !== 'action') return;
-    if (rest || skyView) {
+    if (activities.current(t) || skyView) {
       stand();
       return;
     }
     if (nearest && !fly) {
-      use(nearest);
+      target = null;
+      if (['swim', 'sit', 'sleep', 'drink', 'water', 'pick'].includes(nearest.kind)) approach(nearest);
+      else use(nearest);
       return;
     }
     if (t - jump > 0.731) {
@@ -365,21 +412,7 @@ export function createGame() {
     }
     stand();
     if (picked) {
-      if (p.floor && !picked.floor) goFloor(0);
-      fly = false;
-      const x = land.x + picked.x;
-      if (!p.floor && picked.floor) {
-        aim({ x: land.x + left + houseWidth / 2, z: front - 0.4 });
-        target.at(-1).upstairs = picked;
-        return;
-      }
-      aim(
-        {
-          x: x + (picked.kind === 'greet' ? (p.x > x ? 2.95 : -2.95) : 0),
-          z: picked.z + (picked.kind === 'pass' ? 0.763 : 0.476),
-        },
-        picked,
-      );
+      approach(picked);
       return;
     }
     pointer.set((2 * x) / innerWidth - 1, 1 - (2 * y) / innerHeight);
@@ -451,14 +484,23 @@ export function createGame() {
       y = 1.78;
       z = 0;
     } else if (skyView) {
-      y = 2.361 + p.floor * step;
-      w = 5.946;
-      z = back + 0.48;
+      y = 1.954 + elevation;
+      w = 4.382;
+      x = land.x + skyView.x;
+      z = back + 0.136;
+    } else if (pose.swim) {
+      w = aspect < 1 ? 5.64 : Math.max(8.17, aspect * 5.304);
+      y = 0.706;
+      tilt = 0.642;
+    } else if (pose.garden) {
+      w = aspect < 1 ? 7.88 : Math.max(11.16, aspect * 6.87);
+      y = 1.51;
+      tilt = 0.561;
     } else if (inside || p.floor) {
       w = Math.max(7.85, aspect * 6.04);
       x = mix(p.x, land.x + left + houseWidth / 2, 0.417);
       z = back + 2.135;
-      y = 1.225 + p.floor * step + altitude;
+      y = 1.225 + elevation + altitude;
       tilt = clamp(pitch - 0.156, 0.239, 0.725);
     } else {
       w = mix(w, aspect < 1 ? 12.95 : Math.max(28.92, aspect * 12.66), approaching);
@@ -513,7 +555,7 @@ export function createGame() {
         if (next.upstairs) {
           const s = next.upstairs;
           goFloor(1);
-          aim({ x: land.x + s.x, z: s.z + 0.476 }, s);
+          approach(s);
         } else if (next.spot) use(next.spot);
       } else {
         dx = (next.x - p.x) / d;
@@ -557,14 +599,24 @@ export function createGame() {
     if (land.house) {
       const atWall = here.x + Math.tan(cameraYaw) * (back - here.z);
       const behind = here.z < back && atWall > left - 1.33 && atWall < left + houseWidth + 1.33;
-      land.house.cap.visible = !inside;
-      if (land.house.floors[1]) land.house.floors[1].visible = !inside || p.floor === 1;
+      const wholeHouse = !inside || overview || preview;
+      land.house.cap.visible = wholeHouse;
+      if (land.house.floors[1]) land.house.floors[1].visible = wholeHouse || p.floor === 1;
       land.house.fade(behind);
     }
-    const y = inside ? ground + step * p.floor : crossingNow ? deck(p.x) : 0;
-    pet.root.position.set(p.x, y + (rest?.height || 0), p.z);
-    pet.root.rotation.y = angle;
-    pet.update(reduced ? 1 : t, { walk: Math.min(mag, 1), fly, rest: rest?.kind, altitude, inside, hop });
+    elevation = mix(elevation, inside ? p.floor * step : 0, 1 - Math.exp(-dt * 8));
+    const y = (inside ? ground : crossingNow ? deck(p.x) : 0) + elevation;
+    pose = activities.pose(t);
+    const active = activities.current(t);
+    if (active) angle = mix(angle, 0.08, 1 - Math.exp(-dt * 8));
+    pet.root.position.set(
+      p.x + (pose.drift || 0) * 0.266,
+      y + (pose.raise || 0) - (pose.swim || 0) * 0.089 + (pose.bob || 0) * 0.038,
+      p.z,
+    );
+    pet.root.rotation.y = angle + (pose.drift || 0) * 0.217;
+    pet.update(reduced ? 1 : t, { walk: Math.min(mag, 1), fly, altitude, inside, hop, ...pose });
+    activities.render(pose);
     if (resident) {
       const guest = islands[other(data.player)];
       const greeting = t - guest.spots.at(-1).last;
@@ -605,8 +657,14 @@ export function createGame() {
     $('flight').hidden = !pet.canFly || !!p.floor;
     if (pet.canFly) button('flight', 'wing', fly ? 'לנחות' : 'לעוף');
     const near = fly ? null : nearest;
-    const text = rest ? 'לקום' : skyView ? 'לחזור' : near?.label || 'לקפוץ';
-    button('action', rest || skyView ? 'jump' : near?.kind || 'jump', text);
+    const icon = choice(near, pet.egg);
+    const actionLabel = icon === 'stir' ? 'לערבב' : icon === 'float' ? 'לצוף' : near?.label || 'לקפוץ';
+    const endLabel =
+      active === 'swim' ? 'לצאת' : ['sleep', 'sit'].includes(active) ? 'לקום' : skyView ? 'לחזור' : 'לסיים';
+    const live = active || skyView;
+    button('action', live ? 'exit' : icon || 'jump', live ? endLabel : actionLabel);
+    canvas.dataset.activity = active || (skyView ? 'look' : '');
+    $('action').dataset.item = near?.id ?? '';
     syncCamera(1 - Math.exp(-dt * 5.37));
   }
   function frame(now) {

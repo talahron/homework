@@ -91,6 +91,9 @@ try {
             if ((house?.floors.length ?? 0) !== (n >= 7 ? 2 : n > 0 ? 1 : 0)) throw Error('Incorrect floor count');
             for (const id of [
               'bed',
+              'rug',
+              'pictureHigh',
+              'pictureLow',
               'lamp',
               'sofa',
               'chair',
@@ -113,6 +116,37 @@ try {
               if (['sky', 'island', 'orbit', 'peaks', 'egg', 'glints'].includes(id)) continue;
               if (!ctx.spots.some((s) => s.id === id)) throw Error('Missing garden action ' + id);
             }
+          }
+          const kinds = {
+            bed: 'sleep',
+            rug: 'sit',
+            sofa: 'sit',
+            chair: 'sit',
+            lamp: 'lamp',
+            lampLow: 'lamp',
+            windowLow: 'look',
+            windowHigh: 'look',
+            pictureLow: 'look',
+            pictureHigh: 'look',
+            table: 'drink',
+            shelf: 'read',
+            dresser: 'drawer',
+            sprout: 'water',
+            firEast: 'water',
+            firWest: 'shake',
+            firBack: 'shake',
+            butterfly: 'butterfly',
+            pond: 'swim',
+            falls: 'splash',
+            mushrooms: 'bounce',
+            crystals: 'chime',
+            geodes: 'chime',
+            arch: 'pass',
+          };
+          for (const s of ctx.spots) {
+            const expected = s.color ? 'pick' : kinds[s.id];
+            if (!ids.has(s.id) || !s.label || !expected || s.kind !== expected)
+              throw Error('Incorrect activity ' + s.id + ' at ' + child + ' ' + subject + ' ' + n);
           }
           let vertices = 0,
             extent = 0;

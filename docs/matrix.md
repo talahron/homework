@@ -54,15 +54,15 @@ ID | Child | Stage | Appearance and replacements | Action
 `lamp` | Both | 3–10 | By bed x92 → upstairs x115 at 7. Mauve base, stem, gold shade #f3d799 and glow. | switch
 `path` | Both | 4–10 | Curved cream #dfd5c9 path in front, unlocked by English. | walk
 `sofa` | Both | 4–10 | Ground x153 → x52 at 7. #a5a9d0 / #93b5a6, arms, two seat pads, feet, peach and yellow cushions. | sit
-`table` | Both | 5–10 | Ground x116 → x117 at 7. Low oval #a3b6d3 / #c3a68a top, legs, cream and rose books. | read
+`table` | Both | 5–10 | Ground x116 → x117 at 7. Low oval #a3b6d3 / #c3a68a top, legs, cream and rose books. | sip juice or stir with egg, then read
 `chair` | Both | 6–10 | Ground x63 → x173 at 7. Armchair #ba9bc8 / #c69882 with back, arms, seat and feet. | sit
 `upper` | Both | 7–10 | Second matching room. Roof rises. Ground floor rearranged, bed and lamp move up. | change floor
 `dresser` | Both | 7–10 | Upstairs x158 blue / wood #8495bc / #b99980 chest, top, feet, three drawers and knobs. | open
 `shelf` | Both | 8–10 | Upstairs x188, #788bb4 / #aa8f83. Three pale bays, five coloured books in each. | read
 `windowLow` | Both | 9–10 | Ground x155, round / square corners, blue glass, pink / gold moon, hills, crossbars, sill. | look
 `windowHigh` | Both | 9–10 | Upper x153 same view at .72 instead of .75. | look
-`pictureLow` | Both | 10 | Ground x46 cream framed picture with gold sun and lilac / mint mountains. | —
-`pictureHigh` | Both | 10 | Upper x65 same picture at .72 instead of .75. | —
+`pictureLow` | Both | 10 | Ground x46 cream framed picture with gold sun and lilac / mint mountains. | look
+`pictureHigh` | Both | 10 | Upper x65 same picture at .72 instead of .75. | look
 `lampLow` | Both | 10 | Second gold lamp at ground x15. | switch
 `beacon` | יובל | 10 | Second turquoise strip, silver antenna with gold orb #f6da97. | —
 `flags` | שקד | 10 | Two lilac #b38bc3 pennants on gold poles at centre and right. | —
@@ -71,26 +71,26 @@ ID | Child | Stage | Appearance and replacements | Action
 
 ID | Child | Stage | Appearance and replacements | Action
 ---|---|---|---|---
-`sprout` | Both | 1 | Two leaves #acb3d6 + #d7a9d3 / #78b79b + #a0c8a1 on a mound. | sway
-`bloom` | Both | 2–10 | Replaces sprout. Flower #e9acd4 / #efd187, two leaves and honey centre, .75. | chime
-`rose` | Both | 3–10 | Second flower #e8a9c2 .73. | chime
-`violet` | Both | 3–10 | Third flower #b6a0dd .54. | chime
+`sprout` | Both | 1 | Two leaves #acb3d6 + #d7a9d3 / #78b79b + #a0c8a1 on a mound. | water, sway
+`bloom` | Both | 2–10 | Replaces sprout. Flower #e9acd4 / #efd187, two leaves and honey centre, .75. | chime, pick a temporary bouquet, water
+`rose` | Both | 3–10 | Second flower #e8a9c2 .73. | chime, pick a temporary bouquet, water
+`violet` | Both | 3–10 | Third flower #b6a0dd .54. | chime, pick a temporary bouquet, water
 `mushrooms` | Both | 4–10 | Two pale stems, lilac + cyan / rose + gold caps with one and two spots. | bounce
-`firEast` | Both | 5–10 | Right three-tier fir #8e87c1 / #648b85 with trunk, two honey and one pearl ornaments, .58. | shake
+`firEast` | Both | 5–10 | Right three-tier fir #8e87c1 / #648b85 with trunk, two honey and one pearl ornaments, .58. | water and shake
 `crystals` | Both | 6–10 | Two faceted gems #91dcd6 / #9abbdc, white facets and one sparkle, .60. | chime
-`pond` | Both | 7–10 | Violet / mint bank, blue water, reflection, two ripples, lily pad with pink #ecc7d1 flower. | splash
+`pond` | Both | 7–10 | Violet / mint bank, blue water, reflection, two ripples, lily pad with pink #ecc7d1 flower. | swim or float with egg, splash
 `arch` | Both | 8–10 | Aqua / green arch, seven pink, yellow and violet flowers with cream centres. | pass through
 `butterfly` | Both | 9–10 | Four lavender / peach wings with two cream dots, body and antennae. | follow
 `firWest` | Both | 9–10 | Second fir beside home, .51. | shake
 `firBack` | Both | 10 | Third fir behind arch, .66. | shake
 `falls` | Both | 10 | Waterfall over right edge #b4a1ef / #83c8d4 with pale current. | splash
-`tall` | Both | 10 | Tall flower #dda2fa / #ffd5a8, 1.01. | chime
+`tall` | Both | 10 | Tall flower #dda2fa / #ffd5a8, 1.01. | chime, pick a temporary bouquet, water
 `glints` | Both | 10 | Two high and two low four-point golden sparks. | —
 `geodes` | Both | 10 | Smaller pair of lavender crystals #d0b9df with spark, .42. | chime
-`border0` | Both | 10 | Front flower x35, #e9b1c8, .67, alternating depth. | play note
-`border1` | Both | 10 | Front flower x83, #f2d49e, .67, alternating depth. | play note
-`border2` | Both | 10 | Front flower x131, #c2b0e9, .67, alternating depth. | play note
-`border3` | Both | 10 | Front flower x179, #c3e0d2, .67, alternating depth. | play note
-`border4` | Both | 10 | Front flower x227, #e9b1c8, .67, alternating depth. | play note
-`border5` | Both | 10 | Front flower x275, #f2d49e, .67, alternating depth. | play note
-`border6` | Both | 10 | Front flower x323, #c2b0e9, .67, alternating depth. | play note
+`border0` | Both | 10 | Front flower x35, #e9b1c8, .67, alternating depth. | play note and hold bouquet
+`border1` | Both | 10 | Front flower x83, #f2d49e, .67, alternating depth. | play note and hold bouquet
+`border2` | Both | 10 | Front flower x131, #c2b0e9, .67, alternating depth. | play note and hold bouquet
+`border3` | Both | 10 | Front flower x179, #c3e0d2, .67, alternating depth. | play note and hold bouquet
+`border4` | Both | 10 | Front flower x227, #e9b1c8, .67, alternating depth. | play note and hold bouquet
+`border5` | Both | 10 | Front flower x275, #f2d49e, .67, alternating depth. | play note and hold bouquet
+`border6` | Both | 10 | Front flower x323, #c2b0e9, .67, alternating depth. | play note and hold bouquet

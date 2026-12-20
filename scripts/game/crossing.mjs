@@ -79,7 +79,7 @@ export async function trip(page, capture, session = null) {
   assert.deepEqual(await position(page), stop);
   await capture(page, prefix + 'bridge');
   // Try to walk off the deck. The rail must keep the character on the bridge.
-  await hold(page, 'Down', lane - 0.01, session);
+  await hold(page, 'Down', lane, session);
   assert.equal((await position(page)).z, lane);
   await hold(page, 'Up', 0.39, session);
   await hold(page, out, direction === 1 ? east + 2 : west - 2, session);

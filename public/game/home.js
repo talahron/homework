@@ -206,7 +206,7 @@ export function buildHome({ world, space, has, spots, animations }) {
   if (has('sofa')) seat(item('sofa', upper ? 52 : 153, 1.049, 0, 'לשבת', 'sit', 0.683, 0.978).g, space, true);
   if (has('chair'))
     seat(item('chair', upper ? 173 : 63, upper ? 1.087 : 2.349, 0, 'לשבת', 'sit', 0.687, 0.655).g, space, false);
-  if (has('table')) table(item('table', upper ? 117 : 116, 2.325, 0, 'לקרוא', 'read', 0.6, 0.61).g, space);
+  if (has('table')) table(item('table', upper ? 117 : 116, 2.325, 0, 'לשתות', 'drink', 0.6, 0.61).g, space);
   for (const [id, x, z, floor] of [
     ['lamp', upper ? 115 : 92, 1.176, bedroom],
     ['lampLow', 15, 2.452, 0],
@@ -257,7 +257,7 @@ export function buildHome({ world, space, has, spots, animations }) {
     ['pictureHigh', 65, 1, false],
   ]) {
     if (!has(id)) continue;
-    const { g } = item(id, x, 0.136, floor, isWindow ? 'להביט' : '', 'look', 0, 0.499);
+    const { g } = item(id, x, 0.136, floor, isWindow ? 'להביט' : 'להציץ', 'look', 0, 0.499);
     g.position.y = isWindow ? 1.587 : 1.697;
     g.scale.setScalar(floor ? 0.96 : 1);
     art(g, space, isWindow);

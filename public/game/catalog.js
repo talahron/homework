@@ -124,7 +124,13 @@ add('english', 'both', [
     'Ground x153 → x52 at 7. #a5a9d0 / #93b5a6, arms, two seat pads, feet, peach and yellow cushions.',
     'sit',
   ],
-  ['table', 5, 10, 'Ground x116 → x117 at 7. Low oval #a3b6d3 / #c3a68a top, legs, cream and rose books.', 'read'],
+  [
+    'table',
+    5,
+    10,
+    'Ground x116 → x117 at 7. Low oval #a3b6d3 / #c3a68a top, legs, cream and rose books.',
+    'sip juice or stir with egg, then read',
+  ],
   ['chair', 6, 10, 'Ground x63 → x173 at 7. Armchair #ba9bc8 / #c69882 with back, arms, seat and feet.', 'sit'],
   [
     'upper',
@@ -149,12 +155,17 @@ add('english', 'both', [
     'look',
   ],
   ['windowHigh', 9, 10, 'Upper x153 same view at .72 instead of .75.', 'look'],
-  ['pictureLow', 10, 10, 'Ground x46 cream framed picture with gold sun and lilac / mint mountains.'],
-  ['pictureHigh', 10, 10, 'Upper x65 same picture at .72 instead of .75.'],
+  ['pictureLow', 10, 10, 'Ground x46 cream framed picture with gold sun and lilac / mint mountains.', 'look'],
+  ['pictureHigh', 10, 10, 'Upper x65 same picture at .72 instead of .75.', 'look'],
   ['lampLow', 10, 10, 'Second gold lamp at ground x15.', 'switch'],
 ]);
 add('english', 'beginner', [
-  ['saucer', 1, 10, 'Blue domed spaceship roof #879abc, silver arc, base #687ea7 with one turquoise strip #a7ede8.'],
+  [
+    'saucer',
+    1,
+    10,
+    'Blue domed spaceship roof #879abc, silver arc, base #687ea7 with one turquoise strip #a7ede8.',
+  ],
   ['beacon', 10, 10, 'Second turquoise strip, silver antenna with gold orb #f6da97.'],
 ]);
 add('english', 'advanced', [
@@ -168,17 +179,23 @@ add('english', 'advanced', [
 ]);
 const border = ['#e9b1c8', '#f2d49e', '#c2b0e9', '#c3e0d2'];
 add('reading', 'both', [
-  ['sprout', 1, 1, 'Two leaves #acb3d6 + #d7a9d3 / #78b79b + #a0c8a1 on a mound.', 'sway'],
-  ['bloom', 2, 10, 'Replaces sprout. Flower #e9acd4 / #efd187, two leaves and honey centre, .75.', 'chime'],
-  ['rose', 3, 10, 'Second flower #e8a9c2 .73.', 'chime'],
-  ['violet', 3, 10, 'Third flower #b6a0dd .54.', 'chime'],
+  ['sprout', 1, 1, 'Two leaves #acb3d6 + #d7a9d3 / #78b79b + #a0c8a1 on a mound.', 'water, sway'],
+  [
+    'bloom',
+    2,
+    10,
+    'Replaces sprout. Flower #e9acd4 / #efd187, two leaves and honey centre, .75.',
+    'chime, pick a temporary bouquet, water',
+  ],
+  ['rose', 3, 10, 'Second flower #e8a9c2 .73.', 'chime, pick a temporary bouquet, water'],
+  ['violet', 3, 10, 'Third flower #b6a0dd .54.', 'chime, pick a temporary bouquet, water'],
   ['mushrooms', 4, 10, 'Two pale stems, lilac + cyan / rose + gold caps with one and two spots.', 'bounce'],
   [
     'firEast',
     5,
     10,
     'Right three-tier fir #8e87c1 / #648b85 with trunk, two honey and one pearl ornaments, .58.',
-    'shake',
+    'water and shake',
   ],
   ['crystals', 6, 10, 'Two faceted gems #91dcd6 / #9abbdc, white facets and one sparkle, .60.', 'chime'],
   [
@@ -186,14 +203,14 @@ add('reading', 'both', [
     7,
     10,
     'Violet / mint bank, blue water, reflection, two ripples, lily pad with pink #ecc7d1 flower.',
-    'splash',
+    'swim or float with egg, splash',
   ],
   ['arch', 8, 10, 'Aqua / green arch, seven pink, yellow and violet flowers with cream centres.', 'pass through'],
   ['butterfly', 9, 10, 'Four lavender / peach wings with two cream dots, body and antennae.', 'follow'],
   ['firWest', 9, 10, 'Second fir beside home, .51.', 'shake'],
   ['firBack', 10, 10, 'Third fir behind arch, .66.', 'shake'],
   ['falls', 10, 10, 'Waterfall over right edge #b4a1ef / #83c8d4 with pale current.', 'splash'],
-  ['tall', 10, 10, 'Tall flower #dda2fa / #ffd5a8, 1.01.', 'chime'],
+  ['tall', 10, 10, 'Tall flower #dda2fa / #ffd5a8, 1.01.', 'chime, pick a temporary bouquet, water'],
   ['glints', 10, 10, 'Two high and two low four-point golden sparks.'],
   ['geodes', 10, 10, 'Smaller pair of lavender crystals #d0b9df with spark, .42.', 'chime'],
   ...Array.from({ length: 7 }, (_, i) => [
@@ -201,7 +218,7 @@ add('reading', 'both', [
     10,
     10,
     'Front flower x' + (35 + 48 * i) + ', ' + border[i % 4] + ', .67, alternating depth.',
-    'play note',
+    'play note and hold bouquet',
   ]),
 ]);
 export const catalog = items;

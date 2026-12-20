@@ -694,42 +694,52 @@ export function createCreature(parent, student, progress) {
       }
   }
   batch(body);
-  function update(t, { walk = 0, fly = false, rest = '', altitude = 0, inside = false, hop = 0 } = {}) {
-    const sleep = rest === 'sleep',
-      sit = sleep || rest === 'sit',
-      stride = Math.sin(t * 10) * walk;
+  function update(
+    t,
+    { walk = 0, fly = false, rest = '', altitude = 0, inside = false, hop = 0, weight = 1, swim = 0, sip = 0 } = {},
+  ) {
+    const sleep = rest === 'sleep' ? weight : 0,
+      sit = rest === 'sit' ? weight : sleep,
+      stride = Math.sin(t * 10) * walk + swim * 0.55 * Math.sin(t * 7);
     const breath = Math.sin(t * 2.4);
-    const scale = size * (inside ? 0.536 : 1) * (sleep ? 0.714 : 1);
-    body.scale.set(scale, scale * (1 + breath * 0.013 - (sleep ? 0.077 : 0)), scale);
-    if (neckJoint) neckJoint.rotation.z = sleep ? (cat ? 0.713 : 0.914) : sit ? 0.144 : breath * 0.017;
+    const scale = size * (inside ? 0.536 : 1) * (1 - 0.286 * sleep) * (1 - 0.649 * swim);
+    body.scale.set(scale, scale * (1 + breath * 0.013 - 0.077 * sleep), scale);
+    if (neckJoint)
+      neckJoint.rotation.z =
+        sleep * (cat ? 0.713 : 0.914) + (sit - sleep) * 0.144 + breath * 0.017 + sip * (0.213 + breath * 0.046);
     body.position.y =
       altitude +
       hop +
       0.024 -
-      (adult && sit ? scale * (sleep ? 0.266 : 0.139) : 0) +
+      (adult ? scale * (sit * 0.417 + sleep * 0.016) : 0) +
       Math.abs(stride) * 0.079 +
       (fly ? 0.119 * breath : 0);
     body.rotation.z =
-      (has('egg') ? 0.216 : 0.043) * stride + (sleep ? 0.024 : sit && adult ? -0.242 : breath * 0.019);
-    head.rotation.z = breath * 0.055 + (sleep && adult ? -0.312 : 0);
-    head.rotation.x = sleep ? 0.035 : -0.139 + Math.sin(t * 1.7) * 0.042;
+      (has('egg') ? 0.216 : 0.043) * stride +
+      (sleep * 0.024 - (adult ? 0.242 : 0.068) * (sit - sleep) + breath * 0.019 + swim * breath * 0.046);
+    head.rotation.z = breath * 0.055 + (adult ? -0.312 * sleep : 0);
+    head.rotation.x = -0.139 + sleep * 0.174 + Math.sin(t * 1.7) * 0.042 + sip * 0.139;
     if (tail) tail.rotation.y = Math.sin(t * 1.94) * 0.227;
     for (const { leg, phase, d } of legs) {
       leg.rotation.x = stride * phase * 0.65;
-      leg.rotation.z = sit && adult ? (sleep ? -d * 1.278 : d === 1 ? -1.41 : 0.238) : 0;
+      leg.rotation.z = adult ? -d * 1.278 * sleep + (sit - sleep) * (d === 1 ? -1.41 : 0.238) : 0;
     }
     for (const { joint, d } of joints) {
       joint.rotation.y =
-        d * (sit ? 0.81 : inside ? 0.665 : 0.26 + Math.sin(t * (fly ? 10 : 2.7)) * (fly ? 0.85 : 0.18));
+        d *
+        (sit * 0.81 + (1 - sit) * (inside ? 0.665 : 0.26 + Math.sin(t * (fly ? 10 : 2.7)) * (fly ? 0.85 : 0.18)));
       joint.rotation.z =
         d *
-        ((sleep ? -1.062 : sit ? -0.489 : fly ? 0.05 : has('budWing') ? -0.25 : baby ? -0.236 : -0.069) +
+        (-sleep * 1.062 -
+          (sit - sleep) * 0.489 +
+          (1 - sit) * (fly ? 0.05 : has('budWing') ? -0.25 : baby ? -0.236 : -0.069) +
           Math.sin(t * (fly ? 10 : 2.7)) * (fly ? 0.502 : 0.053));
     }
-    for (const e of blink) e.scale.y = sleep ? 0.058 : (t + 1.31) % 4.1 < 0.098 ? 0.09 : 1;
-    shadowMesh.material.opacity = rest ? 0 : 0.5 / (1 + altitude + hop);
+    for (const e of blink) e.scale.y = (t + 1.31) % 4.1 < 0.098 ? 0.09 : 1 - 0.942 * sleep;
+    shadowMesh.material.opacity = (0.5 * (1 - sit) * (1 - swim)) / (1 + altitude + hop);
     shade.scale.setScalar(scale);
   }
   update(0);
-  return { root, update, canFly: has('fans') || has('sails'), egg: has('egg') };
+  const mouth = (out) => head.localToWorld(out.set(0, -0.211, cat ? 0.456 : baby ? 0.53 : 0.898));
+  return { root, update, mouth, canFly: has('fans') || has('sails'), egg: has('egg') };
 }

@@ -1,7 +1,7 @@
 import { box, cone, diamond, flat, glow, group, oval, pi, ring, shadow, spark, tau, tube } from './shape.js';
 import { flowerColor } from './catalog.js';
 
-function flower(g, c) {
+export function flower(g, c) {
   tube(
     g,
     '#79a594',
@@ -92,9 +92,9 @@ function butterfly(g, space, animations, spot) {
   oval(g, '#7f7895', 0, -0.051, 0, 0.045, 0.219, 0.04);
   animations.push((t, player) => {
     const follow = t - spot.last < 6;
-    g.position.x += ((follow ? player.x + 0.913 : spot.x + Math.sin(t) * 0.441) - g.position.x) * 0.082;
-    g.position.z += ((follow ? player.z - 0.382 : spot.z) - g.position.z) * 0.082;
-    g.position.y = (follow ? 2.26 : 3.25) + Math.cos(t * 1.924) * 0.213;
+    g.position.x += ((follow ? player.x + 2.902 : spot.x + Math.sin(t) * 0.441) - g.position.x) * 0.082;
+    g.position.z += ((follow ? player.z + 0.576 : spot.z) - g.position.z) * 0.082;
+    g.position.y = (follow ? 2.54 : 3.25) + Math.cos(t * 1.924) * 0.213;
   });
 }
 export function buildGarden({ world, has, space, spots, animations }) {
@@ -103,16 +103,24 @@ export function buildGarden({ world, has, space, spots, animations }) {
     const g = group(world, x, 0, z, true);
     g.scale.setScalar(scale);
     spots.push(spot);
-    if (kind !== 'butterfly' && kind !== 'splash') shadow(world, x, z, scale * 0.645, scale * 0.387);
-    if (kind === 'chime' || kind === 'shake')
+    if (kind !== 'butterfly' && kind !== 'splash' && kind !== 'swim')
+      shadow(world, x, z, scale * 0.645, scale * 0.387);
+    if (['chime', 'shake', 'water', 'pick'].includes(kind))
       animations.push((t) => {
         const active = t - spot.last < 1;
-        g.rotation.z = Math.sin(t * (active ? 16 : 1.76) + x) * (active ? 0.247 : 0.027);
+        g.rotation.z = Math.sin(t * (active ? 16 : 1.76) + x) * (active ? 0.247 : kind === 'pick' ? 0.079 : 0.027);
+        const life = t - spot.last;
+        if (kind === 'pick' || kind === 'water') {
+          const bend = spot.previous === 'pick' ? 0.43 : -0.179;
+          g.scale.y = scale * (1 - (life < 1.68 ? bend * Math.sin((pi * life) / 1.68) : 0));
+        }
+        if (kind === 'chime')
+          g.scale.y = scale * (1 + 0.029 * Math.sin(t * 2 + x) + (active ? 0.185 * Math.sin(life * pi) : 0));
       });
     return { g, spot };
   }
   if (has('sprout')) {
-    const { g } = plant('sprout', 12.233, 3.36, 1.13, 'ללטף');
+    const { g } = plant('sprout', 12.233, 3.36, 1.13, 'להשקות', 'water');
     oval(g, space ? '#8b7db7' : '#8fae8a', 0, 0.054, 0, 0.492, 0.069, 0.298);
     tube(g, '#678e89', 0.043, [
       [0, 0, 0],
@@ -136,9 +144,10 @@ export function buildGarden({ world, has, space, spots, animations }) {
   ];
   for (const [id, x, z, s] of flowers)
     if (has(id)) {
-      const { g, spot } = plant(id, x, z, s * 1.154, 'לנגן');
+      const { g, spot } = plant(id, x, z, s * 1.154, id.startsWith('border') ? 'לנגן' : 'לקטוף', 'pick');
+      spot.color = flowerColor(id, space);
       spot.note = id.startsWith('border') ? Number(id.slice(6)) : flowers.findIndex((row) => row[0] === id);
-      flower(g, flowerColor(id, space));
+      flower(g, spot.color);
     }
   if (has('mushrooms')) {
     const { g } = plant('mushrooms', 5.41, 6.505, 0.937, 'לקפוץ', 'bounce', 0.518, 0.618);
@@ -150,7 +159,10 @@ export function buildGarden({ world, has, space, spots, animations }) {
     ['firWest', -3.981, -5.644, 0.51],
     ['firBack', 10.51, -7.774, 0.66],
   ]) {
-    if (has(id)) fir(plant(id, x, z, s * 1.413, 'לנער', 'shake', 1.182, 0.676).g, space);
+    if (has(id)) {
+      const water = id === 'firEast';
+      fir(plant(id, x, z, s * 1.413, water ? 'להשקות' : 'לנער', water ? 'water' : 'shake', 1.182, 0.676).g, space);
+    }
   }
   for (const [id, x, z, s, c] of [
     ['crystals', 17.74, 2.105, 0.92, space ? '#91dcd6' : '#9abbdc'],
@@ -158,10 +170,14 @@ export function buildGarden({ world, has, space, spots, animations }) {
   ])
     if (has(id)) crystals(plant(id, x, z, s, 'לנגן').g, c);
   if (has('pond')) {
-    const { g, spot } = plant('pond', 14.197, 8.149, 1, 'להשפריץ', 'splash', 0.116, 0.875);
+    const { g, spot } = plant('pond', 14.197, 8.149, 1, 'לשחות', 'swim', 0.116, 0.875);
     oval(g, space ? '#8b81b9' : '#7da6a0', 0, 0.058, 0, 1.147, 0.097, 0.687, 32);
     oval(g, space ? '#8ebbd1' : '#8cc5c7', 0, 0.121, 0, 1.032, 0.071, 0.582, 32);
-    oval(g, '#c0e1e2', 0, 0.184, -0.107, 0.654, 0.025, 0.195, 20);
+    const reflection = oval(g, '#c0e1e2', 0, 0.184, -0.107, 0.654, 0.025, 0.195, 20);
+    animations.push((t) => {
+      reflection.scale.x = 0.6 + 0.079 * Math.sin(t * 2);
+      reflection.position.x = 0.072 * Math.cos(t * 1.84);
+    });
     for (const d of [-1, 1]) {
       const z = 0.216 + d * 0.084;
       tube(

@@ -7,6 +7,22 @@ const icons = {
   mute: 'M3 9h4l5-5v16l-5-5H3ZM16 9l6 6M22 9l-6 6',
   stairs: 'M2 20h6v-5h5v-5h5V5h4M4 12l7-8M4 4h7v7',
   wing: 'M3 19q0-12 18-16-1 5-7 8l5-1q-2 6-9 6l3 1q-5 5-10 2ZM3 19l8-8',
+  drink: 'M4 8h13l-1 13H6L4 8ZM17 10h2a3 3 0 0 1-2 6h-1M9 8l2-5h4M7 12h7',
+  stir: 'M5 9h13l-2 12H7L5 9ZM10 15l4-12M8 13q6 2 8 0M4 5q-3-3 3-3',
+  pick: 'M12 21L5 12m7 9 7-9m-7 9v-9M8 18l8-1M9 8C2 3 13-2 12 5c3-7 10 2 3 3 6 4-4 8-3 2-1 6-10 2-3-2Z',
+  water: 'M5 9h9v10H5V9Zm0 2C0 9 1 18 5 16m9-2 5-6 2 2-7 8M7 9a3 3 0 1 1 6 0m7 5v1m-2 3v1m4-2v1',
+  swim: 'M2 16q3-3 5 0t5 0 5 0 5 0M2 20q3-3 5 0t5 0 5 0 5 0M6 14l7-5-5-4 2-2 7 6-5 5M21 10a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
+  float: 'M3 17q3-3 5 0t5 0 5 0 4 0M3 21q3-3 5 0t5 0 5 0 4 0M7 14C4 10 9 2 12 2s8 8 5 12M6 10l3 2 3-2 3 2 3-2',
+  butterfly: 'M12 10C3-1-2 8 6 13c-6 6 3 10 6 1 3 9 12 5 6-1 8-5 3-14-6-3Zm0 4V7l-2-3m2 3 2-3',
+  chime: 'M8 17V6l12-3v12M8 10l12-3M8 17a3 2 0 1 1-6 0 3 2 0 1 1 6 0m12-2a3 2 0 1 1-6 0 3 2 0 1 1 6 0',
+  pass: 'M3 20V10a9 8 0 0 1 18 0v10M7 19v-8a5 5 0 0 1 10 0v8M12 20V10m-3 4 3-4 3 4',
+  drawer: 'M4 4h16v15H4ZM4 11h16M10 7h4m-4 8h4M6 19v2m12-2v2',
+  shake: 'M12 2 5 11h3l-4 6h16l-4-6h3L12 2ZM12 17v5M4 3 2 7m18-4 2 4',
+  look: 'M2 12q10-15 20 0-10 15-20 0Zm14 0a4 4 0 1 0-8 0 4 4 0 1 0 8 0',
+  greet:
+    'M6 11V5a1 1 0 1 1 3 0v5-7a1 1 0 1 1 3 0v7-6a1 1 0 1 1 3 0v6-4a1 1 0 1 1 3 0v10a6 6 0 0 1-11 3l-5-6c-1-2 1-3 4-2',
+  exit: 'M5 6v5h5M5 11a8 8 0 1 1 2 7',
+  bounce: 'M12 19V4m-5 5 5-5 5 5M4 19q8 5 16 0',
   jump: 'M4 20h16M12 16V4M6 10l6-6 6 6',
   sleep: 'M20 14A9 9 0 0 1 10 3a9 9 0 1 0 10 11ZM16 3v6M13 6h6',
   sit: 'M5 13V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v8M5 20v-3m14 3v-3M3 13h18v4H3Z',
@@ -109,6 +125,7 @@ export function inputs(canvas, doAction, tap, orbit, zoom) {
   window.addEventListener('keydown', (e) => {
     if (e.target.matches('input,select,textarea') || e.altKey || e.ctrlKey || e.metaKey) return;
     if (arrows.includes(e.code)) {
+      if (e.target.matches('button')) e.target.blur();
       keys.add(e.code);
       e.preventDefault();
     }
