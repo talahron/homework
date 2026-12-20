@@ -14,11 +14,13 @@ function egg(g,cat,has) {
     const t=(.75-y)/.75,r=.61*Math.sqrt(1-t*t)*(1+.16*t)+offset;
     return [Math.sin(a)*r,y,Math.cos(a)*r];
   };
-  for(let i=0;i<4;i++)tube(g,cat?'#b2dbe0':'#94bcb4',.035,
-    Array.from({length:49},(_,k)=>{
-      const a=tau*k/48;
-      return skin(a,.423+i*.042-.068*Math.cos(5*a),.004);
-    }),64);
+  const ribbon=new LatheGeometry(Array.from({length:5},(_,i)=>new Vector2(.61,i/4)),72);
+  for(let k=0;k<=72;k++)for(let i=0;i<5;i++){
+    const a=tau*k/72;
+    ribbon.attributes.position.setXYZ(k*5+i,...skin(a,.414+i*.043-.066*Math.cos(5*a),.009));
+  }
+  ribbon.computeVertexNormals();
+  solid(g,ribbon,cat?'#b2dbe0':'#94bcb4',0,0,0);
   oval(g,'#eee5f5',...skin(-.52,1.19),.1,.207,.025).rotation.set(-.5,-.51,-.33);
   diamond(g,'#f0d4a2',...skin(0,.78,.017),.095,.135,.046);
   for(const d of sides)oval(g,cream,...skin(.64*d,.23),.046,.047,.036);
@@ -201,7 +203,9 @@ export function createCreature(parent,student,progress) {
     }
     if(has('hatchling')||has('catFinery')||has('dragonStar')||has('catStar')||has('kittenGem')){
 
-      spark(head,.738,.561,.261,.104);
+      if(has('catStar'))spark(tail,.978,.647,.094,.119);
+      else if(has('dragonStar'))spark(body,1.11,2.131,.018,.12);
+      else spark(head,.738,.561,.261,.104);
       if(!has('kittenGem'))spark(head,-.742,.501,.215,.108);
       if(has('catFinery')) spark(body,1.328,.88,.177,.109);
     }
@@ -214,12 +218,12 @@ export function createCreature(parent,student,progress) {
   function update(t,{walk=0,fly=false,rest='',altitude=0,inside=false,hop=0}={}){
     const sleep=rest==='sleep',sit=sleep||rest==='sit', stride=Math.sin(t*10)*walk;
     const breath=Math.sin(t*2.4);
-    const scale=size*(inside?.536:1)*(sleep?.779:1);
+    const scale=size*(inside?.536:1)*(sleep?.714:1);
     body.scale.set(scale,scale*(1+breath*.013-(sleep?.077:0)),scale);
-    if(neckJoint)neckJoint.rotation.z=sleep?(cat?.713:.838):sit?.144:breath*.017;
+    if(neckJoint)neckJoint.rotation.z=sleep?(cat?.713:.914):sit?.144:breath*.017;
     body.position.y=altitude+hop+.024-(adult&&sit?scale*(sleep?.266:.139):0)+Math.abs(stride)*.079+(fly?.119*breath:0);
     body.rotation.z=(has('egg')?.216:.043)*stride+(sleep?.024:sit&&adult?-.242:breath*.019);
-    head.rotation.z=breath*.055+(sleep?.36:0);
+    head.rotation.z=breath*.055+(sleep&&adult?-.312:0);
     head.rotation.x=sleep?.035:-.139+Math.sin(t*1.7)*.042;
     if(tail)tail.rotation.y=Math.sin(t*1.94)*.227;
     for(const {leg,phase,d} of legs){

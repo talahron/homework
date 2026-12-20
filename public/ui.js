@@ -81,7 +81,7 @@ function speakWord(word, index, status) {
   utterance.onerror=fallback;
   synth.speak(utterance);
 }
-function englishSection(form, words) {
+function englishSection(form, words, practiced, onPractice) {
   add('h2','אנגלית',form);
   const grid=add('div','',form);
   grid.className='english-grid';
@@ -101,8 +101,10 @@ function englishSection(form, words) {
     add('span','🔊',button).className='english-speaker';
     const en=add('strong',word,card); en.dir='ltr'; en.lang='en';
     const he=add('span',hebrew,card);
-    if(review){en.hidden=true;he.hidden=true;card.classList.add('english-review');}
+    if(review && !practiced.has(index)){en.hidden=true;he.hidden=true;card.classList.add('english-review');}
     button.onclick=()=>{
+      practiced.add(index);
+      onPractice();
       en.hidden=false;he.hidden=false;
       button.setAttribute('aria-label','השמעת המילה '+word+' — '+hebrew);
       speakWord(word,index,status);
@@ -152,7 +154,7 @@ function readingSection(form, reading, draftKey) {
   const label=add('label','',row);
   label.className='reading-label';
   const input=add('textarea','',label);
-  Object.assign(input,{rows:3,maxLength:500,required:true,inputMode:'text'});
+  Object.assign(input,{rows:3,maxLength:500,inputMode:'text'});
   input.lang='he';
   input.setAttribute('aria-label','התשובה שלי');
   input.autocomplete='off';
@@ -165,9 +167,6 @@ function readingSection(form, reading, draftKey) {
   };
   if (input.value) reveal();
   else { question.hidden=true; row.hidden=true; }
-  // A hidden required textarea cannot be focused by native form validation.
-  // Reveal it on an early submit attempt, while leaving the answer mandatory.
-  input.addEventListener('invalid',()=>{reveal();});
   input.addEventListener('input',()=>{input.setCustomValidity('');writeDraft(draftKey,input.value);});
   let clip;
   readingAudioModules[reading.level]?.().then(module=>{clip=module.readingAudio[reading.id];}).catch(()=>{});
@@ -238,7 +237,7 @@ async function studentView() {
     const row = add('label','',form);
     add('bdi', question, row).dir = 'ltr';
     const input = add('input','',row);
-    Object.assign(input,{type:'number',inputMode:'numeric',required:true,min:'-9999',max:'9999',step:'1'});
+    Object.assign(input,{type:'number',inputMode:'numeric',min:'-9999',max:'9999',step:'1'});
     input.setAttribute('aria-label','תשובה לתרגיל '+(index+1));
     input.value = savedDraft[index] ?? work.answers[index] ?? '';
     const mark = add('output','',row);
@@ -247,14 +246,14 @@ async function studentView() {
       mark.textContent = correct ? '✓' : '✕';
       mark.setAttribute('aria-label',correct ? 'נכון' : 'לא נכון');
     };
-    if (work.answers[index] !== undefined && Number(input.value) === work.answers[index]) show(work.marks[index]);
+    if (work.answers[index] != null && input.value!=='' && Number(input.value) === work.answers[index]) show(work.marks[index]);
     input.addEventListener('input',() => {
       writeDraft(key,controls.map(c=>c.input.value));
       const current = ++serial;
       clearTimeout(timer);
       mark.textContent = '';
       mark.removeAttribute('aria-label');
-      if (!input.validity.valid) return;
+      if (!input.value || !input.validity.valid) return;
       const answer = input.valueAsNumber;
       timer = setTimeout(async () => {
         try {
@@ -268,7 +267,11 @@ async function studentView() {
     });
     return {input,show,stopCheck() { ++serial; clearTimeout(timer); }};
   });
-  if (work.english?.length) englishSection(form,work.english);
+  const practicedKey=key+':english';
+  const allowedWords=new Set((work.english??[]).map(w=>w.index));
+  const draftWords=readDraft(practicedKey);
+  const practiced=new Set([...(work.englishPracticed??[]),...(Array.isArray(draftWords)?draftWords:[])].filter(i=>allowedWords.has(i)));
+  if (work.english?.length) englishSection(form,work.english,practiced,()=>writeDraft(practicedKey,[...practiced]));
   const reading = work.reading ? readingSection(form,work.reading,key+':reading') : null;
   const submitArea=add('div','',form);
   submitArea.className='submit-area';
@@ -288,9 +291,9 @@ async function studentView() {
   }
   function renderResult(result) {
     if (!result.submitted) return;
-    const done = result.score === result.total;
+    const done = result.complete && result.score === result.total;
     status.textContent = '✓';
-    status.setAttribute('aria-label',done ? 'כל התשובות בחשבון נכונות. שיעורי הבית נשמרו בלוח ההורים.' : 'נשמר. '+result.score+' מתוך '+result.total+' נכונות. אפשר לתקן ולשלוח שוב.');
+    status.setAttribute('aria-label',done ? 'כל שיעורי הבית נשמרו בלוח ההורים.' : 'התרגול שבוצע נשמר. אפשר להמשיך ולהגיש שוב.');
     if (done) {
       for (const [i,{input,show}] of controls.entries()) {
         input.value = result.answers[i];
@@ -305,10 +308,8 @@ async function studentView() {
   form.addEventListener('submit',async event => {
     event.preventDefault();
     if (outOfDate) return;
-    if (reading && !reading.input.value.trim()) {
-      reading.reveal();
-      reading.input.setCustomValidity('יש להקליד תשובה לשאלה.');
-      reading.input.reportValidity();
+    if(!controls.some(c=>c.input.value!=='') && !practiced.size && !reading?.input.value.trim()) {
+      status.textContent='יש לבצע לפחות תרגיל אחד.';
       return;
     }
     if (reading) reading.input.disabled=true;
@@ -317,11 +318,15 @@ async function studentView() {
     status.textContent = '…';
     status.setAttribute('aria-label','שומר את התוצאות');
     try {
-      const result = await api('submit',{...stamp,answers:controls.map(c=>c.input.valueAsNumber),readingAnswer:reading?.input.value});
+      const result = await api('submit',{...stamp,answers:controls.map(c=>c.input.value==='' ? null : c.input.valueAsNumber),englishPracticed:[...practiced],readingAnswer:reading?.input.value});
       if(result.reviewed) {location.reload();return;}
-      result.marks.forEach((correct,i)=>controls[i].show(correct));
+      result.marks.forEach((correct,i)=>{
+        controls[i].input.value=result.answers[i]??'';
+        if(correct!==null)controls[i].show(correct);
+      });
+      writeDraft(key,controls.map(c=>c.input.value));
       renderResult(result);
-      if (result.score !== result.total) {
+      if (!result.complete || result.score !== result.total) {
         controls.forEach(c=>{c.input.disabled=false;});
         if (reading) reading.input.disabled=false;
         button.disabled = outOfDate;
@@ -428,20 +433,22 @@ async function parentView() {
   };
   function reviewCard(row,day,container){
     const card=add('article','',container);card.className='review-card';
-    add('h3',row.label+(row.day===day?' · היום':' · '+formatDay(row.day)),card);
+    add('h3',row.label+(row.day===day?' · היום':' · '+formatDay(row.day))+' · '+time.format(new Date(row.submitted)),card);
+    if(!row.complete)add('p','הגשה חלקית',card);
     for(const [subject,label] of Object.entries(subjectNames)){
       if(!Object.hasOwn(row.approved,subject))continue;
       const section=add('div','',card);section.className='review-subject';
       const detail=add('details','',section);
       let title=label;
-      if(subject==='math')title+=' · '+row.score+' מתוך '+row.total;
+      if(subject==='math')title+=' · '+row.score+' נכונות, '+row.answered+'/'+row.total+' נענו';
+      if(subject==='english')title+=' · '+row.english.length+'/'+row.englishTotal+' תורגלו';
       if(row.approved[subject])title+=' ✓';
       add('summary',title,detail);
       if(subject==='math'){
         const list=add('ul','',detail);
         for(const q of row.math){
           const li=add('li','',list);add('bdi',q.question,li).dir='ltr';
-          li.append(' · נענה: '+q.answer+' · נכון: '+q.expected+(q.correct?' ✓':' ✕'));
+          li.append(q.answer===null?' · לא נענה':' · נענה: '+q.answer+' · נכון: '+q.expected+(q.correct?' ✓':' ✕'));
         }
       }else if(subject==='english'){
         add('p',row.english.map(w=>w.word+' ('+w.hebrew+')').join(', '),detail);
@@ -458,8 +465,8 @@ async function parentView() {
         if(busy||approving)return;
         approving=true;button.disabled=true;
         try{
-          await api('parent/approve',{student:row.student,day:row.day,version:row.version,submitted:row.submitted,subject});
-          message.textContent=label+' אושר. העולם של '+row.label+' התקדם.';
+          const result=await api('parent/approve',{student:row.student,day:row.day,version:row.version,submitted:row.submitted,subject});
+          message.textContent=result.grew ? label+' אושר. העולם של '+row.label+' התקדם.' : label+' אושר. ההתקדמות כבר ניתנה לסט הזה.';
           await load();
         } catch(err){message.textContent=err.message;button.disabled=false;if(err.status===409)await load();}
         finally{approving=false;}
@@ -479,10 +486,10 @@ async function parentView() {
       for (const row of data.today) {
         const card=add('article','',today);
         add('h3',row.label,card);
-        add('p',row.reviewed ? 'אושר ✓' : row.submitted?'הוגש, ממתין לאישור':'טרם הוגש',card);
+        add('p',row.reviewed ? 'הוגש ✓ · '+time.format(new Date(row.submitted))+' · '+row.score+' מתוך '+row.total+' בחשבון' : row.submitted ? (row.complete?'הוגש':'הוגש חלקית')+' · '+time.format(new Date(row.submitted)) : 'טרם הוגש',card);
         const retry=add('button','סט חדש ל'+row.label,card);
         retry.onclick=async()=>{
-          if (!window.confirm('להחליף את הסט של היום? אפשר לאשר כל מקצוע פעם אחת ביום.')) return;
+          if (!window.confirm('להחליף את הסט? כל סט מאושר יקדם את העולם.')) return;
           retry.disabled=true;
           try {
             await api('new-set',{student:row.student});

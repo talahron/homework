@@ -22,11 +22,11 @@ function platform(world,space) {
   oval(world,flat('#363652',.19),0,-2.237,0,7.59,.051,3.408,36);
 }
 
-function skyTexture(space) {
+function skyTexture(space,aspect=innerWidth/innerHeight) {
   const c=document.createElement('canvas');
-  c.width=512;
+  c.width=Math.min(1536,Math.max(366,Math.round(768*aspect)));
   c.height=768;
-  const ctx=c.getContext('2d'), grad=ctx.createLinearGradient(129,-17,317,633);
+  const ctx=c.getContext('2d'), grad=ctx.createLinearGradient(c.width*.252,-17,c.width*.62,633);
   const palette=space?['#11172d','#383268','#ca8ba9']:['#26345c','#6675a2','#f0b9a7'];
   for(const [i,k] of [0,.52,1].entries())grad.addColorStop(k,palette[i]);
   ctx.fillStyle=grad;
@@ -39,7 +39,7 @@ function skyTexture(space) {
   }
   ctx.putImageData(img,0,0);
   for(let i=0;i<48;i++){
-    const x=(12+(i*97)%618)*.8,y=(9+(i*53)%158)*1.92;
+    const x=(12+(i*97)%618)*c.width/640,y=(9+(i*53)%158)*1.92;
     const color=i%4===0?'#f9dca8':'#ffffff';
     if(i%7===0){
       const halo=ctx.createRadialGradient(x,y,0,x,y,7);
@@ -47,7 +47,7 @@ function skyTexture(space) {
       ctx.fillStyle=halo;ctx.fillRect(x-8,y-8,16,16);
     }
     ctx.beginPath();
-    ctx.ellipse(x,y,i%7===0?1.19:.66,i%7===0?2.26:1.16,0,0,tau);
+    ctx.ellipse(x,y,i%7===0?1.92:.87,i%7===0?1.92:.87,0,0,tau);
     ctx.fillStyle=color+(i%4===0?'ec':'ae');
     ctx.fill();
   }
@@ -57,7 +57,8 @@ function skyTexture(space) {
 }
 const clampAspect=aspect=>Math.min(1,aspect*1.16);
 function distantScene(scene,camera,space) {
-  scene.background=skyTexture(space);
+  let ratio=innerWidth/innerHeight;
+  scene.background=skyTexture(space,ratio);
   const sky=group(camera,0,0,-68);
   const large=group(sky,0,3.296,1);
   const small=group(sky,0,3.162,1);
@@ -89,9 +90,14 @@ function distantScene(scene,camera,space) {
   return (width,height,yaw)=>{
     sky.scale.setScalar(height/10);
     const aspect=width/height;
+    if(Math.abs(aspect-ratio)>.17){
+      scene.background.dispose();
+      ratio=aspect;
+      scene.background=skyTexture(space,ratio);
+    }
     small.scale.setScalar(clampAspect(aspect));
     large.scale.setScalar(clampAspect(aspect));
-    large.position.x=-3.886*aspect-yaw*.34;
+    large.position.x=-(aspect<1?3.096:3.886)*aspect-yaw*.34;
     small.position.x=3.16*aspect-yaw*.267;
     horizon.scale.x=Math.max(.76,aspect/1.81);
     horizon.position.x=-yaw*.831;

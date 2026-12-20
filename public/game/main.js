@@ -3,13 +3,17 @@ import {watchWorld} from './progress.js';
 import {$} from './controls.js';
 
 const state=$('state'),message=state.querySelector('p'),retry=$('retry');
-let game;
+let game,failed=false;
 const refresh=watchWorld((next,changed)=>{
+  if(failed)return;
   if(changed){
     try{
       game??=createGame();
       game.set(next);
     }catch{
+      failed=true;
+      state.hidden=false;
+      state.classList.remove('soft');
       message.textContent='התצוגה התלת־ממדית לא עלתה. נסי לפתוח בדפדפן שתומך ב־WebGL.';
       retry.hidden=false;
       retry.onclick=()=>location.reload();

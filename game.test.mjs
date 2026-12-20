@@ -4,7 +4,9 @@ import {readFileSync,statSync,readdirSync} from 'node:fs';
 import {createHash,randomBytes} from 'node:crypto';
 import {DatabaseSync} from 'node:sqlite';
 import {runInNewContext} from 'node:vm';
-import {handleApi} from './app.mjs';
+import worker,{handleApi} from './app.mjs';
+import * as entry from './worker.mjs';
+import {approvalSchema} from './world.mjs';
 import {renderWorld} from './public/worlds.js';
 import {catalog,inventory,children,levels,subjects,flowerColor} from './public/game/catalog.js';
 import {decode,readWorld} from './public/game/progress.js';
@@ -13,6 +15,12 @@ import {matrix} from './scripts/game/matrix.mjs';
 const zero={math:0,english:0,reading:0};
 const students=Object.keys(children);
 const read=path=>readFileSync(new URL(path,import.meta.url),'utf8');
+test('only the original default handler is exposed as the Worker entry point',()=>{
+  assert.deepEqual(Object.keys(entry),['default']);
+  assert.equal(entry.default,worker);
+  assert.equal(JSON.parse(read('./wrangler.jsonc')).main,'worker.mjs');
+});
+
 test('catalog, generated matrix and deployment limits',()=>{
   assert.equal(read('./docs/matrix.md'),matrix);
   assert.equal(new Set(catalog.map(x=>x.id)).size,catalog.length);
@@ -171,7 +179,7 @@ for(const subject of subjects)test('real local submission and duplicate approval
     assert.deepEqual(await (await send(role,'world')).json(),{progress:expected,day,version,reviewed:false});
     assert.deepEqual(await live(role),state);
   }
-  assert.equal(sql.prepare('select count(*) n from world_approvals').get().n,1);
+  assert.equal(sql.prepare('select count(*) n from world_set_approvals where credited=1').get().n,1);
   sql.close();
 });
 test('visual cap is independent of raw history and guest view only returns visual levels',async()=>{
@@ -192,4 +200,37 @@ test('API errors and incomplete responses cannot become an empty world',async()=
   for(const response of [Response.json({},{status:503}),Response.json({student:'beginner',progress:zero}),Response.json({student:'advanced',progress:{math:4},visit:zero})]){
     await assert.rejects(readWorld(randomBytes(32).toString('hex'),undefined,async()=>response));
   }
+});
+
+test('old approvals remain visible before initialization. A legacy reservation cannot add a second credit',async()=>{
+  const {sql,send,live}=family();
+  sql.exec(approvalSchema);
+  sql.prepare('INSERT INTO world_approvals VALUES (?,?,?)').run('advanced','2026-12-01','english');
+  const saved=await live('advanced');
+  assert.deepEqual(saved.islands.advanced,{...zero,english:1});
+  assert.equal(sql.prepare("SELECT COUNT(*) n FROM sqlite_master WHERE name='world_set_approvals'").get().n,0);
+  await send('advanced','today');
+  sql.prepare('INSERT INTO world_set_approvals VALUES (?,?,?,?,0)').run('advanced','2026-12-01',0,'english');
+  assert.deepEqual(await live('advanced'),saved);
+  sql.close();
+});
+
+test('partial sets on the same Israeli day earn separately. Same-set retries do not grow the game',async()=>{
+  const {sql,send,live}=family();
+  const student='advanced';
+  for(let i=0;i<2;i++){
+    if(i)assert.equal((await send('parent','new-set',{student})).status,200);
+    const {version,day,questions}=await (await send(student,'today')).json();
+    const partial={day,version,answers:questions.map((_,k)=>k===0?1:null),englishPracticed:[],readingAnswer:''};
+    const row=await (await send(student,'submit',partial)).json();
+    assert.equal(row.complete,false);
+    assert.equal((await live(student)).islands[student].math,i);
+    const approval={student,day,version,submitted:row.submitted,subject:'math'};
+    assert.equal((await send('parent','parent/approve',{...approval,subject:'english'})).status,400);
+    assert.equal((await (await send('parent','parent/approve',approval)).json()).grew,true);
+    assert.equal((await (await send('parent','parent/approve',approval)).json()).grew,false);
+    assert.deepEqual((await live(student)).islands[student],{...zero,math:i+1});
+    assert.deepEqual((await live('beginner')).islands.beginner,zero);
+  }
+  sql.close();
 });

@@ -171,7 +171,7 @@ test('reading: independent level, new daily passage, written answer and unchange
   assert.deepEqual((await json('beginner','today')).reading,child.reading);
   const {day,version}=child;
   const answers=exercises('beginner',day,version).map(q=>q[1]);
-  for(const bad of [undefined,' ','א'.repeat(501),123]) {
+  for(const bad of ['א'.repeat(501)]) {
     assert.equal((await send('beginner','submit',{day,version,answers,readingAnswer:bad})).status,400);
   }
   const response='זאת תשובה שהילדה הקלידה בעצמה.';
@@ -222,7 +222,7 @@ test('reading bank: unique IDs, complete content, distinct day-to-day within eac
   }
 });
 
-test('parent approval grows only one world part, once per day, then erases raw answers',async()=>{
+test('parent approval grows each set once, then erases raw answers',async()=>{
   const {send,sqlite}=fixture();
   const json=async(...args)=>{const r=await send(...args);assert.equal(r.status,200);return r.json();};
   // Seed previous history before launch: authorized one-time purge.
@@ -259,16 +259,23 @@ test('parent approval grows only one world part, once per day, then erases raw a
   assert.equal(parent.today[0].reviewed,true);
   assert.equal(sqlite.prepare('SELECT details FROM daily WHERE student=? AND day=?').get('beginner',day).details,null);
   assert.equal((await json('beginner','today')).reviewed,true);
-  // A new set may be practiced but never grows the same subject twice that day.
+  // A new set earns another reward for each independently approved subject.
   await json('parent','new-set',{student:'beginner'});
   child=await json('beginner','today');
   const secondAnswers=exercises('beginner',day,child.version).map(q=>q[1]);
   await json('beginner','submit',{day,version:child.version,answers:secondAnswers,readingAnswer:'תרגול חוזר'});
   assert.deepEqual((await json('beginner','world')).progress,{math:1,english:1,reading:1});
+  const second=(await json('parent','parent')).reviews[0];
+  assert.equal(second.version,child.version);
+  assert.deepEqual(second.approved,{math:false,english:false,reading:false});
+  for(const subject of ['math','english','reading']){
+    const approved=await json('parent','parent/approve',{student:'beginner',subject,day,version:second.version,submitted:second.submitted});
+    assert.equal(approved.grew,true);
+  }
   assert.equal((await json('parent','parent')).reviews.length,0);
   await json('beginner','today',undefined,after);
   assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM daily WHERE day=?').get(day).n,0);
-  assert.deepEqual((await json('beginner','world',undefined,after)).progress,{math:1,english:1,reading:1});
+  assert.deepEqual((await json('beginner','world',undefined,after)).progress,{math:2,english:2,reading:2});
   sqlite.close();
 });
 
@@ -470,5 +477,106 @@ test('lightweight world polling exposes the active version and completed approva
   assert.deepEqual(state.progress,{math:1,english:1,reading:1});
   assert.equal((await json('beginner','world')).version,0);
   assert.equal((await json('advanced','world',undefined,after)).day,'2026-12-04');
+  sqlite.close();
+});
+
+test('partial work only records answered subjects and can be extended after its first review',async()=>{
+  const {send,sqlite}=fixture();
+  const json=async(...args)=>{const r=await send(...args);assert.equal(r.status,200);return r.json();};
+  const c=await json('advanced','today');
+  const answers=exercises('advanced',c.day,c.version).map(q=>q[1]);
+  const blank=answers.map(()=>null);
+  assert.equal((await send('advanced','submit',{day:c.day,version:c.version,answers:blank,englishPracticed:[],readingAnswer:''})).status,400);
+  const first=await json('advanced','submit',{day:c.day,version:c.version,answers:[answers[0],...blank.slice(1)],englishPracticed:[],readingAnswer:''});
+  assert.equal(first.complete,false);assert.equal(first.answered,1);
+  assert.deepEqual(first.marks,[true,...blank.slice(1)]);
+  let r=(await json('parent','parent')).reviews[0];
+  assert.deepEqual(r.approved,{math:false});assert.equal(r.english.length,0);assert.equal(r.reading,null);
+  assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM english_progress').get().n,0);
+  const approve=async(row,subject)=>json('parent','parent/approve',{student:'advanced',day:row.day,version:row.version,submitted:row.submitted,subject});
+  assert.equal((await approve(r,'math')).grew,true);
+  assert.equal((await json('advanced','today')).reviewed,false);
+  assert.equal((await json('parent','parent')).reviews.length,0);
+  const extra=await json('advanced','submit',{day:c.day,version:c.version,answers:blank,englishPracticed:[c.english[0].index],readingAnswer:'תשובה'});
+  assert.equal(extra.answered,1);assert.equal(extra.englishPracticed.length,1);
+  assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM english_progress').get().n,1);
+  r=(await json('parent','parent')).reviews[0];
+  assert.deepEqual(r.approved,{math:true,english:false,reading:false});
+  assert.equal(r.english.length,1);assert.equal(r.reading.response,'תשובה');
+  await approve(r,'english');await approve(r,'reading');
+  const final=await json('advanced','submit',{day:c.day,version:c.version,answers,englishPracticed:c.english.map(w=>w.index),readingAnswer:''});
+  assert.equal(final.complete,true);assert.equal(final.score,c.total);
+  assert.equal(final.reading.response,'תשובה');
+  r=(await json('parent','parent')).reviews[0];
+  assert.deepEqual(r.approved,{math:false,english:false,reading:true});
+  assert.equal((await approve(r,'math')).grew,false);
+  assert.equal((await approve(r,'english')).grew,false);
+  assert.equal((await json('advanced','today')).reviewed,true);
+  assert.equal((await json('parent','parent')).reviews.length,0);
+  assert.deepEqual((await json('advanced','world')).progress,{math:1,english:1,reading:1});
+  sqlite.close();
+});
+
+test('two different unreviewed sets on the same day remain separately visible',async()=>{
+  const {send,sqlite}=fixture();
+  const json=async(...args)=>{const r=await send(...args);assert.equal(r.status,200);return r.json();};
+  let c=await json('beginner','today');
+  const submit=async(work)=>json('beginner','submit',{day:work.day,version:work.version,answers:exercises('beginner',work.day,work.version).map(q=>q[1]),englishPracticed:[],readingAnswer:''});
+  await submit(c);
+  await json('parent','new-set',{student:'beginner'});
+  c=await json('beginner','today');
+  await submit(c);
+  const r=(await json('parent','parent')).reviews;
+  assert.equal(r.length,2);
+  assert.deepEqual(r.map(x=>x.version),[0,1]);
+  const approve=async(row)=>json('parent','parent/approve',{student:'beginner',day:row.day,version:row.version,submitted:row.submitted,subject:'math'});
+  assert.equal((await approve(r[0])).grew,true);
+  assert.deepEqual((await json('parent','parent')).reviews.map(x=>x.version),[1]);
+  assert.equal((await approve(r[1])).grew,true);
+  assert.equal((await json('beginner','world')).progress.math,2);
+  assert.equal((await json('parent','parent')).reviews.length,0);
+  assert.equal((await json('beginner','today')).reviewed,false);
+  await json('beginner','today',undefined,after);
+  assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM daily WHERE day=?').get(c.day).n,0);
+  sqlite.close();
+});
+
+test('legacy rewards survive migration and an explicitly approved omitted receipt earns exactly once',async()=>{
+  const {send,sqlite}=fixture();
+  const {approvalSchema}=await import('./world.mjs');
+  sqlite.exec(schema);sqlite.exec(approvalSchema);
+  const day='2026-12-03',submitted=before.toISOString();
+  for(const subject of ['math','english','reading'])sqlite.prepare('INSERT INTO world_approvals VALUES (?,?,?)').run('advanced',day,subject);
+  sqlite.prepare('INSERT INTO daily VALUES (?,?,?,?,?,?)').run('advanced',day,2,submitted,4,null);
+  const json=async(...args)=>{const r=await send(...args);assert.equal(r.status,200);return r.json();};
+  assert.deepEqual((await json('advanced','world')).progress,{math:1,english:1,reading:1});
+  const approve={student:'advanced',day,version:2,submitted,subject:'math'};
+  assert.equal((await json('parent','parent/approve',approve)).grew,false);
+  assert.equal((await send('advanced','parent/approve',{...approve,restoreLegacyCredit:true})).status,403);
+  for(const subject of ['math','english','reading']){
+    const body={...approve,subject,restoreLegacyCredit:true};
+    assert.equal((await json('parent','parent/approve',body)).grew,true);
+    assert.equal((await json('parent','parent/approve',body)).grew,false);
+  }
+  assert.deepEqual((await json('advanced','world')).progress,{math:2,english:2,reading:2});
+  assert.deepEqual((await json('beginner','world')).progress,{math:0,english:0,reading:0});
+  sqlite.close();
+});
+
+test('already rewarded legacy partial set cannot double-grow when its math is extended',async()=>{
+  const {send,sqlite}=fixture();
+  const {approvalSchema}=await import('./world.mjs');
+  sqlite.exec(schema);sqlite.exec(approvalSchema);
+  const day='2026-12-03',submitted=before.toISOString(),version=0;
+  const list=exercises('beginner',day,version);
+  const partial=list.map(([question,expected],i)=>({question,expected,answer:i===0?expected:null,correct:i===0}));
+  sqlite.prepare('INSERT INTO world_approvals VALUES (?,?,?)').run('beginner',day,'math');
+  sqlite.prepare('INSERT INTO daily VALUES (?,?,?,?,?,?)').run('beginner',day,version,submitted,1,JSON.stringify({math:partial,english:[],englishPracticed:[],reading:null,reviewedSubjects:['math']}));
+  const json=async(...args)=>{const r=await send(...args);assert.equal(r.status,200);return r.json();};
+  assert.equal((await json('beginner','world')).progress.math,1);
+  await json('beginner','submit',{day,version,answers:list.map(q=>q[1]),englishPracticed:[]});
+  const p=(await json('parent','parent')).reviews[0];
+  assert.equal((await json('parent','parent/approve',{student:'beginner',day,version,submitted:p.submitted,subject:'math'})).grew,false);
+  assert.equal((await json('beginner','world')).progress.math,1);
   sqlite.close();
 });

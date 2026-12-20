@@ -142,7 +142,7 @@ export function createGame(){
     switch(s.kind){
       case 'sit':
       case 'sleep':
-        p.x=s.x;p.z=s.z+(s.kind==='sit'?.192:0);
+        p.x=s.x+(s.kind==='sleep'?.211:0);p.z=s.z+(s.kind==='sit'?.192:0);
         angle=.08;rest=s;break;
       case 'drawer':
       case 'lamp':s.open=!s.open;break;
@@ -327,7 +327,7 @@ export function createGame(){
     for(const animate of land.animations)animate(t,p);
     for(let i=particles.length-1;i>=0;i--){
       const {item,start,x,y,z,dx,dz}=particles[i],f=(t-start)/.934;
-      if(f>1){dispose(item);particles.splice(i,1);continue;}
+      if(f>1){item.removeFromParent();particles.splice(i,1);continue;}
       item.position.set(x+dx*f,y+1.274*f+.279*dz,z+dz*f);
       item.scale.setScalar(1.084-f);
       item.rotation.z=f*pi*.638;

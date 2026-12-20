@@ -3,7 +3,8 @@ import { defaultPlan, exercises, levels, MAX_QUESTIONS, topics, validatePlan } f
 import {DEFAULT_ENGLISH_WORDS, MAX_ENGLISH_WORDS} from './vocabulary.mjs';
 import {dailyEnglish, savedEnglishSet, refreshedEnglish, recordEnglish, englishProgressSchema, englishSetSchema} from './english-progress.mjs';
 import {readingFor, publicReading, MAX_READING_ANSWER, READING_LEVELS, defaultReadingLevel} from './reading.mjs';
-import {SUBJECTS, MAX_WORLD_LEVEL, initWorld, prunePast, allProgress, blankProgress, studentProgress, approvedFor, latestSubmitted, decodeSubmission, eligibleSubjects, finishReview, pendingReviews} from './world.mjs';
+import {SUBJECTS, MAX_WORLD_LEVEL, initWorld, prunePast, allProgress, studentProgress, approvedFor, submittedFor, submissionApprovals, decodeSubmission, eligibleSubjects, finishReview, pendingReviews, practicedWords, mathAnswered, completeSubmission} from './world.mjs';
+import {gameWorld} from './game-world.mjs';
 export { exercises };
 
 const plansSchema = 'CREATE TABLE IF NOT EXISTS practice_plans (student TEXT NOT NULL, starts TEXT NOT NULL, plan TEXT NOT NULL, PRIMARY KEY(student, starts))';
@@ -61,7 +62,10 @@ function safeRow(student, day, row, list, english = [], reading = null) {
   const questions = details.length ? details.map(d => d.question) : list.map(([q]) => q);
   return { student, day, version: row?.version ?? 0, label: tracks[student], questions,
     submitted: row?.submitted ?? null, score: row?.score ?? null, total: questions.length, reviewed,
-    answers: details.map(d => d.answer), marks: details.map(d => d.correct), english:saved ? (saved.english ?? []) : english,
+    answers: details.map(d => d.answer), marks: details.map(d => d.answer===null ? null : d.correct),
+    answered: saved ? mathAnswered(saved) : null, complete: reviewed || completeSubmission(saved),
+    english:saved ? (saved.english ?? []) : english,
+    englishPracticed:saved ? practicedWords(saved).map(w=>w.index) : [],
     reading:publicReading(saved ? saved.reading : reading) };
 }
 
@@ -75,7 +79,7 @@ async function activeFor(db, student, day) {
   const refreshed = row?.details ? null : await savedEnglishSet(db,student,day,row?.version ?? 0);
   const reading = row?.details ? submission(row).reading ?? null : readingFor(day,plan?.readingLevel ?? defaultReadingLevel(student),refreshed!==null ? row.version : 0);
   const english = row?.details ? submission(row).english??[] : row?.submitted ? [] : refreshed ?? await dailyEnglish(db,student,day,plan?.englishCount ?? DEFAULT_ENGLISH_WORDS);
-  return {active:safeRow(student,day,row,list,english,reading),list,reading};
+  return {active:safeRow(student,day,row,list,english,reading),list,reading,row};
 }
 
 async function payload(request) {
@@ -105,11 +109,7 @@ export async function handleApi(request, db, now = new Date(), keys = access) {
   // this route. A brand new database has no approvals yet.
   if (pathname === '/api/world' && method === 'GET' && new URL(request.url).searchParams.get('game') === '1') {
     if (!isStudent(id)) return asJSON({error:'נדרש קישור אישי של ילדה.'},403);
-    const exists = await db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").bind('world_approvals').first();
-    const counts = exists ? await allProgress(db) : {beginner:blankProgress(),advanced:blankProgress()};
-    const guest = counts[id === 'beginner' ? 'advanced' : 'beginner'];
-    const visit = Object.fromEntries(Object.keys(SUBJECTS).map(k => [k, Math.min(MAX_WORLD_LEVEL,guest[k])]));
-    return asJSON({student:id,progress:counts[id],visit});
+    return asJSON(await gameWorld(db,id));
   }
   const day = israelDay(now);
   await ensure(db,day);
@@ -125,7 +125,9 @@ export async function handleApi(request, db, now = new Date(), keys = access) {
       })));
       const reviews = pending.filter(({row})=>isStudent(row.student)).map(({row,saved,status})=>({
         student:row.student,label:tracks[row.student],day:row.day,version:row.version,submitted:row.submitted,
-        score:row.score,total:saved.math.length,math:saved.math,english:saved.english??[],reading:saved.reading??null,approved:status
+        score:row.score,total:saved.math.length,answered:mathAnswered(saved),math:saved.math,
+        english:practicedWords(saved),englishTotal:(saved.english??[]).length,
+        reading:saved.reading?.response?.trim() ? saved.reading : null,approved:status,complete:completeSubmission(saved)
       }));
       return asJSON({day, today, reviews, progress, worldMax:MAX_WORLD_LEVEL, practice:{from,plans,levels,topics,max:MAX_QUESTIONS,englishMax:MAX_ENGLISH_WORDS,readingLevels:READING_LEVELS}});
     }
@@ -136,16 +138,42 @@ export async function handleApi(request, db, now = new Date(), keys = access) {
         return asJSON({error:'אישור לא תקין.'},400);
       }
       const {student,subject,day:reviewDay,version}=body;
-      const already=await approvedFor(db,student,reviewDay);
-      if(already.has(subject)) { await finishReview(db,student,reviewDay,day); return asJSON({ok:true,progress:await studentProgress(db,student)}); }
-      const row=await latestSubmitted(db,student,reviewDay);
-      if(!row?.details || row.version!==version || row.submitted!==body.submitted) return asJSON({error:'ההגשה השתנתה. רעננו את המסך.'},409);
-      if(!eligibleSubjects(submission(row)).includes(subject)) return asJSON({error:'אין הגשה במקצוע הזה.'},400);
-      // Primary key prevents double growth even with concurrent clicks.
-      if(subject==='english') await recordEnglish(db,student,reviewDay,submission(row).english);
-      await db.prepare('INSERT OR IGNORE INTO world_approvals (student,day,subject) VALUES (?,?,?)').bind(student,reviewDay,subject).run();
-      await finishReview(db,student,reviewDay,day);
-      return asJSON({ok:true,progress:await studentProgress(db,student)});
+      const row=await submittedFor(db,student,reviewDay,version);
+      if(!row || row.submitted!==body.submitted)return asJSON({error:'ההגשה השתנתה. רעננו את המסך.'},409);
+      if(!row.details){
+        // The old daily cap could erase a later completed set's details as
+        // already reviewed. Allow the parent to explicitly restore the
+        // missing reward for that verified receipt, never silently or twice.
+        if(body.restoreLegacyCredit===true && reviewDay===day && version>0) {
+          const legacy=await approvedFor(db,student,reviewDay);
+          const plan=await planFor(db,student,reviewDay);
+          const assigned=subject!=='english' || (plan?.englishCount??DEFAULT_ENGLISH_WORDS)>0;
+          if(!legacy.has(subject) || !assigned)return asJSON({error:'אין זיכוי קודם המתאים להגשה הזאת.'},400);
+          const result=await db.prepare('INSERT OR IGNORE INTO world_set_approvals(student,day,version,subject,credited) VALUES (?,?,?,?,1)')
+            .bind(student,reviewDay,version,subject).run();
+          return asJSON({ok:true,grew:Number(result?.meta?.changes??result?.changes??0)>0,progress:await studentProgress(db,student)});
+        }
+        return asJSON({ok:true,grew:false,progress:await studentProgress(db,student)});
+      }
+      const saved=submission(row), already=await submissionApprovals(db,row,saved);
+      if(!eligibleSubjects(saved).includes(subject))return asJSON({error:'אין הגשה במקצוע הזה.'},400);
+      if(already.has(subject))return asJSON({ok:true,grew:false,progress:await studentProgress(db,student)});
+      const reviewed=JSON.stringify({...saved,reviewedSubjects:[...already,subject]});
+      const statements=[
+        db.prepare('UPDATE daily SET details=? WHERE student=? AND day=? AND version=? AND submitted=? AND details=?')
+          .bind(reviewed,student,reviewDay,version,row.submitted,row.details),
+        db.prepare(`INSERT OR IGNORE INTO world_set_approvals(student,day,version,subject,credited)
+          SELECT ?,?,?,?,1 WHERE EXISTS (SELECT 1 FROM daily WHERE student=? AND day=? AND version=? AND submitted=? AND details=?)`)
+          .bind(student,reviewDay,version,subject,student,reviewDay,version,row.submitted,reviewed)
+      ];
+      // Review and growth are per set and subject. Editing the same partial
+      // set and re-approving it cannot grant another reward.
+      const results=typeof db.batch==='function' ? await db.batch(statements) : [await statements[0].run(),await statements[1].run()];
+      const changes=result=>Number(result?.meta?.changes ?? result?.changes ?? 0);
+      if(!changes(results[0]))return asJSON({error:'ההגשה השתנתה. רעננו את המסך.'},409);
+      if(subject==='english')await recordEnglish(db,student,reviewDay,practicedWords(saved));
+      await finishReview(db,student,reviewDay,day,version);
+      return asJSON({ok:true,grew:changes(results[1])>0,progress:await studentProgress(db,student)});
     }
     if (pathname === '/api/parent/practice' && method === 'POST') {
       const body = await payload(request);
@@ -180,6 +208,9 @@ export async function handleApi(request, db, now = new Date(), keys = access) {
       // sequential writes for tests; no progress record is modified by reset.
       if(typeof db.batch==='function')await db.batch(statements);
       else for(const statement of statements)await statement.run();
+      // A partial submission that was already reviewed can now be retired.
+      // Pending submissions from previous versions remain visible.
+      await finishReview(db,student,day,day,active.version);
       return asJSON({ok:true});
     }
     return asJSON({error:'הפעולה לא זמינה לקישור הזה.'},403);
@@ -196,7 +227,7 @@ export async function handleApi(request, db, now = new Date(), keys = access) {
     // parent issued a new set or finished approving the current one.
     return asJSON({progress,day,version:row?.version ?? 0,reviewed:Boolean(row?.reviewed)});
   }
-  const {active,list,reading} = await activeFor(db,id,day);
+  const {active,list,reading,row} = await activeFor(db,id,day);
   if (pathname === '/api/today' && method === 'GET') return asJSON({...active,progress:await studentProgress(db,id)});
   if (!['/api/check','/api/submit'].includes(pathname) || method !== 'POST') {
     return asJSON({error:'הפעולה לא זמינה.'},404);
@@ -212,34 +243,57 @@ export async function handleApi(request, db, now = new Date(), keys = access) {
     }
     return asJSON({correct:body.answer === list[body.index][1]});
   }
-  if (!Array.isArray(body.answers) || body.answers.length !== list.length || !body.answers.every(isAnswer)) {
-    return asJSON({error:'יש למלא מספר שלם בכל תרגיל.'},400);
-  }
-  if (active.score === list.length) {
-    await recordEnglish(db,id,day,active.english);
-    return asJSON(active);
+  if (!Array.isArray(body.answers) || body.answers.length !== list.length || !body.answers.every(n=>n===null || isAnswer(n))) {
+    return asJSON({error:'יש למלא רק מספרים שלמים בחשבון.'},400);
   }
   const response = typeof body.readingAnswer === 'string' ? body.readingAnswer.trim() : '';
-  if (reading && (!response || response.length > MAX_READING_ANSWER)) {
-    return asJSON({error:'יש להקליד תשובה לשאלת הבנת הנקרא (עד ' + MAX_READING_ANSWER + ' תווים).'},400);
+  if (response.length > MAX_READING_ANSWER)return asJSON({error:'התשובה לשפה ארוכה מדי.'},400);
+  const allowed=new Set(active.english.map(w=>w.index));
+  // Compatibility with an already-open older client, which submitted all
+  // English cards as a unit. The new client sends only pressed cards.
+  const clicked=body.englishPracticed===undefined ? [...allowed] : body.englishPracticed;
+  if(!Array.isArray(clicked) || clicked.some(i=>!allowed.has(i)))return asJSON({error:'תרגול אנגלית לא תקין.'},400);
+  const previous=submission(row);
+  const details=list.map(([question,expected],index)=>{
+    const old=previous?.math?.[index];
+    const answer=old?.correct ? old.answer : body.answers[index] ?? old?.answer ?? null;
+    return {question,expected,answer,correct:answer!==null && answer===expected};
+  });
+  const score=details.filter(q=>q.correct).length;
+  const englishPracticed=[...new Set([...active.englishPracticed,...clicked])].sort((a,b)=>a-b);
+  const snapshot={math:details,english:active.english,englishPracticed,
+    reading:reading ? {...reading,response:response || previous?.reading?.response || ''} : null,
+    reviewedSubjects:[]};
+  if(!eligibleSubjects(snapshot).length)return asJSON({error:'יש לבצע לפחות תרגיל אחד.'},400);
+  // Keep prior approvals for unchanged work in this set, not for a different
+  // version or for a subject that was subsequently extended or corrected.
+  if(previous){
+    const approved=await submissionApprovals(db,row,previous);
+    const same={
+      math:JSON.stringify(previous.math)===JSON.stringify(snapshot.math),
+      english:JSON.stringify(practicedWords(previous).map(w=>w.index).sort((a,b)=>a-b))===JSON.stringify(englishPracticed),
+      reading:(previous.reading?.response??'')===(snapshot.reading?.response??'')
+    };
+    snapshot.reviewedSubjects=[...approved].filter(subject=>same[subject]);
+    if(Object.values(same).every(Boolean))return asJSON(active);
   }
-  const details = list.map(([question,expected],index) => ({
-    question, expected, answer:body.answers[index], correct:body.answers[index] === expected,
-  }));
-  const score = details.filter(d => d.correct).length;
-  await db.prepare(
+  const result=await db.prepare(
     `INSERT INTO daily (student,day,version,submitted,score,details)
      SELECT ?,?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM daily WHERE student=? AND day=? AND version>?)
      ON CONFLICT(student,day,version) DO UPDATE SET submitted=excluded.submitted, score=excluded.score, details=excluded.details
-     WHERE daily.submitted IS NULL OR (daily.details IS NOT NULL AND daily.score < ?)`
-  ).bind(id,day,active.version,now.toISOString(),score,JSON.stringify({math:details,english:active.english,reading:reading ? {...reading,response} : null}),id,day,active.version,list.length).run();
-  // Keep only the latest submission for review, rather than older attempts.
-  const saved = safeRow(id,day,await latest(db,id,day),list);
-  if (saved.version !== active.version) return asJSON({error:'יש סט חדש. פתחו מחדש את הקישור.'},409);
-  if(saved.submitted) await recordEnglish(db,id,day,active.english);
-  await db.prepare('DELETE FROM daily WHERE student=? AND day=? AND version<?').bind(id,day,active.version).run();
-  await finishReview(db,id,day,day);
-  return asJSON(saved);
+     WHERE daily.submitted IS NULL OR (daily.details IS NOT NULL AND daily.details=?)`
+  ).bind(id,day,active.version,now.toISOString(),score,JSON.stringify(snapshot),id,day,active.version,row?.details??null).run();
+  if(!Number(result?.meta?.changes ?? result?.changes ?? 0))return asJSON({error:'ההגשה השתנתה. פתחו מחדש את הקישור.'},409);
+  const saved=safeRow(id,day,await latest(db,id,day),list);
+  if(saved.version!==active.version)return asJSON({error:'יש סט חדש. פתחו מחדש את הקישור.'},409);
+  await recordEnglish(db,id,day,practicedWords(snapshot));
+  // Only delete empty or fully-reviewed superseded receipts, never pending
+  // separate submissions. Parent reviews the individual version.
+  await db.prepare('DELETE FROM daily WHERE student=? AND day=? AND version<? AND (submitted IS NULL OR details IS NULL)').bind(id,day,active.version).run();
+  await finishReview(db,id,day,day,active.version);
+  const finalRow=await latest(db,id,day);
+  if(finalRow?.version!==active.version)return asJSON({error:'יש סט חדש. פתחו מחדש את הקישור.'},409);
+  return asJSON(safeRow(id,day,finalRow,list));
 }
 
 export default { async fetch(request, env) {

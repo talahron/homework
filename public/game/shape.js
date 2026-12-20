@@ -164,6 +164,8 @@ export function dispose(root) {
     if(obj.geometry && !obj.isSprite)geometries.add(obj.geometry);
     if(obj.material)mats.add(obj.material);
   });
+  for(const geometry of forms.values())geometries.add(geometry);
+  for(const material of materials.values())mats.add(material);
   for(const g of geometries)g.dispose();
   for(const m of mats)m.dispose();
   root.removeFromParent();
