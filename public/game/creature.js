@@ -36,7 +36,7 @@ function egg(g, cat, has) {
   };
   const ribbon = new LatheGeometry(
     Array.from({ length: 5 }, (_, i) => new Vector2(0.61, i / 4)),
-    72
+    72,
   );
   for (let k = 0; k <= 72; k++)
     for (let i = 0; i < 5; i++) {
@@ -61,16 +61,22 @@ function egg(g, cat, has) {
 }
 function eyes(head, cat, baby, blink) {
   for (const d of sides) {
-    const eye = group(head, d * 0.211, 0, 0.373, true);
+    const eye = group(head, d * 0.211, baby ? 0.025 : 0, 0.373, true);
     blink.push(eye);
     eye.rotation.y = d * 0.34;
     if (baby) {
-      const r = cat ? 0.095 : 0.133;
-      oval(eye, cat ? '#ebce85' : '#51436f', 0, 0, 0, r, r * 1.28, 0.047);
-      if (!cat) oval(eye, '#c69c6a', 0, -0.016, 0.027, 0.089, 0.119, 0.037);
-      oval(eye, ink, 0, 0, 0.054, r * 0.43, r * 0.84, 0.024);
-      oval(eye, flat('#ffffff'), -0.037, 0.055, 0.08, 0.036, 0.036, 0.018, 8);
-      if (!cat) oval(eye, flat('#fff6ff'), 0.035, -0.06, 0.08, 0.018, 0.018, 0.01, 8);
+      const r = cat ? 0.151 : 0.145;
+      oval(eye, cat ? '#56638a' : '#65476e', 0, 0, 0, r, r * 1.26, 0.058);
+      oval(eye, cat ? '#e7be76' : '#e2b77c', 0, -0.017, 0.042, 0.103, 0.138, 0.036);
+      oval(eye, cat ? '#333c62' : '#503753', 0, 0, 0.067, 0.063, 0.112, 0.028);
+      oval(eye, flat('#ffffff'), -0.047, 0.067, 0.089, 0.051, 0.051, 0.022, 10);
+      oval(eye, flat('#ffffff'), 0.034, -0.066, 0.092, 0.019, 0.019, 0.012, 8);
+      tube(head, cat ? '#6a719c' : '#97618e', 0.013, [
+        [0.104 * d, 0.181, 0.372],
+        [0.213 * d, 0.224, 0.326],
+        [0.36 * d, 0.159, 0.289],
+      ]);
+      oval(head, cat ? '#eab1c9' : '#efabd0', d * 0.338, -0.19, 0.283, 0.101, 0.054, 0.043).rotation.y = d * 0.58;
     } else {
       relief(
         eye,
@@ -84,7 +90,7 @@ function eyes(head, cat, baby, blink) {
           [0, -0.129, -0.155, 0],
         ],
         0.027,
-        0.01
+        0.01,
       );
       relief(
         eye,
@@ -98,7 +104,7 @@ function eyes(head, cat, baby, blink) {
           [0, -0.1, -0.141, 0],
         ],
         0.02,
-        0.005
+        0.005,
       );
       oval(eye, '#303854', 0, 0, 0.046, 0.033, 0.065, 0.015);
       oval(eye, flat('#ffffff'), -0.02, 0.032, 0.065, 0.014, 0.014, 0.008, 8);
@@ -113,39 +119,57 @@ function eyes(head, cat, baby, blink) {
             [0.145 * d, 0.01, 0],
             [0.197 * d, 0.062, -0.01],
           ],
-          9
+          9,
         );
     }
   }
 }
 function face(head, cat, baby, c, has, blink) {
   const skin = oval(head, c, 0, 0, 0, 0.556, baby ? 0.458 : 0.386, 0.41, 24);
-  if (cat) {
-    // Narrow the cheeks into a feline jaw, without distorting the ears.
+  if (cat || baby) {
+    // Taper each cheek below the eyes. Keep the shared sphere pristine.
     skin.geometry = skin.geometry.clone();
     const coords = skin.geometry.attributes.position;
-    for (let i = 0; i < coords.count; i++) coords.setX(i, coords.getX(i) * (1 + 0.32 * Math.min(0, coords.getY(i))));
+    for (let i = 0; i < coords.count; i++)
+      coords.setX(i, coords.getX(i) * (1 + (baby ? 0.22 : 0.32) * Math.min(0, coords.getY(i))));
     skin.geometry.computeVertexNormals();
+  }
+  if (cat) {
+    if (baby)
+      tube(head, '#f9e6f2', 0.019, [
+        [-0.097, 0.411, 0.152],
+        [0.055, 0.502, 0.102],
+        [0.051, 0.451, 0.146],
+        [0.145, 0.41, 0.152],
+      ]);
     for (const d of sides) {
       const ear = group(head, d * 0.356, 0.22, 0);
-      ear.rotation.z = -d * 0.2;
+      ear.rotation.z = -d * (baby ? 0.29 : 0.2);
+      if (baby) ear.scale.y = 1.19;
       relief(
         ear,
         c,
         0,
         0,
         0,
-        [
-          [-0.195, -0.066],
-          [0, 0.412],
-          [0.202, -0.07],
-        ],
+        baby
+          ? [
+              [-0.195, -0.066],
+              [-0.163, 0.25, 0, 0.395],
+              [0.056, 0.436, 0.084, 0.346],
+              [0.191, 0.132, 0.202, -0.07],
+            ]
+          : [
+              [-0.195, -0.066],
+              [0, 0.412],
+              [0.202, -0.07],
+            ],
         0.2,
-        0.036
+        0.036,
       );
       relief(
         ear,
-        '#e7aeca',
+        baby ? '#efb9d3' : '#e7aeca',
         0,
         0.042,
         0.126,
@@ -155,28 +179,36 @@ function face(head, cat, baby, c, has, blink) {
           [0.12, -0.025],
         ],
         0.02,
-        0.011
+        0.011,
       );
-      oval(head, cream, d * 0.079, -0.174, 0.375, 0.127, 0.089, 0.068);
-      if (!baby)
-        for (let i = 0; i < 2; i++)
-          tube(
-            head,
-            '#7385a5',
-            0.009,
-            [
-              [0.164 * d, -0.162 - i * 0.04, 0.42],
-              [0.324 * d, -0.15 - i * 0.061, 0.424],
-              [0.53 * d, -0.118 - i * 0.11, 0.395],
-            ],
-            6
-          );
+      oval(
+        head,
+        baby ? '#f8edf3' : cream,
+        d * 0.079,
+        baby ? -0.237 : -0.174,
+        0.375,
+        0.127,
+        baby ? 0.104 : 0.089,
+        0.068,
+      );
+      for (let i = 0; i < 2; i++)
+        tube(
+          head,
+          baby ? '#776c97' : '#7385a5',
+          0.009,
+          [
+            [(baby ? 0.324 : 0.164) * d, (baby ? -0.175 : -0.162) - i * 0.04, baby ? 0.332 : 0.42],
+            [(baby ? 0.439 : 0.324) * d, -0.15 - i * 0.061, baby ? 0.327 : 0.424],
+            [0.53 * d, -0.118 - i * 0.11, baby ? 0.302 : 0.395],
+          ],
+          6,
+        );
     }
     relief(
       head,
-      '#876e95',
+      baby ? '#a5749d' : '#876e95',
       0,
-      -0.14,
+      baby ? -0.183 : -0.14,
       0.463,
       [
         [-0.058, 0],
@@ -184,26 +216,33 @@ function face(head, cat, baby, c, has, blink) {
         [0.058, 0],
       ],
       0.016,
-      0.01
+      0.01,
     );
   } else {
     for (const d of sides) {
       sweep(
         head,
-        baby ? '#f1d8a8' : '#f1dfc6',
-        [
-          [d * 0.297, 0.267, -0.052],
-          [d * 0.352, 0.477, -0.093],
-          [d * 0.34, 0.64, -0.19],
-          [d * 0.411, 0.76, -0.237],
-        ],
-        [0.122, 0.087, 0.042, 0.001]
+        baby ? '#f4daa8' : '#f1dfc6',
+        baby
+          ? [
+              [d * 0.328, 0.194, -0.055],
+              [d * 0.416, 0.361, -0.058],
+              [d * 0.47, 0.491, -0.087],
+              [d * 0.454, 0.638, -0.11],
+            ]
+          : [
+              [d * 0.297, 0.267, -0.052],
+              [d * 0.352, 0.477, -0.093],
+              [d * 0.34, 0.64, -0.19],
+              [d * 0.411, 0.76, -0.237],
+            ],
+        [0.122, 0.087, 0.042, 0.001],
       );
       const fin = group(head, d * 0.435, 0.068, -0.033);
       fin.rotation.y = d * 0.45;
       relief(
         fin,
-        baby ? '#e9b2d6' : '#efb7d6',
+        baby ? '#edc0de' : '#efb7d6',
         0,
         0,
         0,
@@ -213,7 +252,7 @@ function face(head, cat, baby, c, has, blink) {
           [0.282 * d, -0.092, 0.011 * d, -0.134],
         ],
         0.054,
-        0.026
+        0.026,
       );
       if (!baby) oval(fin, '#efb7d6', d * 0.144, -0.107, -0.021, 0.182, 0.065, 0.047).rotation.z = -d * 0.31;
       if (has('earLines'))
@@ -222,7 +261,6 @@ function face(head, cat, baby, c, has, blink) {
           [d * 0.18, -0.034, 0.06],
           [d * 0.304, 0.055, 0.058],
         ]);
-      if (baby) oval(head, '#eaa4cc', d * 0.32, -0.156, 0.33, 0.105, 0.059, 0.041);
     }
     if (has('tuft'))
       sweep(
@@ -231,47 +269,80 @@ function face(head, cat, baby, c, has, blink) {
         [
           [0, 0.37, 0],
           [-0.012, 0.52, 0],
-          [0, 0.621, -0.15],
+          [0, 0.739, -0.15],
         ],
-        [0.121, 0.085, 0]
+        [0.121, 0.085, 0],
       );
     const len = baby ? 0.46 : 0.696;
-    oval(head, baby ? '#f9dbea' : c, 0, -0.15, len - 0.12, baby ? 0.27 : 0.25, 0.142, baby ? 0.185 : 0.321);
+    oval(
+      head,
+      baby ? '#ffe4f0' : c,
+      0,
+      baby ? -0.236 : -0.15,
+      len - 0.12,
+      baby ? 0.334 : 0.25,
+      0.142,
+      baby ? 0.185 : 0.321,
+    );
     if (!baby) oval(head, cream, 0, -0.211, len - 0.095, 0.244, 0.098, 0.258);
     for (const d of sides)
-      oval(head, '#795675', d * 0.081, -0.113, len + (baby ? 0.052 : 0.18), 0.023, 0.019, 0.016, 8);
+      oval(
+        head,
+        baby ? '#94688f' : '#795675',
+        d * (baby ? 0.058 : 0.081),
+        baby ? -0.199 : -0.113,
+        len + (baby ? 0.052 : 0.18),
+        0.023,
+        0.019,
+        0.016,
+        8,
+      );
   }
   eyes(head, cat, baby, blink);
-  const mouth = cat ? 0.449 : baby ? 0.502 : 0.862;
+  const mouth = cat ? 0.449 : baby ? 0.523 : 0.894;
+  const lip = !baby ? -0.195 : cat ? -0.238 : -0.276;
   for (const d of sides)
     tube(
       head,
       '#755478',
       0.011,
       [
-        [0, -0.195, mouth],
-        [d * 0.061, -0.22, mouth - 0.009],
-        [d * 0.119, -0.188, mouth - 0.034],
+        [0, lip, mouth],
+        [d * 0.061, lip - 0.025, mouth - 0.009],
+        [d * 0.119, lip + 0.007, mouth - 0.034],
       ],
-      7
+      7,
     );
   if (has('kittenGem') || has('catFinery') || has('catStar') || has('dragonStar') || has('hatchling')) {
-    diamond(head, gold, 0, 0.211, 0.342, 0.082, 0.128, 0.061);
+    diamond(
+      head,
+      baby ? (cat ? '#f0d4a2' : '#f5d99b') : gold,
+      0,
+      baby ? 0.296 : 0.211,
+      0.342,
+      baby ? 0.069 : 0.082,
+      baby ? 0.103 : 0.128,
+      0.061,
+    );
   }
 }
 function wings(g, cat, baby, adult, has) {
   const joints = [];
   for (const d of sides) {
     if (has('budWing') && d === 1) continue;
-    const joint = group(g, d * (adult ? 0.258 : 0.187), adult ? 0.85 : 0.67, -0.17, true);
+    // The single juvenile wing lies on the near shoulder. Baby membranes
+    // spread below the ear fins so the two silhouettes remain distinct.
+    const joint = has('budWing')
+      ? group(g, -0.08, 0.783, 0.402, true)
+      : group(g, d * (adult ? 0.258 : 0.187), adult ? 0.85 : baby ? 0.624 : 0.67, -0.17, true);
     joints.push({ joint, d });
-    const k = has('shortFeathers') ? 0.61 : has('foldedFans') ? 0.72 : has('budWing') ? 0.56 : baby ? 0.52 : 1;
+    const k = has('shortFeathers') ? 0.61 : has('foldedFans') ? 0.72 : has('budWing') ? 0.56 : baby ? 0.595 : 1;
     joint.scale.set(k * (adult && d === -1 ? 1.29 : 1), k, k);
     const wing = group(joint);
     if (d < 0) wing.rotation.y = pi;
-    const vein = cat ? '#f0eaff' : '#f5deec';
+    const vein = baby ? (cat ? '#ede8ff' : '#fff0f6') : cat ? '#f0eaff' : '#f5deec';
     if (cat) {
-      const feathers = baby ? 2 : 3;
+      const feathers = 3;
       for (let i = feathers - 1; i >= 0; i--) {
         const x = 1.39 - i * i * 0.11,
           y = 1.39 - i * 0.48;
@@ -289,19 +360,18 @@ function wings(g, cat, baby, adult, has) {
             [0.24, -0.124, 0, -0.095],
           ],
           0.064,
-          0.023
+          0.023,
         );
-        if (!baby)
-          tube(wing, vein, 0.014, [
-            [0.06, 0.043, z + d * 0.056],
-            [x * 0.53, y * 0.56, z + d * 0.056],
-            [x * 0.95, y - 0.073, z + d * 0.056],
-          ]);
+        tube(wing, vein, 0.014, [
+          [0.06, 0.043, z + d * 0.056],
+          [x * 0.53, y * 0.56, z + d * 0.056],
+          [x * 0.95, y - 0.073, z + d * 0.056],
+        ]);
       }
     } else {
       relief(
         wing,
-        baby ? '#e5b2d6' : '#e0a4ce',
+        baby ? '#edb8d9' : '#e0a4ce',
         0,
         0,
         0,
@@ -314,9 +384,9 @@ function wings(g, cat, baby, adult, has) {
           [0.159, 0.342, 0, -0.084],
         ],
         0.054,
-        0.02
+        0.02,
       );
-      const end = baby || has('budWing') ? 1 : 3;
+      const end = baby ? 2 : has('budWing') ? 1 : 3;
       for (const [x, y] of [
         [1.377, 1.437],
         [1.197, 0.819],
@@ -366,7 +436,7 @@ export function createCreature(parent, student, progress) {
             : 1.642;
   if (has('egg')) egg(body, cat, has);
   else {
-    const c = cat ? '#aab5dc' : baby ? '#e58abb' : '#d67fb7';
+    const c = cat ? '#aab5dc' : baby ? '#ec94c2' : '#d67fb7';
     if (has('catFinery') || has('catStar') || has('dragonStar')) glow(body, '#ffd478', 0, 1.06, -0.49, 3.38, 0.273);
     tail = group(body, adult ? 0.603 : 0.231, adult ? 0.56 : 0.335, -0.21, true);
     const path = [
@@ -377,13 +447,18 @@ export function createCreature(parent, student, progress) {
       [0.929, 0.46, 0.016],
       [0.726, 0.436, 0.083],
     ];
-    sweep(tail, c, path, [0.18, 0.111, 0.097, 0.083, 0.073, 0.036]);
-    if (cat && !baby) sweep(tail, '#f1d7ed', [path[4], path[5], [0.635, 0.336, 0.1]], [0.08, 0.079, 0]);
+    sweep(
+      tail,
+      c,
+      path,
+      baby ? [0.113, 0.088, 0.071, 0.069, 0.071, 0.045] : [0.18, 0.111, 0.097, 0.083, 0.073, 0.036],
+    );
+    if (cat) sweep(tail, baby ? '#eed9ef' : '#f1d7ed', [path[4], path[5], [0.635, 0.336, 0.1]], [0.08, 0.079, 0]);
     if (!cat) {
       const plume = group(tail, 1.027, 0.379, 0.045);
       relief(
         plume,
-        baby ? '#eab5de' : '#eab5d2',
+        baby ? '#efb9db' : '#eab5d2',
         0,
         0,
         0,
@@ -393,17 +468,16 @@ export function createCreature(parent, student, progress) {
           [0.304, 0.051, 0, 0],
         ],
         0.065,
-        0.018
+        0.018,
       );
-      if (!baby)
-        tube(plume, '#f5d8df', 0.013, [
-          [0.035, 0.027, 0.058],
-          [0.128, 0.136, 0.058],
-          [0.299, 0.276, 0.058],
-        ]);
+      tube(plume, baby ? '#fff1f7' : '#f5d8df', 0.013, [
+        [0.035, 0.027, 0.058],
+        [0.128, 0.136, 0.058],
+        [0.299, 0.276, 0.058],
+      ]);
       if (has('earLines') || has('dragonStar')) spark(plume, 0.296, 0.38, 0.045, 0.112);
     }
-    if (baby) tail.scale.setScalar(0.88);
+    if (baby) tail.scale.setScalar(cat ? 0.832 : 0.981);
     joints = wings(body, cat, baby, adult, has);
     if (adult) {
       oval(body, c, 0, 0.635, 0, 0.91, 0.373, 0.381, 20);
@@ -429,7 +503,7 @@ export function createCreature(parent, student, progress) {
           arch,
           '#f7d3e4',
           neck.map(([x, y, z], i) => [x - 0.17, y - 0.055, z + 0.063]),
-          [0.151, 0.121, 0.079, 0.061]
+          [0.151, 0.121, 0.079, 0.061],
         );
       head.position.set(...neck.at(-1));
       head.position.y += 0.115;
@@ -437,7 +511,8 @@ export function createCreature(parent, student, progress) {
       if (!cat) head.scale.set(0.87, 0.81, 0.88);
       if (has('mane'))
         for (let i = 0; i < 4; i++)
-          oval(arch, '#e8a4cd', -0.647 + i * 0.066, 1.683 - i * 0.181, -0.08, 0.276, 0.142, 0.069).rotation.z = -0.74;
+          oval(arch, '#e8a4cd', -0.647 + i * 0.066, 1.683 - i * 0.181, -0.08, 0.276, 0.142, 0.069).rotation.z =
+            -0.74;
       if (has('stripes'))
         for (let i = 0; i < 3; i++) {
           const x = -0.131 + i * 0.237;
@@ -457,20 +532,54 @@ export function createCreature(parent, student, progress) {
             [x + 0.228, y + 0.046, 0.363],
           ]);
         }
-    } else {
-      oval(body, c, 0, 0.491, 0, cat ? 0.398 : 0.458, 0.446, 0.379);
-      oval(body, cat ? '#f3dfec' : '#f6e4f2', 0, 0.394, 0.276, 0.272, 0.305, 0.128);
-      head.position.set(0, 1.073, 0.139);
-      if (!baby) head.position.y += 0.082;
+    } else if (baby) {
+      // Curved hips lead to narrow shoulders and a long, soft neck.
+      const profile = [
+        [0, 0.046],
+        [0.174, 0.058],
+        [0.294, 0.128],
+        [0.349, 0.25],
+        [0.359, 0.364],
+        [0.331, 0.523],
+        [0.273, 0.669],
+        [0.228, 0.811],
+        [0.193, 1.027],
+        [0.163, 1.165],
+        [0, 1.211],
+      ];
+      solid(
+        body,
+        new LatheGeometry(
+          profile.map(([r, y]) => new Vector2(r, y)),
+          24,
+        ),
+        c,
+        0,
+        0,
+        0,
+        1,
+        1,
+        0.885,
+      );
+      oval(body, cat ? '#f6e8f2' : '#fce0ed', 0, 0.574, 0.214, cat ? 0.155 : 0.19, 0.41, 0.118, 20).rotation.x =
+        -0.153;
+      head.position.set(0, cat ? 1.254 : 1.294, 0.108);
+      if (cat) head.scale.set(0.927, 0.934, 0.955);
       if (has('bellyLines'))
         for (let i = 0; i < 3; i++) {
-          const y = 0.484 - i * 0.075;
-          tube(body, '#f4c3dc', 0.015, [
-            [-0.153, y, 0.385],
-            [0, y + 0.03, 0.411],
-            [0.153, y, 0.385],
+          const y = 0.543 - i * 0.113,
+            z = [0.339, 0.351, 0.349][i];
+          const width = i === 2 ? 0.09 : 0.126;
+          tube(body, '#edb5d5', 0.014, [
+            [-width, y, z - 0.033],
+            [0, y + 0.035, z],
+            [width, y, z - 0.033],
           ]);
         }
+    } else {
+      oval(body, c, 0, 0.491, 0, 0.398, 0.446, 0.379);
+      oval(body, '#f3dfec', 0, 0.394, 0.276, 0.272, 0.305, 0.128);
+      head.position.set(0, 1.155, 0.139);
     }
     face(head, cat, baby, c, has, blink);
     if (has('collar') || has('catFinery')) {
@@ -486,7 +595,7 @@ export function createCreature(parent, student, progress) {
           adult ? 0.52 * d + 0.135 * front : 0.218 * d,
           adult ? 0.541 : 0.211,
           adult ? 0.187 * front : 0.192,
-          true
+          true,
         );
         legs.push({ leg, phase: d * front, d });
         if (adult)
@@ -498,9 +607,37 @@ export function createCreature(parent, student, progress) {
               [0.013, -0.214, 0],
               [-0.077, -0.414, 0.016],
             ],
-            [0.152, 0.098, 0.085]
+            [0.152, 0.098, 0.085],
           );
-        oval(leg, c, adult ? -0.119 : 0, adult ? -0.438 : -0.095, 0.051, adult ? 0.177 : 0.191, 0.105, 0.152);
+        if (baby) {
+          leg.position.x = (cat ? 0.179 : 0.234) * d;
+          leg.position.z = cat ? 0.278 : 0.139;
+          if (cat)
+            sweep(
+              leg,
+              c,
+              [
+                [0, 0.351, -0.098],
+                [-0.019 * d, 0.192, -0.007],
+                [0, -0.129, 0.035],
+              ],
+              [0.098, 0.082, 0.071],
+            );
+          oval(leg, c, 0, -0.117, 0.096, cat ? 0.108 : 0.153, 0.085, 0.156);
+          for (const toe of cat ? [0] : [-0.042, 0.042])
+            tube(
+              leg,
+              cat ? '#8491b8' : '#b47aac',
+              0.009,
+              [
+                [toe, -0.065, 0.208],
+                [toe, -0.083, 0.239],
+                [toe, -0.13, 0.25],
+              ],
+              5,
+            );
+        } else
+          oval(leg, c, adult ? -0.119 : 0, adult ? -0.438 : -0.095, 0.051, adult ? 0.177 : 0.191, 0.105, 0.152);
         if (!cat && adult)
           for (let i = 0; i < 2; i++)
             sweep(
@@ -511,10 +648,22 @@ export function createCreature(parent, student, progress) {
                 [-0.321, -0.51, 0.07 + i * 0.07],
               ],
               [0.033, 0.001],
-              6
+              6,
             );
       }
-      if (baby && !cat) oval(body, c, d * 0.368, 0.396, 0.227, 0.129, 0.195, 0.128).rotation.z = d * 0.246;
+      if (baby && !cat) {
+        sweep(
+          body,
+          c,
+          [
+            [d * 0.189, 0.647, 0.115],
+            [d * 0.239, 0.48, 0.213],
+            [d * 0.234, 0.291, 0.287],
+          ],
+          [0.089, 0.08, 0.062],
+        );
+        oval(body, c, d * 0.234, 0.284, 0.293, 0.081, 0.074, 0.081);
+      }
     }
     if (has('hatchling') || has('catFinery') || has('dragonStar') || has('catStar') || has('kittenGem')) {
       if (has('catStar')) spark(tail, 0.978, 0.647, 0.094, 0.119);
@@ -540,7 +689,7 @@ export function createCreature(parent, student, progress) {
             [0, -0.031, -0.152, 0.027],
           ],
           0.114,
-          0.014
+          0.014,
         );
       }
   }
@@ -574,7 +723,7 @@ export function createCreature(parent, student, progress) {
         d * (sit ? 0.81 : inside ? 0.665 : 0.26 + Math.sin(t * (fly ? 10 : 2.7)) * (fly ? 0.85 : 0.18));
       joint.rotation.z =
         d *
-        ((sleep ? -1.062 : sit ? -0.489 : fly ? 0.05 : has('budWing') ? -0.429 : -0.069) +
+        ((sleep ? -1.062 : sit ? -0.489 : fly ? 0.05 : has('budWing') ? -0.25 : baby ? -0.236 : -0.069) +
           Math.sin(t * (fly ? 10 : 2.7)) * (fly ? 0.502 : 0.053));
     }
     for (const e of blink) e.scale.y = sleep ? 0.058 : (t + 1.31) % 4.1 < 0.098 ? 0.09 : 1;

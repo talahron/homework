@@ -60,7 +60,7 @@ function svgInventory(child, p, svg) {
   add(calls('magicEgg')[0]?.[4], 'crack');
   add(has('#ead7ee') || has('#e7d9f2'), 'shell');
   add(has('#f1b7d8'), 'tuft');
-  add(has('#f4c3dc'), 'bellyLines');
+  add(has('#edb5d5'), 'bellyLines');
   add(has('#fff2e1'), 'earLines');
   add(called('cutePurpleDragon'), 'hatchling');
   add(called('magicDragon'), 'dragon');
@@ -70,6 +70,15 @@ function svgInventory(child, p, svg) {
   add(has('#ffe1f0'), 'scales');
   add(has('#edc98d'), 'dragonStar');
   add(called('babyCat'), 'kitten');
+  if (called('babyCat') || called('cutePurpleDragon')) {
+    const palette = space
+      ? ['#efb9d3', '#e7be76', '#f6e8f2', '#eed9ef']
+      : ['#ec94c2', '#efb9db', '#f4daa8', '#e2b77c', '#fce0ed', '#ffe4f0'];
+    for (const color of palette) {
+      assert(has(color));
+      assert(catalog.find((item) => item.id === (space ? 'kitten' : 'hatchling')).detail.includes(color.slice(1)));
+    }
+  }
   add(has('M438 214 l5'), 'kittenGem');
   add(called('cat'), 'cat');
   add(has('translate(0 -19) scale(0.61)'), 'shortFeathers');
@@ -142,8 +151,8 @@ test('every one of the 2662 catalog inventories agrees with the original SVG cal
           fingerprint.update(svg);
           assert.deepEqual(inventory(child, p), svgInventory(child, p, svg), child + ' ' + JSON.stringify(p));
         }
-  // All outputs at the pre-game commit, in the loop order above.
-  assert.equal(fingerprint.digest('hex'), 'b93e62ae8fb662f7cfcde555ef5133749a6451cee1a78cb5c9085d9a83948edc');
+  // Unmodified upstream SVG at 3a6fd5b, in the loop order above.
+  assert.equal(fingerprint.digest('hex'), '62d9c5235e131047c5cd3801f7f553ba0b51919ab0c23d4e372dc121c49a8780');
 });
 
 function family() {

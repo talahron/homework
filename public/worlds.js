@@ -81,8 +81,33 @@ function shelf(x,y,s,space){let q=R(-18,-55,36,57,space?'#788bb4':'#aa8f83','rx=
 function wallArt(x,y,s,space){return G(x,y,s,R(-16,-12,32,24,'#f9e8d5','rx="2" stroke="#a69898" stroke-width="2"')+C(6,-4,4,'#edc783')+P('M-13 7 L-5 -4 L3 6 L8 1 L13 7Z',space?'#9c9cc7':'#87a9a1'))}
 
 function babyCat(x,y,id){
- let q=E(0,17,40,9,'#45395930')+P('M19 2 Q58 9 61 -16 Q61 -29 49 -26 Q41 -20 48 -15 Q52 -3 22 -8Z','url(#body'+id+')','stroke="#7586b5" stroke-width="2"')+P('M-12 -5 Q-35 -39 -55 -44 Q-58 -25 -37 -20 Q-43 -8 -12 -5 M12 -5 Q35 -39 55 -44 Q58 -25 37 -20 Q43 -8 12 -5Z','url(#wing'+id+')','stroke="#7b8cb8" stroke-width="1.8"')+E(0,-6,25,27,'url(#body'+id+')','stroke="#7888b7" stroke-width="2"')+E(0,2,15,16,'#f3dfec')+P('M-28 -39 L-31 -68 L-8 -55 Q0 -59 8 -55 L31 -68 L28 -39 Q19 -20 0 -17 Q-19 -20 -28 -39Z','url(#body'+id+')','stroke="#7485b3" stroke-width="2.2"')+P('M-27 -62 L-15 -54 L-25 -47 M27 -62 L15 -54 L25 -47Z','#e7afca')+E(-12,-39,6,7,'#ebce85')+E(12,-39,6,7,'#ebce85')+E(-12,-39,2,5,'#3d4869')+E(12,-39,2,5,'#3d4869')+P('M-3 -29 L0 -26 L3 -29 M0 -26 q-4 5 -8 1 M0 -26 q4 5 8 1','none','stroke="#806c96" stroke-width="1.6" stroke-linecap="round"')+E(-10,16,10,6,'#9eaed4')+E(10,16,10,6,'#9eaed4');
- return G(x,y,1,q)
+ const body='url(#body'+id+')',wing='url(#wing'+id+')',edge='stroke="#7887b5" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"';
+ const plume='stroke="#ede8ff" stroke-width="1.2" stroke-linecap="round"';
+ // A little seated kitten: slim chest, long paws, soft cheeks and bright eyes.
+ const smallWing=P('M-10 -16 C-22 -48 -45 -54 -57 -51 Q-56 -37 -46 -31 Q-52 -23 -37 -20 Q-39 -12 -23 -12 L-10 -7Z',wing,edge)+
+  P('M-15 -14 Q-35 -37 -53 -47 M-25 -16 Q-39 -28 -46 -31 M-34 -20 L-43 -23','none',plume);
+ let q=E(0,22,35,7,'#45395930')+
+  P('M16 10 C35 18 56 7 56 -12 Q57 -21 49 -23 Q41 -24 42 -16 Q45 -8 48 -7 Q45 5 17 2Z',body,edge)+
+  P('M49 -23 Q41 -25 42 -16 Q44 -11 49 -10 Q54 -16 49 -23Z','#eed9ef')+
+  smallWing+'<g transform="scale(-1 1)">'+smallWing+'</g>'+
+  P('M-10 -31 Q-19 -22 -16 -5 C-23 6 -22 19 -11 22 Q0 25 11 22 C22 20 23 7 16 -5 Q19 -22 10 -31Z',body,edge)+
+  P('M-9 -27 Q0 -21 9 -27 Q12 -11 6 4 Q3 12 -2 13 Q-10 7 -9 -27Z','#f6e8f2')+
+  P('M-11 -3 Q-11 8 -13 19 Q-19 22 -15 26 Q-8 28 -4 24 Q-2 11 -3 2 M11 -3 Q11 8 13 19 Q19 22 15 26 Q8 28 4 24 Q2 11 3 2',body,edge)+
+  P('M-13 24 l3 -1 M13 24 l-3 -1','none','stroke="#8491b8" stroke-width=".9" stroke-linecap="round"')+
+  // Rounded, tapered face with softly folded ear tips and a little tuft.
+  P('M-26 -50 Q-30 -62 -29 -79 Q-29 -83 -25 -80 Q-15 -74 -10 -65 Q0 -69 10 -65 Q15 -74 25 -80 Q29 -83 29 -79 Q30 -62 26 -50 Q32 -39 22 -29 Q11 -20 0 -20 Q-12 -20 -22 -29 Q-32 -39 -26 -50Z',body,edge)+
+  P('M-25 -75 Q-18 -70 -14 -64 L-24 -56Z M25 -75 Q18 -70 14 -64 L24 -56Z','#efb9d3')+
+  P('M-5 -64 Q-1 -70 4 -70 Q1 -66 8 -64','none','stroke="#f9e6f2" stroke-width="1.6" stroke-linecap="round"')+
+  E(-12,-44,8,10,'#56638a')+E(12,-44,8,10,'#56638a')+
+  E(-12,-43,5.5,7.3,'#e7be76')+E(12,-43,5.5,7.3,'#e7be76')+
+  E(-12,-44,3.5,6,'#333c62')+E(12,-44,3.5,6,'#333c62')+
+  C(-15,-48,2.7,'#fff')+C(9,-48,2.7,'#fff')+C(-10,-41,1,'#fff')+C(14,-41,1,'#fff')+
+  P('M-20 -50 Q-13 -55 -6 -50 M20 -50 Q13 -55 6 -50','none','stroke="#6a719c" stroke-width="1.3" stroke-linecap="round"')+
+  E(-18,-32,5.5,3,'#eab1c9')+E(18,-32,5.5,3,'#eab1c9')+
+  P('M-12 -32 Q-5 -37 0 -32 Q5 -37 12 -32 Q10 -23 0 -23 Q-10 -23 -12 -32Z','#f8edf3')+
+  P('M-3.5 -33 Q0 -35 3.5 -33 L0 -30Z','#a5749d')+
+  P('M0 -30 Q-3 -25 -6 -28 M0 -30 Q3 -25 6 -28 M-20 -33 l-8 -3 m8 7 l-9 1 M20 -33 l8 -3 m-8 7 l9 1','none','stroke="#776c97" stroke-width="1.1" stroke-linecap="round"');
+ return G(x,y,1,q);
 }
 
 function matureCat(x,y,id,level=10){
@@ -174,25 +199,43 @@ function sproutFirst(x,y,space){
 }
 
 function cutePurpleDragon(x,y,id,level=2){
- const g='<defs><linearGradient id="babyBody'+id+'" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffe0eb"/><stop offset=".55" stop-color="#e58abb"/><stop offset="1" stop-color="#a65d98"/></linearGradient><linearGradient id="babyWing'+id+'" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f4cee7"/><stop offset="1" stop-color="#d398cb"/></linearGradient></defs>';
- const body='url(#babyBody'+id+')',wing='url(#babyWing'+id+')',outline='stroke="#9b6090" stroke-width="2" stroke-linejoin="round"';
- let q=g+E(0,20,65,11,'#594b7933')+
- P('M23 4 Q71 17 82 -11 Q88 -30 68 -30 Q58 -27 61 -19 Q71 -17 69 -9 Q64 0 27 -8Z',body,outline)+P('M76 -29 Q86 -43 96 -38 Q96 -24 86 -17Z','#eab5de','stroke="#986fae" stroke-width="1.2"')+
- P('M-23 -18 Q-53 -57 -73 -48 Q-64 -29 -70 -25 Q-47 -27 -36 -11Z',wing,outline)+P('M23 -18 Q53 -57 73 -48 Q64 -29 70 -25 Q47 -27 36 -11Z',wing,outline)+P('M-36 -11 Q-49 -36 -73 -48 M36 -11 Q49 -36 73 -48','none','stroke="#f5d8ef" stroke-width="1.5"')+
- E(0,1,36,33,body,outline)+E(0,9,22,24,'#f6e4f2')+
- E(-23,23,17,8,body,outline)+E(23,23,17,8,body,outline)+E(-30,4,11,15,body,outline)+E(30,4,11,15,body,outline)+
- P('M-35 -47 Q-47 -78 -34 -85 Q-24 -72 -18 -58 M35 -47 Q47 -78 34 -85 Q24 -72 18 -58Z','#f1d8a8','stroke="#b49ab6" stroke-width="1.4"')+
- P('M-29 -43 Q-47 -64 -57 -51 Q-51 -36 -31 -32 M29 -43 Q47 -64 57 -51 Q51 -36 31 -32Z',wing,outline)+
- E(0,-38,44,35,body,outline)+E(0,-29,31,23,'#f9dbea')+
- E(-16,-42,10,13,'#51436f')+E(16,-42,10,13,'#51436f')+E(-16,-41,5,8,'#c69c6a')+E(16,-41,5,8,'#c69c6a')+E(-16,-42,2.6,6,'#433753')+E(16,-42,2.6,6,'#433753')+C(-20,-47,3.4,'#fff')+C(12,-47,3.4,'#fff')+C(-14,-36,1.4,'#fff')+C(18,-36,1.4,'#fff')+
- E(-27,-25,8,4,'#eaa4cc')+E(27,-25,8,4,'#eaa4cc')+E(-4,-25,2,2,'#81638f')+E(4,-25,2,2,'#81638f')+P('M-8 -17 Q-4 -12 0 -15 Q4 -12 8 -17','none','stroke="#7b5f8f" stroke-width="1.8" stroke-linecap="round"')+
- P('M0 -71 L5 -64 L0 -57 L-5 -64Z','#f4d99b','stroke="#ae8cb8" stroke-width="1"')+sparkle(50,-70,.6,'#fdf1c5')+sparkle(-59,-65,.55,'#fff2cd');
- // shell fragments remain briefly after hatching
- if(level === 2) q+=P('M-63 19 L-58 5 L-49 13 L-43 7 L-40 24 Q-50 28 -63 19Z','#ead7ee','stroke="#ac91b9" stroke-width="1.3"')+P('M52 23 L47 10 L58 15 L67 7 L71 23 Q61 28 52 23Z','#ead7ee','stroke="#ac91b9" stroke-width="1.3"');
- if(level >= 3) q+= P('M-5 -73 Q-8 -88 0 -92 Q7 -86 9 -73Z','#f1b7d8','stroke="#9b6090" stroke-width="1.3"');
- if(level >= 4) q+= P('M-15 5 Q0 -1 15 5 M-13 10 Q0 6 13 10 M-11 16 Q0 13 11 16','none','stroke="#f4c3dc" stroke-width="2" stroke-linecap="round"');
- if(level >= 5) q+= P('M-53 -40 Q-48 -24 -37 -25 M53 -40 Q48 -24 37 -25','none','stroke="#fff2e1" stroke-width="3" stroke-linecap="round"')+sparkle(86,-42,.7);
- return G(x,y,level >= 4 ? 1.10 : 1,q)
+ const g='<defs><linearGradient id="babyBody'+id+'" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffe4ef"/><stop offset=".55" stop-color="#ec94c2"/><stop offset="1" stop-color="#b469a2"/></linearGradient><linearGradient id="babyWing'+id+'" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffe5f0"/><stop offset="1" stop-color="#d99acb"/></linearGradient></defs>';
+ const body='url(#babyBody'+id+')',wing='url(#babyWing'+id+')',outline='stroke="#a26496" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"';
+ // Delicate tapered wings and a slender curled tail. The baby has a graceful
+ // neck and narrow shoulders, with tiny forepaws rather than a round torso.
+ const littleWing=P('M-12 -14 C-26 -47 -48 -56 -65 -58 Q-54 -43 -56 -30 Q-44 -37 -36 -20 Q-31 -28 -23 -13 L-12 -6Z',wing,outline)+
+ P('M-17 -11 Q-36 -42 -65 -58 M-26 -17 Q-37 -34 -56 -30','none','stroke="#fff0f6" stroke-width="1.4" stroke-linecap="round"');
+ let q=g+E(0,25,48,8,'#594b7933')+
+ P('M17 10 C40 19 71 5 71 -14 Q70 -27 60 -26 Q53 -23 55 -17 Q64 -16 63 -9 Q60 4 18 2Z',body,outline)+
+ P('M65 -25 Q74 -40 85 -37 Q85 -27 76 -20 Q69 -17 65 -25Z','#efb9db','stroke="#a26496" stroke-width="1.4"')+
+ P('M70 -24 Q76 -31 81 -34','none','stroke="#fff1f7" stroke-width="1.3" stroke-linecap="round"')+
+ littleWing+'<g transform="scale(-1 1)">'+littleWing+'</g>'+
+ P('M-10 -35 Q-12 -22 -16 -12 C-21 0 -24 16 -14 22 Q0 31 14 22 C24 16 21 0 16 -12 Q12 -22 10 -35Z',body,outline)+
+ P('M-8 -31 Q0 -24 8 -31 Q10 -8 11 5 Q11 17 0 21 Q-11 17 -11 5 Q-10 -8 -8 -31Z','#fce0ed')+
+ P('M-13 -7 Q-17 1 -16 10 Q-20 16 -15 18 Q-11 18 -9 13 L-7 2 M13 -7 Q17 1 16 10 Q20 16 15 18 Q11 18 9 13 L7 2',body,outline)+
+ P('M-12 17 Q-21 19 -22 25 Q-22 30 -11 29 Q-4 28 -5 24 L-6 20 M12 17 Q21 19 22 25 Q22 30 11 29 Q4 28 5 24 L6 20',body,outline)+
+ P('M-17 26 l1 -2 M-12 27 l1 -2 M17 26 l-1 -2 M12 27 l-1 -2','none','stroke="#b47aac" stroke-width="1" stroke-linecap="round"')+
+ // Soft horns, fin-like ears, and a cheek-to-chin taper instead of a ball.
+ P('M-24 -53 Q-33 -72 -27 -82 Q-19 -75 -15 -60 M24 -53 Q33 -72 27 -82 Q19 -75 15 -60Z','#f4daa8','stroke="#ba94ae" stroke-width="1.3"')+
+ P('M-25 -49 Q-40 -62 -47 -54 Q-43 -43 -27 -37 M25 -49 Q40 -62 47 -54 Q43 -43 27 -37Z',wing,outline)+
+ P('M-31 -50 Q-24 -66 -9 -68 Q0 -72 9 -68 Q24 -66 31 -50 Q37 -36 25 -28 Q13 -19 0 -19 Q-13 -19 -25 -28 Q-37 -36 -31 -50Z',body,outline)+
+ P('M-22 -37 Q-15 -42 -8 -35 Q0 -39 8 -35 Q15 -42 22 -37 Q19 -24 0 -23 Q-19 -24 -22 -37Z','#ffe4f0')+
+ E(-12,-47,8.5,11,'#65476e')+E(12,-47,8.5,11,'#65476e')+
+ E(-12,-46,5.5,7.5,'#e2b77c')+E(12,-46,5.5,7.5,'#e2b77c')+
+ E(-12,-47,3.4,6,'#503753')+E(12,-47,3.4,6,'#503753')+
+ C(-15,-51,3,'#fff')+C(9,-51,3,'#fff')+C(-10,-43,1.1,'#fff')+C(14,-43,1.1,'#fff')+
+ P('M-20 -54 Q-12 -59 -5 -54 M20 -54 Q12 -59 5 -54','none','stroke="#97618e" stroke-width="1.3" stroke-linecap="round"')+
+ E(-21,-34,5.5,3.1,'#efabd0')+E(21,-34,5.5,3.1,'#efabd0')+
+ E(-3.4,-34,1.5,1.6,'#94688f')+E(3.4,-34,1.5,1.6,'#94688f')+
+ P('M-7 -28 Q-3 -23 0 -26 Q3 -23 7 -28','none','stroke="#8e5d80" stroke-width="1.6" stroke-linecap="round"')+
+ P('M0 -67 L4 -61 L0 -55 L-4 -61Z','#f5d99b','stroke="#b18eb1" stroke-width=".9"')+
+ sparkle(44,-75,.55,'#fdf1c5')+sparkle(-46,-70,.48,'#fff2cd');
+ // Keep every existing stage-specific unlock, relocated to the slimmer form.
+ if(level === 2) q+=P('M-52 20 L-47 8 L-41 15 L-35 9 L-32 23 Q-42 26 -52 20Z','#ead7ee','stroke="#ac91b9" stroke-width="1.3"')+P('M38 25 L35 12 L45 17 L53 9 L57 24 Q48 29 38 25Z','#ead7ee','stroke="#ac91b9" stroke-width="1.3"');
+ if(level >= 3) q+=P('M-4 -70 Q-7 -85 0 -89 Q6 -83 7 -70Z','#f1b7d8','stroke="#a26496" stroke-width="1.3"');
+ if(level >= 4) q+=P('M-7 -2 Q0 -5 7 -2 M-7 5 Q0 2 7 5 M-5 12 Q0 9 5 12','none','stroke="#edb5d5" stroke-width="1.5" stroke-linecap="round"');
+ if(level >= 5) q+=P('M-47 -44 Q-41 -29 -32 -27 M47 -44 Q41 -29 32 -27','none','stroke="#fff2e1" stroke-width="2.5" stroke-linecap="round"')+sparkle(76,-45,.7);
+ return G(x,y,level >= 4 ? 1.10 : 1,q);
 }
 
 // The open-front house and garden evolve independently of the character.

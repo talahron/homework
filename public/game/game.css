@@ -328,6 +328,10 @@ svg.icon {
     padding: 0 9px;
   }
 }
+@media (max-width: 355px) {
+  .location i { display: none; }
+  .location, #travel { padding: 0 7px; font-size: 13px; }
+}
 @media (prefers-reduced-motion: reduce) {
   * {
     transition: none !important;
