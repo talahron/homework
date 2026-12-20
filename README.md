@@ -44,8 +44,8 @@ The English section is on the same child page after math. Five words by default,
 with illustrated cards, English labels and Hebrew meanings. The parent can
 set 0–10 pictures per child (0 hides the section); like math, settings apply
 tomorrow. Only one submission button covers both sections. English is
-self-reported completion, not a graded quiz. Renewing today's math set keeps
-the day's vocabulary. The bank has 120 common words; the sequence cycles.
+self-reported completion, not a graded quiz. A parent-issued new set replaces
+the vocabulary too, avoiding the previous set when possible. The bank has 120 common words.
 The browser uses a local English speech voice when available, with precomputed
 Flite speech clips as an offline fallback. All assets are served by the Worker
 without external paid services. New submissions store a vocabulary snapshot
@@ -62,8 +62,8 @@ The single homework submit stores the passage, question and written answer
 with the existing math and English submission. No automatic grading of written
 answers: parents can review the response and a reference answer before approval.
 Parent reading level is independent of math and applies tomorrow in Israel.
-Default: easy for Yuval, medium for Shaked. Renewing today's math set keeps
-today's passage. Previously submitted work from the current day can still be reviewed; old submission history was removed at launch.
+Default: easy for Yuval, medium for Shaked. A parent-issued new set picks
+a different passage at the configured level. Previously submitted work from the current day can still be reviewed; old submission history was removed at launch.
 
 Reading selection is deterministic by date and level over the curated
 `reading-bank.mjs` dataset. No runtime AI calls, model credentials, new data store
@@ -127,8 +127,9 @@ Each child has one compact row per previously practiced word (at most
 and next due date. The queue takes overdue words first, oldest due date
 first; it fills remaining slots with unseen words, or the nearest upcoming
 review when the whole bank is known. Missed days and changed card counts do
-not clear the queue. The set is stable on the same calendar day, including
-after a math reset. Only a completed submission (not just opening the page)
+not clear the queue. The set is stable when reopening the same version;
+a parent-issued new set deliberately prioritizes words outside the previous set.
+Only the latest refreshed vocabulary selection per child is cached. Only a completed submission (not just opening the page)
 records the exposure, at most once per word per day. Parent approval does
 not advance the schedule a second time.
 

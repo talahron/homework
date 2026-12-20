@@ -1,7 +1,7 @@
 import { access } from './access.mjs';
 import { defaultPlan, exercises, levels, MAX_QUESTIONS, topics, validatePlan } from './curriculum.mjs';
 import {DEFAULT_ENGLISH_WORDS, MAX_ENGLISH_WORDS} from './vocabulary.mjs';
-import {dailyEnglish, recordEnglish, englishProgressSchema} from './english-progress.mjs';
+import {dailyEnglish, savedEnglishSet, refreshedEnglish, recordEnglish, englishProgressSchema, englishSetSchema} from './english-progress.mjs';
 import {readingFor, publicReading, MAX_READING_ANSWER, READING_LEVELS, defaultReadingLevel} from './reading.mjs';
 import {SUBJECTS, MAX_WORLD_LEVEL, initWorld, prunePast, allProgress, studentProgress, approvedFor, latestSubmitted, decodeSubmission, eligibleSubjects, finishReview, pendingReviews} from './world.mjs';
 export { exercises };
@@ -35,6 +35,7 @@ async function ensure(db,day) {
     await db.prepare(schema).run();
     await db.prepare(plansSchema).run();
     await db.prepare(englishProgressSchema).run();
+    await db.prepare(englishSetSchema).run();
     await initWorld(db,day);
     ready.add(db);
   }
@@ -69,8 +70,11 @@ async function activeFor(db, student, day) {
   // Once submitted, grade retries against the original questions and answers.
   const list = row?.details ? submission(row).math.map(d => [d.question,d.expected])
     : exercises(student,day,row?.version ?? 0,plan);
-  const reading = row?.details ? submission(row).reading ?? null : readingFor(day,plan?.readingLevel ?? defaultReadingLevel(student));
-  const english = row?.details ? submission(row).english??[] : row?.submitted ? [] : await dailyEnglish(db,student,day,plan?.englishCount ?? DEFAULT_ENGLISH_WORDS);
+  // Older math-only refresh versions remain unchanged until the next
+  // deliberate parent reset, so the answer a child is typing stays valid.
+  const refreshed = row?.details ? null : await savedEnglishSet(db,student,day,row?.version ?? 0);
+  const reading = row?.details ? submission(row).reading ?? null : readingFor(day,plan?.readingLevel ?? defaultReadingLevel(student),refreshed!==null ? row.version : 0);
+  const english = row?.details ? submission(row).english??[] : row?.submitted ? [] : refreshed ?? await dailyEnglish(db,student,day,plan?.englishCount ?? DEFAULT_ENGLISH_WORDS);
   return {active:safeRow(student,day,row,list,english,reading),list,reading};
 }
 
@@ -147,9 +151,24 @@ export async function handleApi(request, db, now = new Date(), keys = access) {
     if (pathname === '/api/new-set' && method === 'POST') {
       const body = await payload(request);
       if (!body || !isStudent(body.student)) return asJSON({error:'מסלול לא תקין.'},400);
-      await db.prepare(
-        'INSERT INTO daily (student,day,version) SELECT ?, ?, COALESCE(MAX(version),0)+1 FROM daily WHERE student=? AND day=?'
-      ).bind(body.student,day,body.student,day).run();
+      const student=body.student;
+      const [{active},plan]=await Promise.all([activeFor(db,student,day),planFor(db,student,day)]);
+      const count=plan?.englishCount ?? DEFAULT_ENGLISH_WORDS;
+      // Reviewed receipts intentionally omit answers. Recover their exact
+      // current-day word selection (or regular queue for a pre-refresh set).
+      const previous=active.english.length ? active.english : await dailyEnglish(db,student,day,count,active.version);
+      const words=await refreshedEnglish(db,student,day,count,previous);
+      const statements=[
+        db.prepare('INSERT INTO daily (student,day,version) SELECT ?, ?, COALESCE(MAX(version),0)+1 FROM daily WHERE student=? AND day=?').bind(student,day,student,day),
+        db.prepare(`INSERT INTO refreshed_english(student,day,version,words)
+          SELECT ?,?,MAX(version),? FROM daily WHERE student=? AND day=?
+          ON CONFLICT(student) DO UPDATE SET day=excluded.day,version=excluded.version,words=excluded.words`)
+          .bind(student,day,JSON.stringify(words),student,day)
+      ];
+      // D1 executes both writes atomically. The local SQLite adapter supports
+      // sequential writes for tests; no progress record is modified by reset.
+      if(typeof db.batch==='function')await db.batch(statements);
+      else for(const statement of statements)await statement.run();
       return asJSON({ok:true});
     }
     return asJSON({error:'הפעולה לא זמינה לקישור הזה.'},403);

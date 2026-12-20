@@ -32,7 +32,7 @@ export const DEFAULT_ENGLISH_WORDS = 5;
 // Review gaps are measured from the last completed scheduled encounter.
 // The schedule records exposure, not mastery (there is no graded recall test).
 export const REVIEW_GAPS = [1, 3, 7, 14, 30];
-export function englishWords(day, count = DEFAULT_ENGLISH_WORDS, states = []) {
+export function englishWords(day, count = DEFAULT_ENGLISH_WORDS, states = [], avoid = []) {
   const wanted=Math.max(0, Math.min(MAX_ENGLISH_WORDS, Math.floor(count)));
   const state=new Map(states.filter(s=>Number.isInteger(s.word_index) && vocabulary[s.word_index]).map(s=>[s.word_index,s]));
   const byDate=(a,b)=>a.next_due.localeCompare(b.next_due) || a.repetitions-b.repetitions || a.word_index-b.word_index;
@@ -43,7 +43,14 @@ export function englishWords(day, count = DEFAULT_ENGLISH_WORDS, states = []) {
   // Oldest overdue words have priority, regardless of how many cards the
   // parent wants today. Any extra slots introduce previously unseen words.
   // If the complete bank is known, use the nearest upcoming reviews.
-  const selected=[...seenToday,...due,...unseen,...upcoming].slice(0,wanted)
+  // A deliberate parent refresh is different from reopening the same page:
+  // prefer the remaining due words, then new words, avoiding the prior set.
+  // Unpracticed words that were skipped remain due in the regular queue.
+  const excluded=new Set(avoid);
+  const queue=excluded.size ? [...due,...unseen,...upcoming,...seenToday]
+    : [...seenToday,...due,...unseen,...upcoming];
+  const selected=[...queue.filter(s=>!excluded.has(s.word_index)),
+    ...queue.filter(s=>excluded.has(s.word_index))].slice(0,wanted)
     .sort((a,b)=>a.word_index-b.word_index);
   return selected.map(({word_index:index})=>{
     const [word,hebrew]=vocabulary[index];
