@@ -119,3 +119,28 @@ World art is in `public/worlds.js`; update only the local artwork and stage
 rules to extend the game. The parent authorization and persistence rules
 are in `world.mjs` and `app.mjs`. The browser checks approval counts every
 20 seconds while visible and briefly animates whichever subject grew.
+
+## Spaced English vocabulary
+Daily card count is still controlled independently by the parent (0–10).
+Each child has one compact row per previously practiced word (at most
+120 rows per child) with number of scheduled encounters, last practice day,
+and next due date. The queue takes overdue words first, oldest due date
+first; it fills remaining slots with unseen words, or the nearest upcoming
+review when the whole bank is known. Missed days and changed card counts do
+not clear the queue. The set is stable on the same calendar day, including
+after a math reset. Only a completed submission (not just opening the page)
+records the exposure, at most once per word per day. Parent approval does
+not advance the schedule a second time.
+
+Suggested intervals after completed due encounters: 1, 3, 7, 14, then 30 days
+(repeat monthly). Early supplemental practice does not advance the interval.
+Reviewed cards hide the text until tapped, prompting recall and then
+revealing the English word and Hebrew meaning with the existing English
+audio. This tracks practice exposure, not proven recall/mastery. The exact
+intervals are a practical product choice, not a validated individual optimum.
+
+Research background: Cepeda et al. (2009), distributed practice and long-term
+retention (https://pubmed.ncbi.nlm.nih.gov/19439395/); Rogers & Cheung (2021),
+spacing in primary school L2 vocabulary
+(https://www.cambridge.org/core/journals/studies-in-second-language-acquisition/article/does-it-matter-when-you-review/DFAD98F9D5B1547579EA1CC7D339B85D).
+No external API, new hosting, or additional payment is required.

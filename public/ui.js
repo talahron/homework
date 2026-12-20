@@ -87,21 +87,26 @@ function englishSection(form, words) {
   grid.className='english-grid';
   const status=add('p','',form);
   status.setAttribute('role','status');
-  for (const {word,hebrew,index} of words) {
+  for (const {word,hebrew,index,review} of words) {
     const card=add('div','',grid);
     card.className='english-card';
     const button=add('button','',card);
     button.type='button';
     button.className='english-picture-button';
-    button.setAttribute('aria-label','השמעת המילה '+word+' — '+hebrew);
+    button.setAttribute('aria-label',review?'ניסיון להיזכר במילה ואז השמעתה':'השמעת המילה '+word+' — '+hebrew);
     const picture=add('span','',button);
     picture.className='english-picture';
     picture.style.backgroundPosition=(index%10)*100/9+'% '+Math.floor(index/10)*100/11+'%';
     picture.setAttribute('aria-hidden','true');
     add('span','🔊',button).className='english-speaker';
-    button.onclick=()=>speakWord(word,index,status);
     const en=add('strong',word,card); en.dir='ltr'; en.lang='en';
-    add('span',hebrew,card);
+    const he=add('span',hebrew,card);
+    if(review){en.hidden=true;he.hidden=true;card.classList.add('english-review');}
+    button.onclick=()=>{
+      en.hidden=false;he.hidden=false;
+      button.setAttribute('aria-label','השמעת המילה '+word+' — '+hebrew);
+      speakWord(word,index,status);
+    };
   }
 }
 // Prefer a pre-rendered Hebrew question, with device voice as fallback.

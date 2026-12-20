@@ -29,12 +29,25 @@ export const vocabulary = [
 export const MAX_ENGLISH_WORDS = 10;
 export const DEFAULT_ENGLISH_WORDS = 5;
 
-export function englishWords(day, count = DEFAULT_ENGLISH_WORDS) {
-  const date = Math.floor(Date.parse(day+'T00:00:00Z')/86400000);
-  const start = ((date*count)%vocabulary.length+vocabulary.length)%vocabulary.length;
-  return Array.from({length:count},(_,i)=>{
-    const index=(start+i)%vocabulary.length;
+// Review gaps are measured from the last completed scheduled encounter.
+// The schedule records exposure, not mastery (there is no graded recall test).
+export const REVIEW_GAPS = [1, 3, 7, 14, 30];
+export function englishWords(day, count = DEFAULT_ENGLISH_WORDS, states = []) {
+  const wanted=Math.max(0, Math.min(MAX_ENGLISH_WORDS, Math.floor(count)));
+  const state=new Map(states.filter(s=>Number.isInteger(s.word_index) && vocabulary[s.word_index]).map(s=>[s.word_index,s]));
+  const byDate=(a,b)=>a.next_due.localeCompare(b.next_due) || a.repetitions-b.repetitions || a.word_index-b.word_index;
+  const seenToday=states.filter(s=>state.has(s.word_index) && s.last_seen===day).sort((a,b)=>a.word_index-b.word_index);
+  const due=states.filter(s=>state.has(s.word_index) && s.last_seen<day && s.next_due<=day).sort(byDate);
+  const unseen=vocabulary.map((_,word_index)=>({word_index})).filter(s=>!state.has(s.word_index));
+  const upcoming=states.filter(s=>state.has(s.word_index) && s.last_seen<day && s.next_due>day).sort(byDate);
+  // Oldest overdue words have priority, regardless of how many cards the
+  // parent wants today. Any extra slots introduce previously unseen words.
+  // If the complete bank is known, use the nearest upcoming reviews.
+  const selected=[...seenToday,...due,...unseen,...upcoming].slice(0,wanted)
+    .sort((a,b)=>a.word_index-b.word_index);
+  return selected.map(({word_index:index})=>{
     const [word,hebrew]=vocabulary[index];
-    return {word,hebrew,index};
+    const previous=state.get(index);
+    return {word,hebrew,index,review:Boolean(previous && (previous.last_seen!==day || previous.repetitions>1))};
   });
 }

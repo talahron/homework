@@ -303,3 +303,84 @@ test('both vector worlds have distinct independent stages, blank egg at launch',
     }
   }
 });
+
+test('spaced English review follows elapsed dates and changing parent counts without a backlog reset',async()=>{
+  const {send,sqlite}=fixture();
+  const json=async(...args)=>{const r=await send(...args);assert.equal(r.status,200);return r.json();};
+  const dayAt=n=>new Date(Date.UTC(2026,11,3+n,12));
+  const plan={student:'beginner',count:1,level:'easy',topics:['addition'],readingLevel:'easy'};
+  const setCount=(n,now)=>json('parent','parent/practice',{...plan,englishCount:n},now);
+  const complete=async(c,now)=>json('beginner','submit',{day:c.day,version:c.version,
+    answers:exercises('beginner',c.day,c.version,c.total===3?undefined:plan).map(q=>q[1]),readingAnswer:'תשובה'},now);
+  let c=await json('beginner','today',undefined,dayAt(0));
+  const first=c.english.map(w=>w.index);
+  assert.equal(first.length,5);
+  assert(c.english.every(w=>!w.review));
+  assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM english_progress').get().n,0); // opening isn't practicing
+  await setCount(1,dayAt(0));
+  await complete(c,dayAt(0));await complete(c,dayAt(0));
+  assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM english_progress').get().n,5);
+  assert.equal(sqlite.prepare('SELECT MAX(repetitions) AS n FROM english_progress').get().n,1);
+  c=await json('beginner','today',undefined,dayAt(1));
+  assert.equal(c.english.length,1);assert.equal(c.english[0].review,true);
+  assert.equal(c.english[0].index,first[0]);
+  await setCount(10,dayAt(1));await complete(c,dayAt(1));
+  assert.equal(sqlite.prepare('SELECT next_due FROM english_progress WHERE student=? AND word_index=?').get('beginner',first[0]).next_due,'2026-12-07');
+  const tomorrow=await json('beginner','today',undefined,dayAt(2));
+  assert.equal(tomorrow.english.length,10);
+  assert.deepEqual(tomorrow.english.filter(w=>w.review).map(w=>w.index),first.slice(1));
+  assert.equal(tomorrow.english.filter(w=>!w.review).length,6);
+  assert.deepEqual(tomorrow.english,(await json('beginner','today',undefined,dayAt(2))).english);
+  await setCount(0,dayAt(2));await complete(tomorrow,dayAt(2));
+  const statesBefore=sqlite.prepare('SELECT * FROM english_progress ORDER BY student,word_index').all();
+  c=await json('beginner','today',undefined,dayAt(3));assert.equal(c.english.length,0);
+  await complete(c,dayAt(3));assert.deepEqual(sqlite.prepare('SELECT * FROM english_progress ORDER BY student,word_index').all(),statesBefore);
+  await setCount(1,dayAt(3));
+  c=await json('beginner','today',undefined,dayAt(6)); // missed 2 days: overdue words remain
+  assert.equal(c.english.length,1);assert(c.english[0].review);
+  assert(c.english[0].index>=0&&c.english[0].index<11);
+  assert((await json('advanced','today',undefined,dayAt(6))).english.every(w=>!w.review));
+  await complete(c,dayAt(6));
+  await json('parent','new-set',{student:'beginner'},dayAt(6));
+  assert.deepEqual((await json('beginner','today',undefined,dayAt(6))).english,c.english);
+  sqlite.close();
+});
+
+test('review intervals advance only on a completed due review, including an idempotent retry',async()=>{
+  const {send,sqlite}=fixture();
+  const json=async(...args)=>{const r=await send(...args);assert.equal(r.status,200);return r.json();};
+  const now=n=>new Date(Date.UTC(2026,11,3+n,12));
+  const start=await json('beginner','today',undefined,now(0));
+  const word=start.english[0].index;
+  const row=()=>sqlite.prepare('SELECT repetitions,last_seen,next_due FROM english_progress WHERE student=? AND word_index=?').get('beginner',word);
+  await json('beginner','submit',{day:start.day,version:start.version,answers:exercises('beginner',start.day,start.version).map(q=>q[1]),readingAnswer:'תשובה'},now(0));
+  assert.equal(row().next_due,'2026-12-04');
+  // Parent approval is an idempotent consistency check, not a second exposure.
+  const p=await json('parent','parent',undefined,now(0));const pending=p.reviews[0];
+  await json('parent','parent/approve',{student:'beginner',subject:'english',day:pending.day,version:pending.version,submitted:pending.submitted},now(0));
+  assert.equal(row().repetitions,1);
+  for(const [offset,expectedReps,due] of [[1,2,'2026-12-07'],[4,3,'2026-12-14'],[11,4,'2026-12-28'],[25,5,'2027-01-27']]){
+    const c=await json('beginner','today',undefined,now(offset));
+    assert(c.english.some(w=>w.index===word&&w.review));
+    await json('beginner','submit',{day:c.day,version:c.version,answers:exercises('beginner',c.day,c.version).map(q=>q[1]),readingAnswer:'תשובה'},now(offset));
+    assert.equal(row().repetitions,expectedReps);assert.equal(row().next_due,due);
+  }
+  sqlite.close();
+});
+
+test('word queue is capacity-limited, deterministic and prioritizes overdue words over unseen',async()=>{
+  const {englishWords,vocabulary}=await import('./vocabulary.mjs');
+  const states=[
+    {word_index:3,repetitions:2,last_seen:'2026-12-01',next_due:'2026-12-04'},
+    {word_index:8,repetitions:1,last_seen:'2026-12-01',next_due:'2026-12-02'},
+    {word_index:4,repetitions:2,last_seen:'2026-12-03',next_due:'2026-12-06'}
+  ];
+  assert.deepEqual(englishWords('2026-12-05',1,states).map(w=>w.index),[8]);
+  const ten=englishWords('2026-12-05',10,states);
+  assert.equal(ten.length,10);assert.equal(new Set(ten.map(w=>w.index)).size,10);
+  assert.deepEqual(ten.filter(w=>w.review).map(w=>w.index),[3,8]);
+  assert.deepEqual(englishWords('2026-12-05',10,states),ten);
+  assert.deepEqual(englishWords('2026-12-05',0,states),[]);
+  const known=vocabulary.map((_,word_index)=>({word_index,repetitions:6,last_seen:'2026-12-04',next_due:'2027-01-04'}));
+  const full=englishWords('2026-12-05',10,known);assert.equal(full.length,10);assert(full.every(w=>w.review));
+});

@@ -1,6 +1,7 @@
 import { access } from './access.mjs';
 import { defaultPlan, exercises, levels, MAX_QUESTIONS, topics, validatePlan } from './curriculum.mjs';
-import {englishWords, DEFAULT_ENGLISH_WORDS, MAX_ENGLISH_WORDS} from './vocabulary.mjs';
+import {DEFAULT_ENGLISH_WORDS, MAX_ENGLISH_WORDS} from './vocabulary.mjs';
+import {dailyEnglish, recordEnglish, englishProgressSchema} from './english-progress.mjs';
 import {readingFor, publicReading, MAX_READING_ANSWER, READING_LEVELS, defaultReadingLevel} from './reading.mjs';
 import {SUBJECTS, MAX_WORLD_LEVEL, initWorld, prunePast, allProgress, studentProgress, approvedFor, latestSubmitted, decodeSubmission, eligibleSubjects, finishReview, pendingReviews} from './world.mjs';
 export { exercises };
@@ -33,6 +34,7 @@ async function ensure(db,day) {
   if (!ready.has(db)) {
     await db.prepare(schema).run();
     await db.prepare(plansSchema).run();
+    await db.prepare(englishProgressSchema).run();
     await initWorld(db,day);
     ready.add(db);
   }
@@ -68,7 +70,8 @@ async function activeFor(db, student, day) {
   const list = row?.details ? submission(row).math.map(d => [d.question,d.expected])
     : exercises(student,day,row?.version ?? 0,plan);
   const reading = row?.details ? submission(row).reading ?? null : readingFor(day,plan?.readingLevel ?? defaultReadingLevel(student));
-  return {active:safeRow(student,day,row,list,englishWords(day,plan?.englishCount ?? DEFAULT_ENGLISH_WORDS),reading),list,reading};
+  const english = row?.details ? submission(row).english??[] : row?.submitted ? [] : await dailyEnglish(db,student,day,plan?.englishCount ?? DEFAULT_ENGLISH_WORDS);
+  return {active:safeRow(student,day,row,list,english,reading),list,reading};
 }
 
 async function payload(request) {
@@ -124,6 +127,7 @@ export async function handleApi(request, db, now = new Date(), keys = access) {
       if(!row?.details || row.version!==version || row.submitted!==body.submitted) return asJSON({error:'ההגשה השתנתה. רעננו את המסך.'},409);
       if(!eligibleSubjects(submission(row)).includes(subject)) return asJSON({error:'אין הגשה במקצוע הזה.'},400);
       // Primary key prevents double growth even with concurrent clicks.
+      if(subject==='english') await recordEnglish(db,student,reviewDay,submission(row).english);
       await db.prepare('INSERT OR IGNORE INTO world_approvals (student,day,subject) VALUES (?,?,?)').bind(student,reviewDay,subject).run();
       await finishReview(db,student,reviewDay,day);
       return asJSON({ok:true,progress:await studentProgress(db,student)});
@@ -174,7 +178,10 @@ export async function handleApi(request, db, now = new Date(), keys = access) {
   if (!Array.isArray(body.answers) || body.answers.length !== list.length || !body.answers.every(isAnswer)) {
     return asJSON({error:'יש למלא מספר שלם בכל תרגיל.'},400);
   }
-  if (active.score === list.length) return asJSON(active);
+  if (active.score === list.length) {
+    await recordEnglish(db,id,day,active.english);
+    return asJSON(active);
+  }
   const response = typeof body.readingAnswer === 'string' ? body.readingAnswer.trim() : '';
   if (reading && (!response || response.length > MAX_READING_ANSWER)) {
     return asJSON({error:'יש להקליד תשובה לשאלת הבנת הנקרא (עד ' + MAX_READING_ANSWER + ' תווים).'},400);
@@ -192,6 +199,7 @@ export async function handleApi(request, db, now = new Date(), keys = access) {
   // Keep only the latest submission for review, rather than older attempts.
   const saved = safeRow(id,day,await latest(db,id,day),list);
   if (saved.version !== active.version) return asJSON({error:'יש סט חדש. פתחו מחדש את הקישור.'},409);
+  if(saved.submitted) await recordEnglish(db,id,day,active.english);
   await db.prepare('DELETE FROM daily WHERE student=? AND day=? AND version<?').bind(id,day,active.version).run();
   await finishReview(db,id,day,day);
   return asJSON(saved);
