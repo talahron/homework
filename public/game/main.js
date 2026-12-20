@@ -19,6 +19,7 @@ const refresh=watchWorld((next,changed)=>{
   state.hidden=true;
 },(link,loaded)=>{
   state.hidden=false;
+  if(link){$('ui').hidden=true;document.querySelector('canvas').hidden=true;}
   state.classList.toggle('soft',loaded&&!link);
   message.textContent=link?'פתחי את הקישור האישי שלך למשחק':loaded?'אין עדכון כרגע. אפשר להמשיך לשחק':'לא הצלחנו לטעון את העולם';
   retry.hidden=link;

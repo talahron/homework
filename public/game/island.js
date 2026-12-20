@@ -74,15 +74,15 @@ function distantScene(scene,camera,space) {
   }
   const horizon=group(sky,0,0,3);
   if(space){
-    for(const [x,y,w] of [[-8,-3.186,6.523],[-.53,-2.794,5.14],[7.434,-3.08,5.1]]){
-      oval(horizon,'#706998',x,y,0,w,3.169,1.461,24);
+    for(const [x,y,w] of [[-8,-3.186,6.523],[-.53,-2.794,5.14],[7.434,-3.08,5.66]]){
+      oval(horizon,'#706998',x,y,0,w,3.374,1.461,24);
     }
   }else{
-    for(const [x,y,w,snow] of [[-9,.32,3.91],[-6.79,1.38,3.375],[-.992,2.426,3.363,true],[3.769,1.472,4.224],[7.361,2.169,3.062,true]]){
+    for(const [x,y,w,snow] of [[-9,.32,3.91],[-6.79,1.38,3.375],[.011,2.492,3.363,true],[3.769,1.472,4.224],[7.361,2.169,3.062,true]]){
       const h=5.01+y;
       const mountain=cone(horizon,'#64779c',x,y-h/2,0,0,w,h,7);
       mountain.rotation.y=.312;
-      if(snow)cone(horizon,'#e0e3ed',x,y-.507,0,0,w*1.033/h,1.031,7).rotation.y=.312;
+      if(snow)cone(horizon,'#e0e3ed',x,y-.507,0,0,w*1.09/h,1.031,7).rotation.y=.312;
     }
     for(const x of [-10,-4.481,1.793,8.436])cone(horizon,'#8297ad',x,-2.754,1.646,0,5.194,6.21,8);
   }

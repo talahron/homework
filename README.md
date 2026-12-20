@@ -117,8 +117,9 @@ remain the same.
 
 World art is in `public/worlds.js`; update only the local artwork and stage
 rules to extend the game. The parent authorization and persistence rules
-are in `world.mjs` and `app.mjs`. The browser checks approval counts every
-20 seconds while visible and briefly animates whichever subject grew.
+are in `world.mjs` and `app.mjs`. The browser checks approval counts and the active set every
+10 seconds while visible, animates growth, and automatically reloads on a
+new set or completed approval.
 
 ## Spaced English vocabulary
 Daily card count is still controlled independently by the parent (0–10).

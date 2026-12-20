@@ -9,7 +9,7 @@ import {$,button,inputs,sound} from './controls.js';
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const mix=(from,to,k)=>from+(to-from)*k;
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
-const labels=['אור בין הדפים','סיפור על כוכב','מעבר להר'];
+const labels=['כוכב קטן נפל אל האגם.','חתולה עם כנפיים משתה אותו.','דרקונית ורודה החזירה אותו לשמיים.'];
 
 export function createGame(){
   const canvas=document.querySelector('canvas');
@@ -23,11 +23,11 @@ export function createGame(){
   let quality=Math.min(devicePixelRatio||1,innerWidth<760?1.35:1.5),frames=0,elapsed=0;
   let distance=20.7,focus=vec(0,2.41,0),first=true,toastTimer;
   const particles=[];
-  let gate;
+  let gate, page=0;
   function toast(text){
     clearTimeout(toastTimer);
     $('toast').textContent=text;
-    toastTimer=setTimeout(()=>{$('toast').textContent='';},2100);
+    toastTimer=setTimeout(()=>{$('toast').textContent='';},3500);
   }
   function resize(){
     renderer.setPixelRatio(Math.min(quality,1650/Math.max(innerWidth,innerHeight)));
@@ -73,14 +73,16 @@ export function createGame(){
     land=buildIsland(scene,camera,area,data.islands[area]);
     pet=createCreature(scene,data.player,data.islands[data.player]);
     resident=area===data.player?null:createCreature(scene,area,data.islands[area]);
-    const spawn=land.ids.has('egg')&&!land.ids.has('crack')?0:2.436;
+    const spawn=land.ids.has('egg')&&!land.ids.has('crack')?0:2.875;
     if(resident){
       resident.root.position.set(spawn,0,-.311);
       resident.root.rotation.y=.215;
       resident.root.scale.setScalar(.859);
+      land.spots.push({id:'visitor',x:spawn,y:0,z:-.311,floor:0,height:1.1,radius:1.1,
+        kind:'greet',label:'שלום',last:-10});
     }
     if(was!==area||prev?.player!==data.player){
-      p={x:resident?.root?1.011:spawn,z:resident?2.49:.514,floor:0};
+      p={x:resident?(spawn===0?3.902:-1.431):spawn,z:resident?2.249:.514,floor:0};
       inspect=false;
       zoom=1;
       yaw=.086;
@@ -144,10 +146,11 @@ export function createGame(){
         angle=.08;rest=s;break;
       case 'drawer':
       case 'lamp':s.open=!s.open;break;
-      case 'read':toast(labels[Math.floor(t)%labels.length]+'  ✧');note(7);break;
+      case 'read':toast(labels[page++%labels.length]+'  ✧');note(7);break;
       case 'look':skyView=true;break;
       case 'pass':target={x:s.x,z:p.z>s.z?s.z-1.095:s.z+1.14};break;
       case 'bounce':jump=t;jumpHeight=2.322;break;
+      case 'greet':toast('שלום '+children[area]+'!');break;
       case 'butterfly':break;
     }
   }
@@ -204,7 +207,7 @@ export function createGame(){
     if(picked){
       if(p.floor!==picked.floor)goFloor(picked.floor);
       fly=false;
-      target={x:picked.x,z:picked.z+(picked.kind==='pass'?.763:.476),spot:picked};
+      target={x:picked.x+(picked.kind==='greet'?(p.x>picked.x?3.31:-3.31):0),z:picked.z+(picked.kind==='pass'?.763:.476),spot:picked};
       return;
     }
     pointer.set(2*x/innerWidth-1,1-2*y/innerHeight);
@@ -229,6 +232,7 @@ export function createGame(){
     if(aspect<1&&!close)w=inspect?20.813:9.642;
     if(transition)w=Math.max(13,aspect*9.2);
     w*=zoom;
+    if(resident&&aspect<1&&!inspect)w=Math.max(12,w);
     const follow=close||transition||w<19.81;
     let x=follow?p.x:0,z=follow?p.z:0;
     if(close&&land.house&&inHome(p.x,p.z)){x=mix(p.x,left+houseWidth/2,.417);z=-.031;}
@@ -309,7 +313,10 @@ export function createGame(){
     pet.root.position.set(p.x,y+(rest?.height||0),p.z);
     pet.root.rotation.y=angle;
     pet.update(reduced?1:t,{walk:Math.min(mag,1),fly,rest:rest?.kind,altitude,inside,hop});
-    resident?.update(reduced?1:t+.713);
+    if(resident){
+      const greeting=t-land.spots.at(-1).last;
+      resident.update(reduced?1:t+.713,{hop:greeting<.854?.62*Math.sin(pi*greeting/.854):0});
+    }
     nearest=null;
     let best=1.088;
     for(const s of land.spots){

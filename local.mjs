@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { handleApi } from './app.mjs';
 
-const database = new DatabaseSync(process.env.DB_PATH ?? 'homework.sqlite');
+export function createLocalServer(database, keys) {
 database.exec(readFileSync(new URL('./migrations/0002_daily.sql', import.meta.url), 'utf8'));
 const db = {
   prepare(sql) {
@@ -31,7 +31,7 @@ for(const name of readdirSync(new URL('./public/game/',import.meta.url))) {
   if(!/^[a-z-]+\.(js|css)$/.test(name))continue;
   files.set('/game/'+name,['game/'+name,name.endsWith('.js')?'text/javascript; charset=utf-8':'text/css; charset=utf-8']);
 }
-const server = createServer(async (req, res) => {
+return createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://localhost');
     let response;
@@ -48,7 +48,7 @@ const server = createServer(async (req, res) => {
       response = await handleApi(new Request(url, {
         method: req.method, headers: req.headers,
         body: parts.length ? Buffer.concat(parts) : undefined,
-      }), db);
+      }), db, undefined, keys);
     } else if (files.has(url.pathname) && req.method === 'GET') {
       const [file, type] = files.get(url.pathname);
       response = new Response(readFileSync(new URL('./public/' + file, import.meta.url)), {
@@ -64,6 +64,11 @@ const server = createServer(async (req, res) => {
     res.writeHead(500).end();
   }
 });
-server.listen(Number(process.env.PORT ?? 3000), '127.0.0.1', () => {
-  console.log('http://127.0.0.1:' + server.address().port);
-});
+}
+
+if (import.meta.main) {
+  const server=createLocalServer(new DatabaseSync(process.env.DB_PATH ?? 'homework.sqlite'));
+  server.listen(Number(process.env.PORT ?? 3000), '127.0.0.1', () => {
+    console.log('http://127.0.0.1:' + server.address().port);
+  });
+}

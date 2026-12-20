@@ -205,11 +205,18 @@ function worldSection(work) {
   async function refreshWorld(){
     if(document.hidden||checking)return;
     checking=true;
-    try {update((await api('world')).progress);} catch {} finally {checking=false;}
+    try {
+      const state=await api('world');
+      if(state.day && (state.day!==work.day || state.version!==work.version || state.reviewed!==work.reviewed)) {
+        location.reload();
+        return;
+      }
+      update(state.progress);
+    } catch {} finally {checking=false;}
   }
   document.addEventListener('visibilitychange',refreshWorld);
   window.addEventListener('pageshow',event=>{if(event.persisted)refreshWorld();});
-  setInterval(refreshWorld,20000);
+  setInterval(refreshWorld,10000);
 }
 async function studentView() {
   const work = await api('today');

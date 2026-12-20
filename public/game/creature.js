@@ -14,10 +14,10 @@ function egg(g,cat,has) {
     const t=(.75-y)/.75,r=.61*Math.sqrt(1-t*t)*(1+.16*t)+offset;
     return [Math.sin(a)*r,y,Math.cos(a)*r];
   };
-  for(let i=0;i<4;i++)tube(g,cat?'#b2dbe0':'#94bcb4',.029,
+  for(let i=0;i<4;i++)tube(g,cat?'#b2dbe0':'#94bcb4',.035,
     Array.from({length:49},(_,k)=>{
       const a=tau*k/48;
-      return skin(a,.39+i*.036-.055*Math.cos(5*a),.004);
+      return skin(a,.423+i*.042-.068*Math.cos(5*a),.004);
     }),64);
   oval(g,'#eee5f5',...skin(-.52,1.19),.1,.207,.025).rotation.set(-.5,-.51,-.33);
   diamond(g,'#f0d4a2',...skin(0,.78,.017),.095,.135,.046);
@@ -83,12 +83,12 @@ function face(head,cat,baby,c,has,blink) {
     }
     if(has('tuft'))sweep(head,'#f1b7d8',[[0,.37,0],[-.012,.52,0],[0,.621,-.15]],[.121,.085,0]);
     const len=baby?.46:.696;
-    oval(head,baby?'#f9dbea':c,0,-.15,len-.12,baby?.27:.25,.142,baby?.185:.284);
+    oval(head,baby?'#f9dbea':c,0,-.15,len-.12,baby?.27:.25,.142,baby?.185:.321);
     if(!baby)oval(head,cream,0,-.211,len-.095,.244,.098,.258);
-    for(const d of sides)oval(head,'#795675',d*.081,-.113,len+(baby?.052:.14),.023,.019,.016,8);
+    for(const d of sides)oval(head,'#795675',d*.081,-.113,len+(baby?.052:.18),.023,.019,.016,8);
   }
   eyes(head,cat,baby,blink);
-  const mouth=cat?.449:baby?.502:.845;
+  const mouth=cat?.449:baby?.502:.862;
   for(const d of sides)tube(head,'#755478',.011,[[0,-.195,mouth],[d*.061,-.22,mouth-.009],[d*.119,-.188,mouth-.034]],7);
   if(has('kittenGem')||has('catFinery')||has('catStar')||has('dragonStar')||has('hatchling')){
     diamond(head,gold,0,.211,.342,.082,.128,.061);
@@ -100,7 +100,7 @@ function wings(g,cat,baby,adult,has) {
     if(has('budWing')&&d===1)continue;
     const joint=group(g,d*(adult?.258:.187),adult?.85:.67,-.17,true);
     joints.push({joint,d});
-    const k=has('shortFeathers')?.61:has('foldedFans')?.72:has('budWing')?.47:baby?.52:1;
+    const k=has('shortFeathers')?.61:has('foldedFans')?.72:has('budWing')?.56:baby?.52:1;
     joint.scale.set(k*(adult&&d===-1?1.29:1),k,k);
     const wing=group(joint);
     if(d<0)wing.rotation.y=pi;
@@ -132,8 +132,8 @@ export function createCreature(parent,student,progress) {
   const root=group(parent,0,0,0,true),body=group(root,0,0,0,true),head=group(body,0,0,0,true);
   const shade=group(root,0,0,0,true),shadowMesh=shadow(shade,0,0,adult?1.55:1.06,.72);
   const blink=[],legs=[];
-  let tail,joints=[];
-  const size=has('egg')?1.42:has('bellyLines')?1.518:baby?1.38:has('budWing')?1.18:adult?1.438:1.47;
+  let tail,neckJoint,joints=[];
+  const size=has('egg')?1.965:has('bellyLines')?1.936:baby?1.76:has('budWing')?1.322:adult?1.514:1.642;
   if(has('egg'))egg(body,cat,has);
   else {
     const c=cat?'#aab5dc':baby?'#e58abb':'#d67fb7';
@@ -143,7 +143,7 @@ export function createCreature(parent,student,progress) {
     sweep(tail,c,path,[.18,.111,.097,.083,.073,.036]);
     if(cat && !baby)sweep(tail,'#f1d7ed',[path[4],path[5],[.635,.336,.10]],[.08,.079,0]);
     if(!cat){
-      const plume=group(tail,.955,.386,.045);
+      const plume=group(tail,1.027,.379,.045);
       relief(plume,baby?'#eab5de':'#eab5d2',0,0,0,[[0,0],[.047,.286,.342,.316],[.304,.051,0,0]],.065,.018);
       if(!baby)tube(plume,'#f5d8df',.013,[[.035,.027,.058],[.128,.136,.058],[.299,.276,.058]]);
       if(has('earLines')||has('dragonStar'))spark(plume,.296,.38,.045,.112);
@@ -155,13 +155,16 @@ export function createCreature(parent,student,progress) {
       oval(body,cat?'#ebd9e9':'#f7e4eb',0,.531,.021,.82,.303,.387);
       const neck=cat?[[-.37,.68,0],[-.554,.89,.065],[-.588,1.19,.072]]:
         [[-.37,.673,0],[-.696,.946,.03],[-.795,1.425,.035],[-.918,1.887,.049]];
-      sweep(body,c,neck,cat?[.34,.249,.216]:[.334,.244,.177,.16]);
-      if(!cat)sweep(body,'#f7d3e4',neck.map(([x,y,z],i)=>[x-.17,y-.055,z+.063]),[.151,.121,.079,.061]);
+      neckJoint=group(body,-.37,.68,0,true);
+      const arch=group(neckJoint,.37,-.68,0);
+      arch.add(head);
+      sweep(arch,c,neck,cat?[.34,.249,.216]:[.334,.244,.177,.16]);
+      if(!cat)sweep(arch,'#f7d3e4',neck.map(([x,y,z],i)=>[x-.17,y-.055,z+.063]),[.151,.121,.079,.061]);
       head.position.set(...neck.at(-1));
       head.position.y+=.115;
       head.rotation.y=cat?-.15:-.64;
       if(!cat)head.scale.set(.87,.81,.88);
-      if(has('mane'))for(let i=0;i<4;i++)oval(body,'#e8a4cd',-.647+i*.066,1.683-i*.181,-.08,.276,.142,.069).rotation.z=-.74;
+      if(has('mane'))for(let i=0;i<4;i++)oval(arch,'#e8a4cd',-.647+i*.066,1.683-i*.181,-.08,.276,.142,.069).rotation.z=-.74;
       if(has('stripes'))for(let i=0;i<3;i++){
         const x=-.131+i*.237;
         tube(body,'#e4d5f3',.023,[[x,.954,.18],[x+.027,.777,.364],[x+.148,.686,.392]]);
@@ -189,7 +192,7 @@ export function createCreature(parent,student,progress) {
     for(const d of sides){
       for(const front of (adult?[-1,1]:[1])){
         const leg=group(body,adult?.52*d+.135*front:.218*d,adult?.541:.211,adult?.187*front:.192,true);
-        legs.push({leg,phase:d*front});
+        legs.push({leg,phase:d*front,d});
         if(adult)sweep(leg,c,[[0,0,0],[.013,-.214,0],[-.077,-.414,.016]],[.152,.098,.085]);
         oval(leg,c,adult?-.119:0,adult?-.438:-.095,.051,adult?.177:.191,.105,.152);
         if(!cat&&adult)for(let i=0;i<2;i++)sweep(leg,'#f7e4eb',[[-.223,-.47,.057+i*.07],[-.321,-.51,.07+i*.07]],[.033,.001],6);
@@ -197,9 +200,9 @@ export function createCreature(parent,student,progress) {
       if(baby&&!cat)oval(body,c,d*.368,.396,.227,.129,.195,.128).rotation.z=d*.246;
     }
     if(has('hatchling')||has('catFinery')||has('dragonStar')||has('catStar')||has('kittenGem')){
-      const h=head.position.y;
-      spark(body,head.position.x+.738,h+.561,.421,.104);
-      if(!has('kittenGem'))spark(body,head.position.x-.742,h+.501,.354,.108);
+
+      spark(head,.738,.561,.261,.104);
+      if(!has('kittenGem'))spark(head,-.742,.501,.215,.108);
       if(has('catFinery')) spark(body,1.328,.88,.177,.109);
     }
     if(has('shell'))for(const d of sides){
@@ -211,20 +214,21 @@ export function createCreature(parent,student,progress) {
   function update(t,{walk=0,fly=false,rest='',altitude=0,inside=false,hop=0}={}){
     const sleep=rest==='sleep',sit=sleep||rest==='sit', stride=Math.sin(t*10)*walk;
     const breath=Math.sin(t*2.4);
-    const scale=size*(inside?.59:1)*(sleep?.84:1);
-    body.scale.set(scale,scale*(1+breath*.013-(sit&&adult?.21:0)),scale);
-    body.position.y=altitude+hop+.024+Math.abs(stride)*.079+(fly?.119*breath:0);
-    body.rotation.z=(has('egg')?.216:.043)*stride+(sleep?.19:breath*.019);
+    const scale=size*(inside?.536:1)*(sleep?.779:1);
+    body.scale.set(scale,scale*(1+breath*.013-(sleep?.077:0)),scale);
+    if(neckJoint)neckJoint.rotation.z=sleep?(cat?.713:.838):sit?.144:breath*.017;
+    body.position.y=altitude+hop+.024-(adult&&sit?scale*(sleep?.266:.139):0)+Math.abs(stride)*.079+(fly?.119*breath:0);
+    body.rotation.z=(has('egg')?.216:.043)*stride+(sleep?.024:sit&&adult?-.242:breath*.019);
     head.rotation.z=breath*.055+(sleep?.36:0);
-    head.rotation.x=sleep?.39:-.139+Math.sin(t*1.7)*.042;
-    if(tail)tail.rotation.y=Math.sin(t*1.94)*.312;
-    for(const {leg,phase} of legs){
+    head.rotation.x=sleep?.035:-.139+Math.sin(t*1.7)*.042;
+    if(tail)tail.rotation.y=Math.sin(t*1.94)*.227;
+    for(const {leg,phase,d} of legs){
       leg.rotation.x=stride*phase*.65;
-      leg.rotation.z=sit&&adult?phase*.71:0;
+      leg.rotation.z=sit&&adult?(sleep?-d*1.278:d===1?-1.41:.238):0;
     }
     for(const {joint,d} of joints){
-      joint.rotation.y=d*(sit||inside?1.16:.26+Math.sin(t*(fly?10:2.7))*(fly?.85:.18));
-      joint.rotation.z=d*((fly?.05:-.069)+Math.sin(t*(fly?10:2.7))*(fly?.502:.053));
+      joint.rotation.y=d*(sit?.81:inside?.665:.26+Math.sin(t*(fly?10:2.7))*(fly?.85:.18));
+      joint.rotation.z=d*((sleep?-1.062:sit?-.489:fly?.05:has('budWing')?-.429:-.069)+Math.sin(t*(fly?10:2.7))*(fly?.502:.053));
     }
     for(const e of blink)e.scale.y=sleep?.058:((t+1.31)%4.1<.098?.09:1);
     shadowMesh.material.opacity=rest?0:.5/(1+altitude+hop);

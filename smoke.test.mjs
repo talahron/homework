@@ -449,3 +449,26 @@ test('previously issued math-only set is unchanged until explicit parent refresh
   assert(refreshed.english.every(w=>!legacy.english.some(old=>old.index===w.index)));
   sqlite.close();
 });
+
+test('lightweight world polling exposes the active version and completed approval',async()=>{
+  const {send,sqlite}=fixture();
+  const json=async(...args)=>{const r=await send(...args);assert.equal(r.status,200);return r.json();};
+  const original=await json('advanced','today');
+  let state=await json('advanced','world');
+  assert.deepEqual([state.day,state.version,state.reviewed],[original.day,0,false]);
+  await json('advanced','submit',{day:original.day,version:original.version,
+    answers:exercises('advanced',original.day,original.version).map(q=>q[1]),readingAnswer:'תשובה'});
+  assert.equal((await json('advanced','world')).reviewed,false);
+  const review=(await json('parent','parent')).reviews[0];
+  for(const subject of ['math','english','reading'])await json('parent','parent/approve',{student:'advanced',day:review.day,version:review.version,submitted:review.submitted,subject});
+  state=await json('advanced','world');
+  assert.equal(state.reviewed,true);
+  assert.deepEqual(state.progress,{math:1,english:1,reading:1});
+  await json('parent','new-set',{student:'advanced'});
+  state=await json('advanced','world');
+  assert.deepEqual([state.version,state.reviewed],[1,false]);
+  assert.deepEqual(state.progress,{math:1,english:1,reading:1});
+  assert.equal((await json('beginner','world')).version,0);
+  assert.equal((await json('advanced','world',undefined,after)).day,'2026-12-04');
+  sqlite.close();
+});

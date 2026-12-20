@@ -188,7 +188,14 @@ export async function handleApi(request, db, now = new Date(), keys = access) {
   if (pathname.startsWith('/api/parent') || pathname === '/api/new-set') {
     return asJSON({error:'זה מסך להורים בלבד.'},403);
   }
-  if (pathname === '/api/world' && method === 'GET') return asJSON({progress:await studentProgress(db,id)});
+  if (pathname === '/api/world' && method === 'GET') {
+    const [progress,row]=await Promise.all([studentProgress(db,id),db.prepare(
+      'SELECT version, submitted IS NOT NULL AND details IS NULL AS reviewed FROM daily WHERE student=? AND day=? ORDER BY version DESC LIMIT 1'
+    ).bind(id,day).first()]);
+    // The lightweight world poll also tells an open child page whether the
+    // parent issued a new set or finished approving the current one.
+    return asJSON({progress,day,version:row?.version ?? 0,reviewed:Boolean(row?.reviewed)});
+  }
   const {active,list,reading} = await activeFor(db,id,day);
   if (pathname === '/api/today' && method === 'GET') return asJSON({...active,progress:await studentProgress(db,id)});
   if (!['/api/check','/api/submit'].includes(pathname) || method !== 'POST') {
