@@ -1,14 +1,27 @@
-// One reward per child, subject and Israel calendar date. No answer text is
-// stored in this table; the graph of approvals is also the durable counter.
+// Legacy daily rewards remain intact. New rewards are keyed by child, day,
+// set version and subject, so multiple approved sets may grow on one day.
+// Only tiny keys are retained, never answer text.
 export const SUBJECTS = {math:'חשבון',english:'אנגלית',reading:'שפה'};
 export const MAX_WORLD_LEVEL = 10;
 export const approvalSchema = "CREATE TABLE IF NOT EXISTS world_approvals (student TEXT NOT NULL, day TEXT NOT NULL, subject TEXT NOT NULL CHECK(subject IN ('math','english','reading')), PRIMARY KEY(student,day,subject))";
+export const setApprovalSchema = "CREATE TABLE IF NOT EXISTS world_set_approvals (student TEXT NOT NULL, day TEXT NOT NULL, version INTEGER NOT NULL, subject TEXT NOT NULL CHECK(subject IN ('math','english','reading')), credited INTEGER NOT NULL CHECK(credited IN (0,1)), PRIMARY KEY(student,day,version,subject))";
 const launchSchema = 'CREATE TABLE IF NOT EXISTS world_launch (id INTEGER PRIMARY KEY CHECK(id=1), starts TEXT NOT NULL)';
 const pruned = new WeakMap();
 
 export async function initWorld(db, day) {
   await db.prepare(approvalSchema).run();
+  await db.prepare(setApprovalSchema).run();
   await db.prepare(launchSchema).run();
+  // A previously reviewed, still-open subject already earned its legacy
+  // reward. Reserve that exact set key without counting the reward twice.
+  // New approvals write the set key atomically with their review flag, so
+  // this is idempotent on every Worker instance and never changes a key.
+  await db.prepare(`INSERT OR IGNORE INTO world_set_approvals(student,day,version,subject,credited)
+    SELECT d.student,d.day,d.version,a.subject,0 FROM daily d JOIN world_approvals a
+      ON a.student=d.student AND a.day=d.day
+    WHERE d.details IS NOT NULL AND d.submitted IS NOT NULL
+      AND (json_type(d.details,'$.reviewedSubjects') IS NULL OR EXISTS
+        (SELECT 1 FROM json_each(d.details,'$.reviewedSubjects') WHERE value=a.subject))`).run();
   await db.prepare('INSERT OR IGNORE INTO world_launch (id,starts) VALUES (1,?)').bind(day).run();
   // The owner requested removal of the previous submission history. Begin
   // approval tracking at first live use; don't award retroactive progress.
@@ -46,14 +59,20 @@ export function completeSubmission(saved) {
 
 export const blankProgress = () => ({math:0,english:0,reading:0});
 export async function allProgress(db) {
-  const {results} = await db.prepare('SELECT student,subject,COUNT(*) AS count FROM world_approvals GROUP BY student,subject').all();
+  const {results} = await db.prepare(`SELECT student,subject,COUNT(*) AS count FROM (
+    SELECT student,subject FROM world_approvals UNION ALL
+    SELECT student,subject FROM world_set_approvals WHERE credited=1
+  ) GROUP BY student,subject`).all();
   const progress={beginner:blankProgress(),advanced:blankProgress()};
   for (const row of results) if(Object.hasOwn(progress,row.student) && Object.hasOwn(SUBJECTS,row.subject)) progress[row.student][row.subject] = row.count;
   return progress;
 }
 
 export async function studentProgress(db,student) {
-  const {results} = await db.prepare('SELECT subject, COUNT(*) AS count FROM world_approvals WHERE student=? GROUP BY subject').bind(student).all();
+  const {results} = await db.prepare(`SELECT subject,COUNT(*) AS count FROM (
+    SELECT student,subject FROM world_approvals UNION ALL
+    SELECT student,subject FROM world_set_approvals WHERE credited=1
+  ) WHERE student=? GROUP BY subject`).bind(student).all();
   const result=blankProgress();
   for(const row of results) if(Object.hasOwn(SUBJECTS,row.subject)) result[row.subject]=row.count;
   return result;

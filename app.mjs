@@ -3,7 +3,7 @@ import { defaultPlan, exercises, levels, MAX_QUESTIONS, topics, validatePlan } f
 import {DEFAULT_ENGLISH_WORDS, MAX_ENGLISH_WORDS} from './vocabulary.mjs';
 import {dailyEnglish, savedEnglishSet, refreshedEnglish, recordEnglish, englishProgressSchema, englishSetSchema} from './english-progress.mjs';
 import {readingFor, publicReading, MAX_READING_ANSWER, READING_LEVELS, defaultReadingLevel} from './reading.mjs';
-import {SUBJECTS, MAX_WORLD_LEVEL, initWorld, prunePast, allProgress, studentProgress, submittedFor, submissionApprovals, decodeSubmission, eligibleSubjects, finishReview, pendingReviews, practicedWords, mathAnswered, completeSubmission} from './world.mjs';
+import {SUBJECTS, MAX_WORLD_LEVEL, initWorld, prunePast, allProgress, studentProgress, approvedFor, submittedFor, submissionApprovals, decodeSubmission, eligibleSubjects, finishReview, pendingReviews, practicedWords, mathAnswered, completeSubmission} from './world.mjs';
 export { exercises };
 
 const plansSchema = 'CREATE TABLE IF NOT EXISTS practice_plans (student TEXT NOT NULL, starts TEXT NOT NULL, plan TEXT NOT NULL, PRIMARY KEY(student, starts))';
@@ -132,7 +132,21 @@ export async function handleApi(request, db, now = new Date(), keys = access) {
       const {student,subject,day:reviewDay,version}=body;
       const row=await submittedFor(db,student,reviewDay,version);
       if(!row || row.submitted!==body.submitted)return asJSON({error:'ההגשה השתנתה. רעננו את המסך.'},409);
-      if(!row.details)return asJSON({ok:true,grew:false,progress:await studentProgress(db,student)});
+      if(!row.details){
+        // The old daily cap could erase a later completed set's details as
+        // already reviewed. Allow the parent to explicitly restore the
+        // missing reward for that verified receipt, never silently or twice.
+        if(body.restoreLegacyCredit===true && reviewDay===day && version>0) {
+          const legacy=await approvedFor(db,student,reviewDay);
+          const plan=await planFor(db,student,reviewDay);
+          const assigned=subject!=='english' || (plan?.englishCount??DEFAULT_ENGLISH_WORDS)>0;
+          if(!legacy.has(subject) || !assigned)return asJSON({error:'אין זיכוי קודם המתאים להגשה הזאת.'},400);
+          const result=await db.prepare('INSERT OR IGNORE INTO world_set_approvals(student,day,version,subject,credited) VALUES (?,?,?,?,1)')
+            .bind(student,reviewDay,version,subject).run();
+          return asJSON({ok:true,grew:Number(result?.meta?.changes??result?.changes??0)>0,progress:await studentProgress(db,student)});
+        }
+        return asJSON({ok:true,grew:false,progress:await studentProgress(db,student)});
+      }
       const saved=submission(row), already=await submissionApprovals(db,row,saved);
       if(!eligibleSubjects(saved).includes(subject))return asJSON({error:'אין הגשה במקצוע הזה.'},400);
       if(already.has(subject))return asJSON({ok:true,grew:false,progress:await studentProgress(db,student)});
@@ -140,12 +154,12 @@ export async function handleApi(request, db, now = new Date(), keys = access) {
       const statements=[
         db.prepare('UPDATE daily SET details=? WHERE student=? AND day=? AND version=? AND submitted=? AND details=?')
           .bind(reviewed,student,reviewDay,version,row.submitted,row.details),
-        db.prepare(`INSERT OR IGNORE INTO world_approvals(student,day,subject)
-          SELECT ?,?,? WHERE EXISTS (SELECT 1 FROM daily WHERE student=? AND day=? AND version=? AND submitted=? AND details=?)`)
-          .bind(student,reviewDay,subject,student,reviewDay,version,row.submitted,reviewed)
+        db.prepare(`INSERT OR IGNORE INTO world_set_approvals(student,day,version,subject,credited)
+          SELECT ?,?,?,?,1 WHERE EXISTS (SELECT 1 FROM daily WHERE student=? AND day=? AND version=? AND submitted=? AND details=?)`)
+          .bind(student,reviewDay,version,subject,student,reviewDay,version,row.submitted,reviewed)
       ];
-      // The review belongs to this specific submitted snapshot; the reward's
-      // separate primary key still allows just one growth per subject/day.
+      // Review and growth are per set and subject. Editing the same partial
+      // set and re-approving it cannot grant another reward.
       const results=typeof db.batch==='function' ? await db.batch(statements) : [await statements[0].run(),await statements[1].run()];
       const changes=result=>Number(result?.meta?.changes ?? result?.changes ?? 0);
       if(!changes(results[0]))return asJSON({error:'ההגשה השתנתה. רעננו את המסך.'},409);

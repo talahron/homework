@@ -466,7 +466,7 @@ async function parentView() {
         approving=true;button.disabled=true;
         try{
           const result=await api('parent/approve',{student:row.student,day:row.day,version:row.version,submitted:row.submitted,subject});
-          message.textContent=result.grew ? label+' אושר. העולם של '+row.label+' התקדם.' : label+' אושר. ההתקדמות כבר ניתנה היום.';
+          message.textContent=result.grew ? label+' אושר. העולם של '+row.label+' התקדם.' : label+' אושר. ההתקדמות כבר ניתנה לסט הזה.';
           await load();
         } catch(err){message.textContent=err.message;button.disabled=false;if(err.status===409)await load();}
         finally{approving=false;}
@@ -489,7 +489,7 @@ async function parentView() {
         add('p',row.reviewed ? 'הוגש ✓ · '+time.format(new Date(row.submitted))+' · '+row.score+' מתוך '+row.total+' בחשבון' : row.submitted ? (row.complete?'הוגש':'הוגש חלקית')+' · '+time.format(new Date(row.submitted)) : 'טרם הוגש',card);
         const retry=add('button','סט חדש ל'+row.label,card);
         retry.onclick=async()=>{
-          if (!window.confirm('להחליף את הסט של היום? אפשר לאשר כל מקצוע פעם אחת ביום.')) return;
+          if (!window.confirm('להחליף את הסט? כל סט מאושר יקדם את העולם.')) return;
           retry.disabled=true;
           try {
             await api('new-set',{student:row.student});

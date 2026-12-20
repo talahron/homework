@@ -100,17 +100,19 @@ calls, external assets, stored images, or separate hosting service.
 
 The parent dashboard shows current status, a two-child by three-subject
 progress table, and only submissions still awaiting an approval. A parent
-can approve each available subject once per Israel calendar day regardless of
-how many times a child practices; duplicate approvals cannot grant more growth.
-A parent may approve outstanding work from an earlier day. Approvals are
-durable keys (student, day, subject) with no answer text; the count is the
-progress, capped at stage ten visually until new stages are added.
+can approve each available subject once per set; multiple distinct sets on
+one day may each grow the world. Duplicate approvals or extensions of the
+same partially completed set cannot double-count its reward. A parent may
+approve outstanding work from an earlier day. New rewards are durable keys
+(student, day, version, subject); legacy daily rewards are retained without
+double-counting already-reviewed open sets. Raw progress continues beyond
+stage ten, capped visually until more stages are added.
 
 Once all available subjects are both completed and individually reviewed, the
 answer/question snapshot is cleared from the database. Today's minimal
 receipt remains until the day changes to prevent reopening approved work.
 Separate unreviewed sets stay in the pending review queue until individually
-reviewed, even if a reward was already earned that day. Partial work may be
+reviewed, even if another set earned a reward that day. Partial work may be
 continued in the same set; reviewed partial work is retained only until that
 set or day ends. Reviewed past receipts are removed. At first use
 of this update, pre-launch historical submissions are permanently removed
