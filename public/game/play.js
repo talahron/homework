@@ -373,6 +373,11 @@ export function createGame(sendGift) {
       target = null;
       return;
     }
+    if (id === 'gardenAction' && !$('gardenAction').hidden && nearest?.color) {
+      target = null;
+      use(nearest);
+      return;
+    }
     if (id !== 'action') return;
     if (handleGifts()) return;
     if (activities.current(t) || skyView) {
@@ -451,7 +456,11 @@ export function createGame(sendGift) {
       return;
     }
     if (picked) {
-      approach(picked);
+      if (picked.color && area === data.player) {
+        pinned = false;
+        if (p.floor) goFloor(0);
+        aim({ x: land.x + picked.x, z: picked.z - 0.85 });
+      } else approach(picked);
       return;
     }
     pointer.set((2 * x) / innerWidth - 1, 1 - (2 * y) / innerHeight);
@@ -495,7 +504,7 @@ export function createGame(sendGift) {
       zoom = clamp(zoom + delta * 0.00082, 0.518, 1.113);
     },
   );
-  for (const id of ['travel', 'camera', 'action', 'flight', 'floor']) $(id).onclick = () => action(id);
+  for (const id of ['travel', 'camera', 'action', 'flight', 'floor', 'gardenAction']) $(id).onclick = () => action(id);
   function syncCamera(k) {
     const aspect = innerWidth / innerHeight;
     const inside = !!land.house && inHome(p.x - land.x, p.z);
@@ -713,7 +722,10 @@ export function createGame(sendGift) {
       flying: fly,
       crossing: crossingNow,
       active: live,
+      spot: near,
     });
+    $('gardenAction').hidden = !giftButton?.flower;
+    if (giftButton?.flower) button('gardenAction', near.id.startsWith('border') ? 'music' : icon, actionLabel);
     if (giftButton) button('action', giftButton.icon, giftButton.label);
     else button('action', live ? 'exit' : icon || 'jump', live ? endLabel : actionLabel);
     const heldId = gifts.held?.id || '';

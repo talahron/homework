@@ -137,6 +137,7 @@ export function inputs(canvas, doAction, tap, orbit, zoom) {
     const action = {
       Space: 'action',
       KeyE: 'action',
+      KeyG: 'gardenAction',
       KeyF: 'flight',
       KeyQ: 'floor',
       KeyV: 'camera',

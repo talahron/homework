@@ -83,6 +83,33 @@ try {
   await wait('canvas[data-placed="2"][data-holding=""]');
   await page.reload();
   await wait('canvas[data-placed="2"]');
+  const mobile = await browser.newPage({
+    viewport: { width: 390, height: 844 }, offline: true, isMobile: true, hasTouch: true,
+  });
+  mobile.on('pageerror', (e) => errors.push(e.message));
+  await mobile.goto(url);
+  await mobile.waitForSelector('canvas[data-area=advanced]');
+  const touch = await mobile.context().newCDPSession(mobile);
+  await hold(mobile, 'Left', -15.35, touch);
+  await hold(mobile, 'Down', 4.73, touch);
+  await mobile.waitForSelector('#action[data-item=border0][data-current=gift]');
+  assert.equal(await mobile.innerText('#action'), 'לקחת');
+  await mobile.screenshot({ path: out + '/music-flower.png' });
+  await mobile.tap('#gardenAction');
+  await mobile.waitForSelector('canvas[data-activity=pick][data-holding=""]');
+  await mobile.waitForSelector('#action[data-current=gift]');
+  await mobile.tap('#action');
+  await mobile.waitForSelector('canvas[data-holding="advanced.border0"]');
+  await hold(mobile, 'Up', 0.4, touch);
+  await mobile.tap('#action');
+  await mobile.waitForSelector('canvas[data-placed="1"][data-holding=""]');
+  await hold(mobile, 'Down', 4.73, touch);
+  await mobile.waitForSelector('#action[data-item=border0][data-current=gift]');
+  assert.equal(await mobile.innerText('#action'), 'כבר יש');
+  await mobile.tap('#action');
+  await mobile.waitForSelector('#toast:has-text("אפשר להרים")');
+  assert.equal(await mobile.getAttribute('canvas', 'data-placed'), '1');
+  console.log('Touch musical flower, play, carry, put and duplicate hint passed');
   assert.deepEqual(errors, []);
   console.log(
     'Standalone gift: offline flower across bridge, recipient after reload, move, crystal, reload, zero external requests passed',

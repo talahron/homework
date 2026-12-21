@@ -87,10 +87,10 @@ ID | Child | Stage | Appearance and replacements | Action
 `tall` | Both | 10 | Tall flower #dda2fa / #ffd5a8, 1.01. | chime, pick a temporary bouquet, water + one ribboned flower gift per child
 `glints` | Both | 10 | Two high and two low four-point golden sparks. | —
 `geodes` | Both | 10 | Smaller pair of lavender crystals #d0b9df with spark, .42. | chime + one ribboned crystal gift per child
-`border0` | Both | 10 | Front flower x35, #e9b1c8, .67, alternating depth. | play note and hold bouquet
-`border1` | Both | 10 | Front flower x83, #f2d49e, .67, alternating depth. | play note and hold bouquet
-`border2` | Both | 10 | Front flower x131, #c2b0e9, .67, alternating depth. | play note and hold bouquet
-`border3` | Both | 10 | Front flower x179, #c3e0d2, .67, alternating depth. | play note and hold bouquet
-`border4` | Both | 10 | Front flower x227, #e9b1c8, .67, alternating depth. | play note and hold bouquet
-`border5` | Both | 10 | Front flower x275, #f2d49e, .67, alternating depth. | play note and hold bouquet
-`border6` | Both | 10 | Front flower x323, #c2b0e9, .67, alternating depth. | play note and hold bouquet
+`border0` | Both | 10 | Front flower x35, #e9b1c8, .67, alternating depth. | play note and hold bouquet + one ribboned flower gift per child
+`border1` | Both | 10 | Front flower x83, #f2d49e, .67, alternating depth. | play note and hold bouquet + one ribboned flower gift per child
+`border2` | Both | 10 | Front flower x131, #c2b0e9, .67, alternating depth. | play note and hold bouquet + one ribboned flower gift per child
+`border3` | Both | 10 | Front flower x179, #c3e0d2, .67, alternating depth. | play note and hold bouquet + one ribboned flower gift per child
+`border4` | Both | 10 | Front flower x227, #e9b1c8, .67, alternating depth. | play note and hold bouquet + one ribboned flower gift per child
+`border5` | Both | 10 | Front flower x275, #f2d49e, .67, alternating depth. | play note and hold bouquet + one ribboned flower gift per child
+`border6` | Both | 10 | Front flower x323, #c2b0e9, .67, alternating depth. | play note and hold bouquet + one ribboned flower gift per child

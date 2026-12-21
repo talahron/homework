@@ -66,7 +66,7 @@ export function giftsLayer(send, toast, note, reduced) {
   function offer(spot, area, t) {
     if (!send || area !== player || held || !Object.hasOwn(sources, spot.id) || byId.has(giftId(player, spot.id)))
       return;
-    if (spot.kind === 'pick' || spot.kind === 'chime') offered = { spot, until: t + 4.3 };
+    if (spot.kind === 'chime') offered = { spot, until: t + 4.3 };
   }
   function cancel() {
     offered = null;
@@ -88,7 +88,7 @@ export function giftsLayer(send, toast, note, reduced) {
       if (freePoint(rows, area, x, z)) return { island: area, x, z };
     }
   }
-  function draw({ t, area, islands, here, pet, altitude, inside, flying, crossing, active }) {
+  function draw({ t, area, islands, here, pet, altitude, inside, flying, crossing, active, spot }) {
     const time = reduced ? 0 : t;
     let near = null,
       best = 1.52;
@@ -149,12 +149,26 @@ export function giftsLayer(send, toast, note, reduced) {
       selected = { op: 'take', id: near.id, version: near.version };
       return { icon: 'gift', label: 'להרים' };
     }
+    if (send && !active && !inside && !crossing && !flying && area === player && sources[spot?.id] === 'flower') {
+      const existing = byId.get(giftId(player, spot.id));
+      if (existing) {
+        selected = { existing };
+        return { icon: 'gift', label: 'כבר יש', flower: true };
+      }
+      selected = { op: 'make', source: spot.id };
+      return { icon: 'gift', label: 'לקחת', flower: true };
+    }
     return null;
   }
   async function act() {
     if (pending || !send) return;
     if (!selected) {
       if (held) toast('חפשי דשא פנוי');
+      return;
+    }
+    if (selected.existing) {
+      const { island, holder } = selected.existing;
+      toast(holder ? 'המתנה ביד של ' + children[holder] : 'אפשר להרים באי של ' + children[island]);
       return;
     }
     const command = selected,
