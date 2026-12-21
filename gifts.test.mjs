@@ -1,3 +1,4 @@
+import { sqliteD1 } from './sqlite-d1.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash, randomBytes } from 'node:crypto';
@@ -23,23 +24,7 @@ function family(t) {
   const keys = Object.fromEntries(
     Object.entries(tokens).map(([s, k]) => [createHash('sha256').update(k).digest('hex'), s]),
   );
-  const d1 = {
-    prepare(query) {
-      const s = db.prepare(query);
-      const bind = (...args) => ({
-        async all() {
-          return { results: s.all(...args) };
-        },
-        async run() {
-          return { meta: { changes: s.run(...args).changes } };
-        },
-        async first() {
-          return s.get(...args) ?? null;
-        },
-      });
-      return { ...bind(), bind };
-    },
-  };
+  const d1 = sqliteD1(db);
   async function send(who, body, path = 'game/gift') {
     const request = new Request('https://local.invalid/api/' + path, {
       method: body ? 'POST' : 'GET',

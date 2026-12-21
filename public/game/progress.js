@@ -53,7 +53,7 @@ export async function sendGift(command, refresh) {
     if (!response.ok && !result.error) throw Error('retry');
     return result;
   } catch (error) {
-    const snapshot = await refresh();
+    const snapshot = await refresh({ reconcile: true });
     if (!snapshot) throw error;
     const { player, gifts } = snapshot;
     const id = command.op === 'make' ? giftId(player, command.source) : command.id;
@@ -71,12 +71,22 @@ export async function sendGift(command, refresh) {
 }
 export function watchWorld(onWorld, onError) {
   const key = new URLSearchParams(location.hash.slice(1)).get('key');
-  let busy = false,
+  let inFlight,
     previous,
     stopped = false;
-  async function refresh() {
-    if (stopped || busy || document.hidden) return;
-    busy = true;
+  function refresh({ reconcile = false } = {}) {
+    if (stopped || (document.hidden && !reconcile)) return;
+    // A poll already in progress may predate the write. Queue one read
+    // behind it even in a hidden tab. Ordinary events share the latest read.
+    if (inFlight && !reconcile) return inFlight;
+    const next = inFlight ? inFlight.then(() => stopped ? undefined : read()) : read();
+    const current = next.finally(() => {
+      if (inFlight === current) inFlight = undefined;
+    });
+    inFlight = current;
+    return current;
+  }
+  async function read() {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 12000);
     try {
@@ -91,7 +101,6 @@ export function watchWorld(onWorld, onError) {
       onError(stopped, !!previous);
     } finally {
       clearTimeout(timer);
-      busy = false;
     }
   }
   window.addEventListener('hashchange', () => location.reload());

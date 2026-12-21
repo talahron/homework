@@ -1,3 +1,4 @@
+import { sqliteD1 } from './sqlite-d1.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
@@ -14,16 +15,12 @@ const after=new Date('2026-12-03T22:01:20Z');
 
 function fixture(){
   const sqlite=new DatabaseSync(':memory:');
-  const db={prepare(sql){
-    const stmt=sqlite.prepare(sql);
-    return {run:async()=>stmt.run(),all:async()=>({results:stmt.all()}),
-      bind:(...a)=>({run:async()=>stmt.run(...a),all:async()=>({results:stmt.all(...a)}),first:async()=>stmt.get(...a)??null})};
-  }};
+  const db=sqliteD1(sqlite);
   const send=(role,path,body,now=before)=>handleApi(new Request('https://example.test/api/'+path,{
     method:body===undefined?'GET':'POST',headers:role?{Authorization:'Bearer '+tokens[role]}:{},
     body:body===undefined?undefined:JSON.stringify(body),
   }),db,now,hashes);
-  return {send,sqlite};
+  return {send,sqlite,db};
 }
 
 test('stable daily sets, access separation, grading and parent refresh',async()=>{
@@ -630,4 +627,40 @@ test('game remains read-only and shows old rewards before manual table is create
   assert.equal((await res.json()).progress.math,3);
   assert.equal((await(await send('advanced','world?game=1')).json()).progress.math,3);
   sqlite.close();
+});
+
+test('new-set rolls back its daily version when the English snapshot write fails',async t=>{
+  const {send,sqlite}=fixture();
+  t.after(()=>sqlite.close());
+  const today=async()=> (await send('beginner','today')).json();
+  const beforeSet=await today();
+  sqlite.exec(`CREATE TRIGGER fail_snapshot BEFORE INSERT ON refreshed_english
+    BEGIN SELECT RAISE(ABORT, 'snapshot failed'); END`);
+  await assert.rejects(send('parent','new-set',{student:'beginner'}),/snapshot failed/);
+  assert.deepEqual(await today(),beforeSet);
+  sqlite.exec('DROP TRIGGER fail_snapshot');
+  assert.equal((await send('parent','new-set',{student:'beginner'})).status,200);
+  assert.equal((await today()).version,beforeSet.version+1);
+});
+
+test('API uses D1 batches for English, approval and set refresh, including zero changes',async t=>{
+  const {db,send,sqlite}=fixture();
+  t.after(()=>sqlite.close());
+  const batch=t.mock.method(db,'batch');
+  const json=async(...args)=>{
+    const response=await send(...args);
+    assert.equal(response.status,200);
+    return response.json();
+  };
+  const student='advanced';
+  const {day,version,questions,english}=await json(student,'today');
+  await json(student,'submit',{day,version,answers:questions.map(()=>null),
+    englishPracticed:[english[0].index],readingAnswer:''});
+  const [{submitted}]=(await json('parent','parent')).reviews;
+  await json('parent','parent/approve',{student,day,version,submitted,subject:'english'});
+  await json('parent','new-set',{student});
+  const changes=await Promise.all(batch.mock.calls.map(async call=>
+    (await call.result).map(result=>result.meta.changes)));
+  // Same-day English review is a successful no-op, not a SQL error.
+  assert.deepEqual(changes,[[1],[1,1],[0],[1,1]]);
 });

@@ -219,8 +219,8 @@ export async function handleApi(request, db, now = new Date(), keys = access) {
           ON CONFLICT(student) DO UPDATE SET day=excluded.day,version=excluded.version,words=excluded.words`)
           .bind(student,day,JSON.stringify(words),student,day)
       ];
-      // D1 executes both writes atomically. The local SQLite adapter supports
-      // sequential writes for tests; no progress record is modified by reset.
+      // D1 and the local SQLite adapter batch both writes atomically.
+      // No progress record is modified by reset.
       if(typeof db.batch==='function')await db.batch(statements);
       else for(const statement of statements)await statement.run();
       // A partial submission that was already reviewed can now be retired.

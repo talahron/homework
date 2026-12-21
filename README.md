@@ -15,7 +15,13 @@ a link, generate a fresh 32-byte random hex key, replace the old digest in
 access.mjs and deploy. Endpoints do not accept access keys in query parameters.
 
 ## Tests and local development
-Run `node --test smoke.test.mjs` with Node 24+. For a local browser run,
+With Node 24.2+ run `node scripts/check.mjs` from the repository root.
+It syntax-checks the app, tests and scripts and runs every root
+`*.test.mjs` file. No install, network access or family credentials are required.
+Local and API tests use SQLite to simulate the D1 batch operations used here.
+See [game checks](docs/game.md#build-and-check) for optional Chromium tests.
+
+For a local browser run,
 `node local.mjs` serves the app at http://127.0.0.1:3000. Use a configured
 personal link with the local origin, or use locally generated digests for testing.
 Local SQLite files and raw link files are excluded from Git.

@@ -1,3 +1,4 @@
+import { sqliteD1 } from './sqlite-d1.mjs';
 import { createServer } from 'node:http';
 import { readdirSync, readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
@@ -5,20 +6,7 @@ import { handleApi } from './app.mjs';
 
 export function createLocalServer(database, keys) {
   database.exec(readFileSync(new URL('./migrations/0002_daily.sql', import.meta.url), 'utf8'));
-  const db = {
-    prepare(sql) {
-      const stmt = database.prepare(sql);
-      return {
-        all: async () => ({ results: stmt.all() }),
-        run: async () => stmt.run(),
-        bind: (...values) => ({
-          run: async () => stmt.run(...values),
-          all: async () => ({ results: stmt.all(...values) }),
-          first: async () => stmt.get(...values) ?? null,
-        }),
-      };
-    },
-  };
+  const db = sqliteD1(database);
   const files = new Map([
     ['/', ['index.html', 'text/html; charset=utf-8']],
     ['/style.css', ['style.css', 'text/css; charset=utf-8']],
