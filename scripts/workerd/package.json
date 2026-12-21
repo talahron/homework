@@ -1,0 +1,7 @@
+{
+  "private": true,
+  "description": "Optional local workerd + D1 checks. Not used by the deployed Worker.",
+  "devDependencies": {
+    "miniflare": "5.20261217.1"
+  }
+}
