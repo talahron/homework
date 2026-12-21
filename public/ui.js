@@ -36,6 +36,24 @@ async function api(path, body) {
   }
   return data;
 }
+// Parent commands carry an idempotency key. A failed or unanswered request
+// keeps its key, so pressing the button again retries the same command and
+// can never award or issue twice. A definite answer releases the key, so the
+// next press is a new, independent command.
+const commandKeys=new Map();
+const newCommandId=()=>crypto.randomUUID?.() ??
+  Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
+async function command(key, path, body) {
+  if(!commandKeys.has(key))commandKeys.set(key,newCommandId());
+  try {
+    const result=await api(path,{...body,commandId:commandKeys.get(key)});
+    commandKeys.delete(key);
+    return result;
+  } catch(err) {
+    if(err.status && err.status<500)commandKeys.delete(key);
+    throw err;
+  }
+}
 function routeReload(container) {
   const retry = add('button','טעינה מחדש',container);
   retry.onclick = () => location.reload();
@@ -324,6 +342,11 @@ async function studentView() {
     }
   }
   renderResult(work);
+  if (work.damaged) {
+    // The saved work could not be read. Keep it untouched and wait for a new set.
+    button.disabled = true;
+    status.textContent = 'לא הצלחנו לקרוא את ההגשה. אפשר לבקש סט חדש מההורים.';
+  }
   form.addEventListener('submit',async event => {
     event.preventDefault();
     if (outOfDate) return;
@@ -458,7 +481,7 @@ async function parentView() {
           if(busy||approving)return;
           approving=true;button.disabled=true;
           try{
-            await api('parent/manual-progress',{student:child.student,subject});
+            await command('manual:'+child.student+':'+subject,'parent/manual-progress',{student:child.student,subject});
             message.textContent=subjectNames[subject]+' · '+child.label+' התקדמה בשלב אחד.';
             await load();
           } catch(err){message.textContent=err.message;await load();}
@@ -470,6 +493,7 @@ async function parentView() {
   function reviewCard(row,day,container){
     const card=add('article','',container);card.className='review-card';
     add('h3',row.label+(row.day===day?' · היום':' · '+formatDay(row.day))+' · '+time.format(new Date(row.submitted)),card);
+    if(row.damaged){add('p','לא הצלחנו לקרוא את ההגשה הזאת. היא נשמרה כמו שהיא.',card);return;}
     if(!row.complete)add('p','הגשה חלקית',card);
     for(const [subject,label] of Object.entries(subjectNames)){
       if(!Object.hasOwn(row.approved,subject))continue;
@@ -546,7 +570,7 @@ async function parentView() {
           if (!window.confirm('להחליף את הסט? כל סט מאושר יקדם את העולם.')) return;
           retry.disabled=true;
           try {
-            await api('new-set',{student:row.student});
+            await command('new-set:'+row.student,'new-set',{student:row.student,expectedVersion:row.version});
             message.textContent='הסט התחלף. אותו קישור יפתח את התרגילים החדשים.';
             await load();
           } catch (err) {message.textContent=err.message; retry.disabled=false;}
