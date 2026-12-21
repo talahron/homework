@@ -19,3 +19,40 @@ jobs:
         with:
           node-version: '24'
       - run: node scripts/check.mjs
+  # The real API module in workerd with Cloudflare's local D1. No account,
+  # token or network access to Cloudflare is used.
+  workerd:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci --prefix scripts/workerd --ignore-scripts --no-audit --no-fund
+      - run: node scripts/workerd/d1.mjs
+  # Headless Chromium with SwiftShader WebGL. Not a phone; see docs/game.md.
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci --prefix scripts/game --ignore-scripts --no-audit --no-fund
+      - run: npx --prefix scripts/game playwright-core install --with-deps chromium
+      - name: Browser suites
+        run: |
+          export CHROMIUM="$(node -e "import('./scripts/game/node_modules/playwright-core/index.mjs').then(m=>console.log(m.chromium.executablePath()))")"
+          node scripts/game/run-all.mjs review
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: browser-review
+          path: review/
+          retention-days: 7

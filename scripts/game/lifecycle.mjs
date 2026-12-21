@@ -1,0 +1,228 @@
+// Measure and check the live 3D game's lifecycle in headless Chromium:
+// initial load, rendering cost with both islands and many gifts, the stall
+// and state loss when the sibling's island changes, and GPU resource growth
+// over repeated updates. Synthetic keys, in-memory database, loopback only.
+//
+//   CHROMIUM=/path/to/chromium node scripts/game/lifecycle.mjs [outDir]
+//   BASELINE=1 …   report the numbers without asserting state preservation
+//
+// Headless SwiftShader numbers are relative, not phone measurements.
+import assert from 'node:assert/strict';
+import { createHash, randomBytes } from 'node:crypto';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { once } from 'node:events';
+import { DatabaseSync } from 'node:sqlite';
+import { chromium } from 'playwright-core';
+import { createLocalServer } from '../../local.mjs';
+import { freePoint, sources } from '../../public/game/gift-rules.js';
+
+const baseline = process.env.BASELINE === '1';
+const out = resolve(process.argv[2] || 'review');
+mkdirSync(out, { recursive: true });
+const roles = ['beginner', 'advanced', 'parent'];
+const tokens = Object.fromEntries(roles.map((r) => [r, randomBytes(32).toString('hex')]));
+const keys = Object.fromEntries(roles.map((r) => [createHash('sha256').update(tokens[r]).digest('hex'), r]));
+const db = new DatabaseSync(':memory:');
+const server = createLocalServer(db, keys);
+server.listen(0, '127.0.0.1');
+await once(server, 'listening');
+const origin = 'http://127.0.0.1:' + server.address().port;
+const api = async (role, path, body) => {
+  const res = await fetch(origin + '/api/' + path, {
+    method: body ? 'POST' : 'GET',
+    headers: { Authorization: 'Bearer ' + tokens[role], 'Content-Type': 'application/json' },
+    body: body && JSON.stringify(body),
+  });
+  const data = await res.json();
+  assert(res.ok, JSON.stringify(data));
+  return data;
+};
+// Raw progress through the real parent endpoint (no direct table writes).
+async function award(student, subject, n) {
+  for (let i = 0; i < n; i++) await api('parent', 'parent/manual-progress', { student, subject });
+}
+await api('parent', 'parent');
+for (const subject of ['math', 'english', 'reading']) {
+  await award('advanced', subject, 10);
+  await award('beginner', subject, 9);
+}
+// Every unlocked gift source for both children, placed on free ground.
+const placed = [];
+for (const [creator, island] of [
+  ['advanced', 'beginner'],
+  ['beginner', 'advanced'],
+]) {
+  const { progress } = await api(creator, 'world?game=1');
+  assert(progress.reading >= 9);
+  for (const source of Object.keys(sources)) {
+    const made = await fetch(origin + '/api/game/gift', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + tokens[creator] },
+      body: JSON.stringify({ op: 'make', source }),
+    });
+    if (!made.ok) continue;
+    const gift = (await made.json()).gifts.find((g) => g.holder === creator);
+    let spot;
+    for (let x = -18; x <= 18 && !spot; x += 1.5)
+      for (let z = -9; z <= 9 && !spot; z += 1.5) if (freePoint(placed, island, x, z)) spot = { x, z };
+    const put = { op: 'put', id: gift.id, version: gift.version, island, ...spot };
+    const res = await (await fetch(origin + '/api/game/gift', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + tokens[creator] },
+      body: JSON.stringify(put),
+    })).json();
+    placed.splice(0, placed.length, ...res.gifts);
+  }
+}
+
+// Count WebGL work and live GPU objects without touching the game code.
+const instrument = () => {
+  const stats = (window.__stats = { draws: 0, triangles: 0, renders: 0, buffers: 0, textures: 0, programs: 0, ready: 0 });
+  for (const proto of [WebGLRenderingContext.prototype, WebGL2RenderingContext.prototype]) {
+    const wrap = (name, fn) => {
+      const original = proto[name];
+      proto[name] = function (...args) {
+        fn(args);
+        return original.apply(this, args);
+      };
+    };
+    wrap('drawElements', ([mode, count]) => {
+      stats.draws++;
+      if (mode === 4) stats.triangles += count / 3;
+    });
+    wrap('drawArrays', ([mode, , count]) => {
+      stats.draws++;
+      if (mode === 4) stats.triangles += count / 3;
+    });
+    wrap('clear', () => stats.renders++);
+    wrap('createBuffer', () => stats.buffers++);
+    wrap('deleteBuffer', () => stats.buffers--);
+    wrap('createTexture', () => stats.textures++);
+    wrap('deleteTexture', () => stats.textures--);
+    wrap('createProgram', () => stats.programs++);
+    wrap('deleteProgram', () => stats.programs--);
+  }
+  window.__longTasks = [];
+  new PerformanceObserver((list) => {
+    for (const e of list.getEntries()) window.__longTasks.push({ start: e.startTime, duration: e.duration });
+  }).observe({ type: 'longtask', buffered: true });
+  new MutationObserver(() => {
+    const canvas = document.querySelector('canvas');
+    if (!stats.ready && canvas?.dataset.area) stats.ready = performance.now();
+  }).observe(document, { subtree: true, attributes: true, attributeFilter: ['data-area'] });
+};
+const browser = await chromium.launch({
+  executablePath: process.env.CHROMIUM || 'chromium',
+  args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--enable-precise-memory-info'],
+});
+const report = { baseline, gifts: placed.length };
+const errors = [];
+const sample = async (page, ms = 3000) => {
+  const a = await page.evaluate(() => ({ ...window.__stats }));
+  await page.waitForTimeout(ms);
+  const b = await page.evaluate(() => ({ ...window.__stats }));
+  const renders = Math.max(1, b.renders - a.renders);
+  return {
+    drawsPerFrame: Math.round((b.draws - a.draws) / renders),
+    trianglesPerFrame: Math.round((b.triangles - a.triangles) / renders),
+    framesPerSecond: Math.round((renders * 1000) / ms),
+  };
+};
+const live = (page) =>
+  page.evaluate(() => ({
+    buffers: __stats.buffers,
+    textures: __stats.textures,
+    programs: __stats.programs,
+    heapMB: Math.round(performance.memory.usedJSHeapSize / 1e5) / 10,
+  }));
+const state = (page) =>
+  page.evaluate(() => {
+    const c = document.querySelector('canvas');
+    return {
+      x: c.dataset.x,
+      z: c.dataset.z,
+      bridge: c.dataset.bridge,
+      activity: c.dataset.activity,
+      action: document.getElementById('action').textContent,
+    };
+  });
+async function refresh(page) {
+  const event = page.waitForResponse((r) => r.url().endsWith('/api/world?game=1'));
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await event;
+}
+// The longest main-thread task while the next poll applies a change.
+async function stall(page, change) {
+  const mark = await page.evaluate(() => performance.now());
+  await change();
+  await refresh(page);
+  await page.waitForTimeout(1500);
+  return page.evaluate(
+    (mark) => Math.round(Math.max(0, ...window.__longTasks.filter((t) => t.start >= mark).map((t) => t.duration))),
+    mark,
+  );
+}
+try {
+  const page = await browser.newPage({ viewport: { width: 1200, height: 750 }, reducedMotion: 'reduce' });
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.addInitScript(instrument);
+  const started = Date.now();
+  await page.goto(origin + '/game/#key=' + tokens.advanced);
+  await page.waitForSelector('canvas[data-area=advanced]');
+  await page.waitForTimeout(500);
+  report.load = {
+    readyMs: Math.round(await page.evaluate(() => __stats.ready)),
+    wallMs: Date.now() - started,
+    longestTaskMs: Math.round(await page.evaluate(() => Math.max(0, ...__longTasks.map((t) => t.duration)))),
+  };
+  report.ownIsland = await sample(page);
+  await page.keyboard.press('KeyT');
+  await page.waitForTimeout(2500);
+  report.bothIslands = await sample(page);
+  report.gpuAfterOpen = await live(page);
+  // Nap in the bed (the browser suite uses the same overview coordinates).
+  await page.mouse.click(302, 275);
+  await page.waitForFunction(() => document.getElementById('action').textContent === 'לקום');
+  const before = await state(page);
+  // 1. The sister's island gains its last stage while this child naps.
+  report.siblingStallMs = await stall(page, () =>
+    Promise.all(['math', 'english', 'reading'].map((s) => award('beginner', s, 1))),
+  );
+  const afterSibling = await state(page);
+  report.siblingPreserved = JSON.stringify(afterSibling) === JSON.stringify(before);
+  report.bothIslandsAfterSibling = await sample(page);
+  await page.screenshot({ path: out + '/lifecycle-sibling.png' });
+  // 2. A gift-only change.
+  const gift = placed.find((g) => g.island === 'advanced' && g.creator === 'beginner');
+  report.giftStallMs = await stall(page, () =>
+    api('beginner', 'game/gift', { op: 'make', source: 'tall' }).catch(() => {}),
+  );
+  report.giftPreserved = JSON.stringify(await state(page)) === JSON.stringify(before);
+  // 3. This child's own raw total grows past the visual cap: no visual change.
+  report.rawOnlyStallMs = await stall(page, () => award('advanced', 'english', 1));
+  report.rawOnlyPreserved = JSON.stringify(await state(page)) === JSON.stringify(before);
+  // 4. Repeated sibling changes: live GPU objects must not keep growing.
+  const gpu = [];
+  for (let i = 0; i < 4; i++) {
+    await stall(page, () => award('beginner', 'math', 1));
+    gpu.push(await live(page));
+  }
+  report.gpuAfterRepeatedUpdates = gpu;
+  report.errors = errors;
+  writeFileSync(out + '/lifecycle.json', JSON.stringify(report, null, 2));
+  console.log(JSON.stringify(report, null, 2));
+  assert.deepEqual(errors, []);
+  assert(gift, 'fixture has a delivered gift');
+  if (!baseline) {
+    assert(report.siblingPreserved, 'sibling unlock keeps the nap, position and bridge');
+    assert(report.giftPreserved && report.rawOnlyPreserved);
+    const growth = gpu.at(-1).buffers - gpu[0].buffers;
+    assert(growth <= 0, 'no GPU buffer growth across repeated updates: ' + growth);
+    assert(gpu.at(-1).textures - gpu[0].textures <= 0, 'no texture growth');
+  }
+  console.log('Lifecycle measurements ' + (baseline ? 'recorded (baseline)' : 'passed'));
+} finally {
+  await browser.close();
+  server.close();
+}
