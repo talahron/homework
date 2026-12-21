@@ -4,9 +4,27 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { handleApi } from './app.mjs';
 
+// Static responses get the same headers as Cloudflare's static assets, from
+// public/_headers (only the "/*" block is used by this project).
+export function staticHeaders(text = readFileSync(new URL('./public/_headers', import.meta.url), 'utf8')) {
+  const headers = {};
+  let all = false;
+  for (const line of text.split('\n')) {
+    if (!line.trim() || line.trim().startsWith('#')) continue;
+    if (!/^\s/.test(line)) {
+      all = line.trim() === '/*';
+      continue;
+    }
+    const at = line.indexOf(':');
+    if (all && at > 0) headers[line.slice(0, at).trim()] = line.slice(at + 1).trim();
+  }
+  return headers;
+}
+
 export function createLocalServer(database, keys) {
-  database.exec(readFileSync(new URL('./migrations/0002_daily.sql', import.meta.url), 'utf8'));
+  // The schema is applied by the Worker code itself (schema.mjs), as in production.
   const db = sqliteD1(database);
+  const assetHeaders = staticHeaders();
   const files = new Map([
     ['/', ['index.html', 'text/html; charset=utf-8']],
     ['/style.css', ['style.css', 'text/css; charset=utf-8']],
@@ -60,7 +78,7 @@ export function createLocalServer(database, keys) {
       } else if (files.has(url.pathname) && req.method === 'GET') {
         const [file, type] = files.get(url.pathname);
         response = new Response(readFileSync(new URL('./public/' + file, import.meta.url)), {
-          headers: { 'Content-Type': type },
+          headers: { ...assetHeaders, 'Content-Type': type },
         });
       } else {
         response = new Response('Not found', { status: 404 });

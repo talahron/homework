@@ -1,6 +1,12 @@
 import {renderWorld} from './worlds.js?v=3';
 import {baseStages} from './progression.js?v=1';
-import {audioClips} from './english-audio.js';
+// The offline English clips (~330 KB) are only needed on a child page with
+// English cards, and only when no local English voice is available. Load them
+// in the background after the page is drawn instead of before it.
+let englishClips=null, englishLoad=null;
+const loadEnglishAudio=()=>englishLoad??=import('./english-audio.js')
+  .then(module=>{englishClips=module.audioClips;return englishClips;})
+  .catch(()=>{englishLoad=null;return null;});
 const readingAudioModules = {
   easy:()=>import('./reading-audio-easy.js'),
   medium:()=>import('./reading-audio-medium.js'),
@@ -81,13 +87,15 @@ function speakWord(word, index, status) {
   if (playingAudio) { playingAudio.pause(); playingAudio=null; }
   const synth=window.speechSynthesis;
   if (synth) synth.cancel();
-  const fallback=()=>{
+  const play=clips=>{
     if (serial!==speechSerial) return;
-    const clip=audioClips[index];
+    const clip=clips?.[index];
     if (!clip) { status.textContent='לא הצלחנו להשמיע. נסו שוב.'; return; }
     playingAudio=slowRecording(clip);
     playingAudio.play().catch(()=>{ if(serial===speechSerial) status.textContent='לא הצלחנו להשמיע. נסו שוב.'; });
   };
+  // Normally already loaded, so playback starts inside the same tap.
+  const fallback=()=>englishClips ? play(englishClips) : loadEnglishAudio().then(play);
   // Prefer an installed English voice; the bundled offline recording is reliable
   // even when speech synthesis is unavailable on this phone.
   const voice=synth?.getVoices().find(v=>v.lang.toLowerCase().startsWith('en') && v.localService);
@@ -303,7 +311,10 @@ async function studentView() {
   const allowedWords=new Set((work.english??[]).map(w=>w.index));
   const draftWords=readDraft(practicedKey);
   const practiced=new Set([...(work.englishPracticed??[]),...(Array.isArray(draftWords)?draftWords:[])].filter(i=>allowedWords.has(i)));
-  if (work.english?.length) englishSection(form,work.english,practiced,()=>writeDraft(practicedKey,[...practiced]));
+  if (work.english?.length) {
+    englishSection(form,work.english,practiced,()=>writeDraft(practicedKey,[...practiced]));
+    setTimeout(loadEnglishAudio,0);
+  }
   const reading = work.reading ? readingSection(form,work.reading,key+':reading') : null;
   const submitArea=add('div','',form);
   submitArea.className='submit-area';

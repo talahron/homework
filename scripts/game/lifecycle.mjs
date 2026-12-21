@@ -104,6 +104,8 @@ const instrument = () => {
     wrap('deleteProgram', () => stats.programs--);
   }
   window.__longTasks = [];
+  window.__violations = [];
+  document.addEventListener('securitypolicyviolation', (e) => __violations.push(e.violatedDirective + ' ' + e.blockedURI));
   new PerformanceObserver((list) => {
     for (const e of list.getEntries()) window.__longTasks.push({ start: e.startTime, duration: e.duration });
   }).observe({ type: 'longtask', buffered: true });
@@ -153,15 +155,56 @@ async function refresh(page) {
   await event;
 }
 // The longest main-thread task while the next poll applies a change.
+const marks = [];
 async function stall(page, change) {
   const mark = await page.evaluate(() => performance.now());
+  marks.push(Math.round(mark));
   await change();
   await refresh(page);
-  await page.waitForTimeout(1500);
+  // Let the page apply the snapshot, then wait for two frames so a long task
+  // has finished and been reported before reading the observer.
+  await page.waitForTimeout(800);
+  await page.evaluate(
+    () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 400)))),
+  );
   return page.evaluate(
     (mark) => Math.round(Math.max(0, ...window.__longTasks.filter((t) => t.start >= mark).map((t) => t.duration))),
     mark,
   );
+}
+// Worksheet and parent pages on a slow connection (~1.6 Mbit/s, 150 ms RTT):
+// time until the page is usable and bytes fetched.
+async function worksheets() {
+  const result = {};
+  for (const [name, role, path, ready] of [
+    ['child', 'beginner', '/', '.finish-button'],
+    ['parent', 'parent', '/?view=results', '.progress-table'],
+  ]) {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    await page.addInitScript(instrument);
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Network.enable');
+    await cdp.send('Network.emulateNetworkConditions', {
+      offline: false,
+      latency: 150,
+      downloadThroughput: 200000,
+      uploadThroughput: 100000,
+    });
+    let bytes = 0;
+    cdp.on('Network.loadingFinished', (e) => (bytes += e.encodedDataLength));
+    const started = Date.now();
+    await page.goto(origin + path + '#key=' + tokens[role]);
+    await page.waitForSelector(ready);
+    const usableMs = Date.now() - started;
+    await page.waitForTimeout(4000);
+    result[name] = {
+      usableMs,
+      kilobytesAfter4s: Math.round(bytes / 1024),
+      violations: await page.evaluate(() => __violations),
+    };
+    await page.close();
+  }
+  return result;
 }
 try {
   const page = await browser.newPage({ viewport: { width: 1200, height: 750 }, reducedMotion: 'reduce' });
@@ -177,20 +220,25 @@ try {
     longestTaskMs: Math.round(await page.evaluate(() => Math.max(0, ...__longTasks.map((t) => t.duration)))),
   };
   report.ownIsland = await sample(page);
+  // Nap in the bed (the browser suite uses the same overview coordinates),
+  // then open the bridge while asleep so both islands are in the scene.
+  await page.mouse.click(302, 275);
+  await page.waitForFunction(() => document.getElementById('action').textContent === 'לקום');
   await page.keyboard.press('KeyT');
   await page.waitForTimeout(2500);
   report.bothIslands = await sample(page);
   report.gpuAfterOpen = await live(page);
-  // Nap in the bed (the browser suite uses the same overview coordinates).
-  await page.mouse.click(302, 275);
-  await page.waitForFunction(() => document.getElementById('action').textContent === 'לקום');
   const before = await state(page);
+  assert.equal(before.bridge, 'open');
+  assert.equal(before.activity, 'sleep');
   // 1. The sister's island gains its last stage while this child naps.
   report.siblingStallMs = await stall(page, () =>
     Promise.all(['math', 'english', 'reading'].map((s) => award('beginner', s, 1))),
   );
   const afterSibling = await state(page);
   report.siblingPreserved = JSON.stringify(afterSibling) === JSON.stringify(before);
+  report.stateBefore = before;
+  report.stateAfterSibling = afterSibling;
   report.bothIslandsAfterSibling = await sample(page);
   await page.screenshot({ path: out + '/lifecycle-sibling.png' });
   // 2. A gift-only change.
@@ -202,26 +250,60 @@ try {
   // 3. This child's own raw total grows past the visual cap: no visual change.
   report.rawOnlyStallMs = await stall(page, () => award('advanced', 'english', 1));
   report.rawOnlyPreserved = JSON.stringify(await state(page)) === JSON.stringify(before);
-  // 4. Repeated sibling changes: live GPU objects must not keep growing.
-  const gpu = [];
-  for (let i = 0; i < 4; i++) {
-    await stall(page, () => award('beginner', 'math', 1));
+  // 4. Repeated sibling visual changes (stage 10 ↔ 9 in English, written
+  // directly to the synthetic database): live GPU objects must not grow.
+  const gpu = [],
+    stalls = [];
+  for (let i = 0; i < 6; i++) {
+    stalls.push(
+      await stall(page, async () =>
+        db
+          .prepare("UPDATE world_manual_progress SET count=count+? WHERE student='beginner' AND subject='english'")
+          .run(i % 2 ? 1 : -1),
+      ),
+    );
     gpu.push(await live(page));
   }
+  report.repeatedSiblingStallsMs = stalls;
+  // 5. This child's own island and character change while she naps (English
+  // and math stage 10 → 9 → 10): the bed still exists, so the nap continues.
+  const own = [];
+  for (const delta of [-1, 1]) {
+    own.push(
+      await stall(page, async () =>
+        db
+          .prepare("UPDATE world_manual_progress SET count=count+? WHERE student='advanced' AND subject IN ('english','math')")
+          .run(delta),
+      ),
+    );
+  }
+  report.ownIslandStallsMs = own;
+  report.ownPreserved = JSON.stringify(await state(page)) === JSON.stringify(before);
+  report.preservedAfterRepeats = JSON.stringify(await state(page)) === JSON.stringify(before);
   report.gpuAfterRepeatedUpdates = gpu;
   report.errors = errors;
+  report.cspViolations = await page.evaluate(() => __violations);
+  report.worksheet = await worksheets();
+  report.longTasks = await page.evaluate(() => __longTasks.map((t) => [Math.round(t.start), Math.round(t.duration)]));
+  report.marks = marks;
   writeFileSync(out + '/lifecycle.json', JSON.stringify(report, null, 2));
   console.log(JSON.stringify(report, null, 2));
   assert.deepEqual(errors, []);
+  assert.deepEqual(report.cspViolations, []);
   assert(gift, 'fixture has a delivered gift');
   if (!baseline) {
     assert(report.siblingPreserved, 'sibling unlock keeps the nap, position and bridge');
-    assert(report.giftPreserved && report.rawOnlyPreserved);
+    assert(report.giftPreserved && report.rawOnlyPreserved && report.preservedAfterRepeats);
+    assert(report.ownPreserved, 'own unlock keeps the nap on the rebuilt bed');
     const growth = gpu.at(-1).buffers - gpu[0].buffers;
     assert(growth <= 0, 'no GPU buffer growth across repeated updates: ' + growth);
     assert(gpu.at(-1).textures - gpu[0].textures <= 0, 'no texture growth');
   }
   console.log('Lifecycle measurements ' + (baseline ? 'recorded (baseline)' : 'passed'));
+} catch (error) {
+  for (const page of browser.contexts().flatMap((c) => c.pages()))
+    await page.screenshot({ path: out + '/lifecycle-failure.png' }).catch(() => {});
+  throw error;
 } finally {
   await browser.close();
   server.close();
