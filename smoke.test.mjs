@@ -664,3 +664,109 @@ test('API uses D1 batches for English, approval and set refresh, including zero 
   // Same-day English review is a successful no-op, not a SQL error.
   assert.deepEqual(changes,[[1],[1,1],[0],[1,1]]);
 });
+
+function reviewFixture(t){
+  const {send,sqlite}=fixture();
+  t.after(()=>sqlite.close());
+  const student='beginner';
+  const json=async(...args)=>{
+    const r=await send(...args);
+    assert.equal(r.status,200);
+    return r.json();
+  };
+  const decide=(row,subject,action='reject',role='parent')=>send(role,'parent/'+action,{
+    student,day:row.day,version:row.version,submitted:row.submitted,subject
+  });
+  return {student,sqlite,json,decide,send,today:()=>json(student,'today'),
+    reviews:async()=> (await json('parent','parent')).reviews};
+}
+
+test('partial rejection preserves answers, other pending work and retry safety',async t=>{
+  const {student,sqlite,json,decide,today,reviews,send}=reviewFixture(t);
+  const {day,version,questions}=await today();
+  const request={day,version,submitted:null,answers:questions.map((_,i)=>i?null:-999),englishPracticed:[],readingAnswer:'תשובה'};
+  await json(student,'submit',request);
+  const original=await today(),[row]=await reviews();
+  assert.equal((await decide(row,'math','reject',student)).status,403);
+  assert.equal((await decide(row,'english')).status,400);
+  assert.equal((await decide(row,'math')).status,200);
+  assert.deepEqual((await reviews())[0].approved,{reading:false});
+  assert.equal((await decide(row,'math','approve')).status,409);
+  assert.equal((await decide(row,'all')).status,200);
+  assert.equal((await decide(row,'all')).status,200);
+  assert.deepEqual(await reviews(),[]);
+  assert.deepEqual(await today(),{...original,needsRevision:true});
+  assert.equal(sqlite.prepare('SELECT COUNT(*) n FROM world_set_approvals').get().n,0);
+  await json(student,'submit',request); // old request replayed after a lost response
+  assert.deepEqual(await reviews(),[]);
+  const sent=await json(student,'submit',{...request,submitted:row.submitted});
+  assert.equal((await send(student,'submit',{...request,submitted:row.submitted,readingAnswer:'ישן'})).status,409);
+  assert.notEqual(sent.submitted,row.submitted); // fixed clock, same answers
+  assert.equal((await decide(row,'all')).status,409);
+  assert.deepEqual((await reviews())[0].approved,{math:false,reading:false});
+  assert.equal((await (await decide(sent,'math','approve')).json()).grew,true);
+  assert.equal((await decide(sent,'math')).status,409);
+  await decide(sent,'all');
+  assert.deepEqual(await reviews(),[]);
+  const corrected=await json(student,'submit',{...request,submitted:sent.submitted,answers:exercises(student,day,version).map(q=>q[1])});
+  assert.equal(corrected.score,questions.length);
+  assert.equal((await (await decide(corrected,'math','approve')).json()).grew,false);
+  assert.deepEqual((await today()).progress,{math:1,english:0,reading:0});
+});
+
+test('complete rejected work stays editable through other approvals and can finish normally',async t=>{
+  const {student,json,decide,today,reviews}=reviewFixture(t);
+  const {day,version}=await today();
+  const answers=exercises(student,day,version).map(q=>q[1]);
+  const request={day,version,answers,readingAnswer:'ראשונה'};
+  const sent=await json(student,'submit',request);
+  assert.equal(sent.complete,true);
+  await decide(sent,'english','approve');
+  await decide(sent,'reading');
+  await decide(sent,'math','approve');
+  assert.deepEqual(await reviews(),[]);
+  const work=await today();
+  assert.equal(work.reviewed,false);
+  assert.equal((await json(student,'world')).needsRevision,true);
+  assert.deepEqual(work.answers,answers);
+  assert.equal(work.reading.response,'ראשונה');
+  assert.deepEqual(work.progress,{math:1,english:1,reading:0});
+  const updated=await json(student,'submit',{...request,submitted:work.submitted,readingAnswer:'שנייה'});
+  assert.deepEqual((await reviews())[0].approved,{math:true,english:true,reading:false});
+  assert.equal((await decide(sent,'all')).status,409);
+  assert.equal((await (await decide(updated,'reading','approve')).json()).grew,true);
+  assert.equal((await (await decide(updated,'reading','approve')).json()).grew,false);
+  assert.equal((await today()).reviewed,true);
+  assert.deepEqual((await today()).progress,{math:1,english:1,reading:1});
+});
+
+test('closing an old set affects only that card and pruning waits for the next day',async t=>{
+  const {student,sqlite,json,decide,today,reviews}=reviewFixture(t);
+  async function submit(){
+    const {day,version,questions}=await today();
+    return json(student,'submit',{day,version,answers:questions.map(()=>1),englishPracticed:[]});
+  }
+  const old=await submit();
+  await json('parent','new-set',{student});
+  await submit();
+  const current=await today();
+  assert.equal((await decide(old,'all')).status,200);
+  assert.deepEqual(await today(),current);
+  assert.deepEqual((await reviews()).map(r=>r.version),[current.version]);
+  const count=()=>sqlite.prepare('SELECT COUNT(*) n FROM daily WHERE details IS NOT NULL').get().n;
+  assert.equal(count(),2);
+  await json('parent','parent',undefined,after);
+  assert.equal(count(),1);
+});
+
+test('concurrent approval and rejection compare the exact snapshot',async t=>{
+  const {student,json,decide,today,reviews}=reviewFixture(t);
+  const {day,version,questions}=await today();
+  const row=await json(student,'submit',{day,version,answers:questions.map(()=>2),englishPracticed:[]});
+  const [approve,reject]=await Promise.all([decide(row,'math','approve'),decide(row,'math')]);
+  assert.deepEqual([approve.status,reject.status].sort(),[200,409]);
+  const work=await today();
+  assert.equal(work.needsRevision,reject.ok);
+  assert.equal(work.progress.math,Number(approve.ok));
+  assert.deepEqual(await reviews(),[]);
+});

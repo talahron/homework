@@ -63,6 +63,7 @@ function safeRow(student, day, row, list, english = [], reading = null) {
   const questions = details.length ? details.map(d => d.question) : list.map(([q]) => q);
   return { student, day, version: row?.version ?? 0, label: tracks[student], questions,
     submitted: row?.submitted ?? null, score: row?.score ?? null, total: questions.length, reviewed,
+    needsRevision:Boolean(saved?.rejectedSubjects?.length),
     answers: details.map(d => d.answer), marks: details.map(d => d.answer===null ? null : d.correct),
     answered: saved ? mathAnswered(saved) : null, complete: reviewed || completeSubmission(saved),
     english:saved ? (saved.english ?? []) : english,
@@ -146,15 +147,35 @@ export async function handleApi(request, db, now = new Date(), keys = access) {
       }
       return asJSON({ok:true,progress:await awardManualProgress(db,body.student,body.subject)});
     }
-    if (pathname === '/api/parent/approve' && method === 'POST') {
+    const rejecting=pathname==='/api/parent/reject';
+    if ((rejecting || pathname === '/api/parent/approve') && method === 'POST') {
       const body=await payload(request);
-      if (!body || !isStudent(body.student) || !Object.hasOwn(SUBJECTS,body.subject)
+      const validSubject=typeof body?.subject==='string' &&
+        (Object.hasOwn(SUBJECTS,body.subject) || (rejecting && body.subject==='all'));
+      if (!validSubject || !isStudent(body.student)
         || typeof body.day!=='string' || !/^\d{4}-\d{2}-\d{2}$/.test(body.day) || body.day>day || !Number.isInteger(body.version)) {
-        return asJSON({error:'אישור לא תקין.'},400);
+        return asJSON({error:'בקשת בדיקה לא תקינה.'},400);
       }
       const {student,subject,day:reviewDay,version}=body;
       const row=await submittedFor(db,student,reviewDay,version);
       if(!row || row.submitted!==body.submitted)return asJSON({error:'ההגשה השתנתה. רעננו את המסך.'},409);
+      if(rejecting){
+        if(!row.details)return asJSON({error:'ההגשה כבר נבדקה.'},409);
+        const saved=submission(row), approved=await submissionApprovals(db,row,saved);
+        const rejected=saved.rejectedSubjects??[];
+        const eligible=eligibleSubjects(saved);
+        const pending=eligible.filter(s=>!approved.has(s) && !rejected.includes(s));
+        if(subject!=='all' && !eligible.includes(subject))
+          return asJSON({error:'אין הגשה במקצוע הזה.'},400);
+        if(subject!=='all' && approved.has(subject))return asJSON({error:'המקצוע כבר אושר.'},409);
+        const targets=subject==='all' ? pending : pending.filter(s=>s===subject);
+        if(!targets.length)return asJSON({ok:true}); // retry after lost response
+        const updated=JSON.stringify({...saved,rejectedSubjects:[...rejected,...targets]});
+        const result=await db.prepare('UPDATE daily SET details=? WHERE student=? AND day=? AND version=? AND submitted=? AND details=?')
+          .bind(updated,student,reviewDay,version,row.submitted,row.details).run();
+        if(!Number(result?.meta?.changes??result?.changes))return asJSON({error:'ההגשה השתנתה. רעננו את המסך.'},409);
+        return asJSON({ok:true});
+      }
       if(!row.details){
         // The old daily cap could erase a later completed set's details as
         // already reviewed. Allow the parent to explicitly restore the
@@ -172,6 +193,7 @@ export async function handleApi(request, db, now = new Date(), keys = access) {
       }
       const saved=submission(row), already=await submissionApprovals(db,row,saved);
       if(!eligibleSubjects(saved).includes(subject))return asJSON({error:'אין הגשה במקצוע הזה.'},400);
+      if(saved.rejectedSubjects?.includes(subject))return asJSON({error:'המקצוע כבר נדחה. רעננו את המסך.'},409);
       if(already.has(subject))return asJSON({ok:true,grew:false,progress:await studentProgress(db,student)});
       const reviewed=JSON.stringify({...saved,reviewedSubjects:[...already,subject]});
       const statements=[
@@ -236,11 +258,14 @@ export async function handleApi(request, db, now = new Date(), keys = access) {
   }
   if (pathname === '/api/world' && method === 'GET') {
     const [progress,row]=await Promise.all([studentProgress(db,id),db.prepare(
-      'SELECT version, submitted IS NOT NULL AND details IS NULL AS reviewed FROM daily WHERE student=? AND day=? ORDER BY version DESC LIMIT 1'
+      `SELECT version, submitted, submitted IS NOT NULL AND details IS NULL AS reviewed,
+        json_array_length(details,'$.rejectedSubjects') AS rejected FROM daily
+        WHERE student=? AND day=? ORDER BY version DESC LIMIT 1`
     ).bind(id,day).first()]);
     // The lightweight world poll also tells an open child page whether the
     // parent issued a new set or finished approving the current one.
-    return asJSON({progress,day,version:row?.version ?? 0,reviewed:Boolean(row?.reviewed)});
+    return asJSON({progress,day,version:row?.version ?? 0,reviewed:Boolean(row?.reviewed),
+      ...(row?.rejected ? {needsRevision:true,submitted:row.submitted} : {})});
   }
   const {active,list,reading,row} = await activeFor(db,id,day);
   if (pathname === '/api/today' && method === 'GET') return asJSON({...active,progress:await studentProgress(db,id)});
@@ -290,14 +315,21 @@ export async function handleApi(request, db, now = new Date(), keys = access) {
       reading:(previous.reading?.response??'')===(snapshot.reading?.response??'')
     };
     snapshot.reviewedSubjects=[...approved].filter(subject=>same[subject]);
-    if(Object.values(same).every(Boolean))return asJSON(active);
+    // An explicit finish can resubmit unchanged rejected work. Replaying
+    // the previous request after a lost response must not reopen it.
+    const unchanged=Object.values(same).every(Boolean);
+    const stale=Object.hasOwn(body,'submitted') && body.submitted!==row.submitted;
+    if(unchanged && (!active.needsRevision || stale))return asJSON(active);
+    if(stale)return asJSON({error:'ההגשה השתנתה. פתחו מחדש את הקישור.'},409);
   }
+  // The submitted timestamp also identifies this revision to parents.
+  const submitted=new Date(Math.max(now.getTime(),(Date.parse(row?.submitted)||0)+1)).toISOString();
   const result=await db.prepare(
     `INSERT INTO daily (student,day,version,submitted,score,details)
      SELECT ?,?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM daily WHERE student=? AND day=? AND version>?)
      ON CONFLICT(student,day,version) DO UPDATE SET submitted=excluded.submitted, score=excluded.score, details=excluded.details
-     WHERE daily.submitted IS NULL OR (daily.details IS NOT NULL AND daily.details=?)`
-  ).bind(id,day,active.version,now.toISOString(),score,JSON.stringify(snapshot),id,day,active.version,row?.details??null).run();
+     WHERE daily.submitted IS NULL OR (daily.details IS NOT NULL AND daily.details=? AND daily.submitted=?)`
+  ).bind(id,day,active.version,submitted,score,JSON.stringify(snapshot),id,day,active.version,row?.details??null,row?.submitted??null).run();
   if(!Number(result?.meta?.changes ?? result?.changes ?? 0))return asJSON({error:'ההגשה השתנתה. פתחו מחדש את הקישור.'},409);
   const saved=safeRow(id,day,await latest(db,id,day),list);
   if(saved.version!==active.version)return asJSON({error:'יש סט חדש. פתחו מחדש את הקישור.'},409);

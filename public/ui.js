@@ -175,7 +175,7 @@ function readingSection(form, reading, draftKey) {
 }
 const subjectNames={math:'חשבון',english:'אנגלית',reading:'שפה'};
 const worldParts={math:'character',english:'home',reading:'garden'};
-function worldSection(work) {
+function worldSection(work,onRevision) {
   const container=add('div','');
   container.className='world-card';
   add('h2','העולם שלי',container);
@@ -212,6 +212,7 @@ function worldSection(work) {
         location.reload();
         return;
       }
+      if(state.needsRevision)onRevision(state.submitted);
       update(state.progress);
     } catch {} finally {checking=false;}
   }
@@ -221,11 +222,20 @@ function worldSection(work) {
 }
 async function studentView() {
   const work = await api('today');
-  const stamp = {day:work.day,version:work.version};
+  const stamp = {day:work.day,version:work.version,submitted:work.submitted};
   const key = [work.student,work.day,work.version].join(':');
   const savedDraft = readDraft(key);
   document.title=work.label+' | שיעורי בית';
-  worldSection(work);
+  let locked=false;
+  worldSection(work,submitted=>{
+    if(!locked || submitted!==stamp.submitted || outOfDate)return;
+    locked=false;
+    controls.forEach(c=>{c.input.disabled=false;});
+    if(reading)reading.input.disabled=false;
+    button.disabled=false;
+    status.textContent='';
+    status.removeAttribute('aria-label');
+  });
   const reloadOnNewDay=()=>{if(!document.hidden && todayInIsrael.format(new Date())!==work.day) location.reload();};
   document.addEventListener('visibilitychange',reloadOnNewDay);
   window.addEventListener('pageshow',event=>{if(event.persisted)reloadOnNewDay();});
@@ -293,7 +303,14 @@ async function studentView() {
   }
   function renderResult(result) {
     if (!result.submitted) return;
-    const done = result.complete && result.score === result.total;
+    stamp.submitted=result.submitted;
+    const done = result.complete && result.score === result.total && !result.needsRevision;
+    locked=done;
+    if(result.needsRevision){
+      status.textContent='';
+      status.removeAttribute('aria-label');
+      return;
+    }
     status.textContent = '✓';
     status.setAttribute('aria-label',done ? 'כל שיעורי הבית נשמרו בלוח ההורים.' : 'התרגול שבוצע נשמר. אפשר להמשיך ולהגיש שוב.');
     if (done) {
@@ -328,7 +345,7 @@ async function studentView() {
       });
       writeDraft(key,controls.map(c=>c.input.value));
       renderResult(result);
-      if (!result.complete || result.score !== result.total) {
+      if (!locked) {
         controls.forEach(c=>{c.input.disabled=false;});
         if (reading) reading.input.disabled=false;
         button.disabled = outOfDate;
@@ -478,18 +495,36 @@ async function parentView() {
         add('p','תשובת הילדה: '+row.reading.response,passage).className='reading-response';
         add('p','תשובה אפשרית: '+row.reading.answer,passage);
       }
-      const button=add('button',row.approved[subject]?'אושר ✓':'אישור '+label,section);
+      const actions=add('div','',section);
+      actions.className='review-actions';
+      const button=add('button',row.approved[subject]?'אושר ✓':'אישור '+label,actions);
       button.className='approve-button';button.disabled=row.approved[subject];
-      button.onclick=async()=>{
-        if(busy||approving)return;
-        approving=true;button.disabled=true;
-        try{
-          const result=await api('parent/approve',{student:row.student,day:row.day,version:row.version,submitted:row.submitted,subject});
-          message.textContent=result.grew ? label+' אושר. העולם של '+row.label+' התקדם.' : label+' אושר. ההתקדמות כבר ניתנה לסט הזה.';
-          await load();
-        } catch(err){message.textContent=err.message;button.disabled=false;if(err.status===409)await load();}
-        finally{approving=false;}
-      };
+      if(row.approved[subject])continue;
+      button.onclick=()=>decide(button,subject,label,false);
+      const reject=add('button','דחייה',actions);
+      reject.className='reject-button';
+      reject.setAttribute('aria-label','דחייה · '+label);
+      reject.onclick=()=>decide(reject,subject,label,true);
+    }
+    const close=add('button','סגירה ללא אישור',card);
+    close.className='close-review';
+    close.onclick=()=>decide(close,'all','',true);
+    async function decide(button,subject,label,rejecting){
+      if(busy||approving)return;
+      if(subject==='all' && !confirm('לסגור את כל המקצועות הממתינים בהגשה של '+row.label+' ללא אישור? התשובות והאישורים הקיימים יישמרו.'))return;
+      approving=true;button.disabled=true;
+      try{
+        const result=await api(rejecting?'parent/reject':'parent/approve',{
+          student:row.student,day:row.day,version:row.version,submitted:row.submitted,subject
+        });
+        if(rejecting)message.textContent=subject==='all'?'ההגשה נסגרה ללא אישורים נוספים.':label+' נדחה.';
+        else message.textContent=result.grew ? label+' אושר. העולם של '+row.label+' התקדם.' : label+' אושר. ההתקדמות כבר ניתנה לסט הזה.';
+      } catch(err){
+        message.textContent=err.status?err.message:'לא התקבל אישור מהשרת. מרעננים את הרשימה.';
+      } finally {
+        await load();
+        approving=false;button.disabled=false;
+      }
     }
   }
   async function load() {
