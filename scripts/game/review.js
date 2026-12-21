@@ -1,9 +1,31 @@
 // Standalone, synthetic review only. Neither live progress nor credentials are imported.
+import { change, validateGifts } from '../../public/game/gift-rules.js';
 import { renderWorld } from '../../public/worlds.js';
 import { children, subjects } from '../../public/game/catalog.js';
 import { createGame } from '../../public/game/play.js';
 import { $ } from '../../public/game/controls.js';
 
+// Only this synthetic file uses a local gift collection. The real game
+// reads both children from the authenticated Worker and stores gifts in D1.
+const demoKey = 'two-islands.demo.gifts.v1';
+let demoGifts = [];
+function loadGifts() {
+  try {
+    const saved = localStorage.getItem(demoKey);
+    if (saved) demoGifts = validateGifts(JSON.parse(saved));
+  } catch {}
+  return demoGifts;
+}
+async function demoGift(cmd) {
+  const rows = loadGifts();
+  const { gift, error } = change(rows, data.player, data.islands[data.player], cmd);
+  if (!gift) return { error, gifts: rows };
+  demoGifts = [...rows.filter((g) => g.id !== gift.id), gift];
+  try {
+    localStorage.setItem(demoKey, JSON.stringify(demoGifts));
+  } catch {}
+  return { gifts: demoGifts };
+}
 const full = () => ({ math: 10, english: 10, reading: 10 });
 const data = { player: 'advanced', islands: { beginner: full(), advanced: full() } };
 const titles = ['חשבון', 'אנגלית', 'שפה'];
@@ -38,7 +60,7 @@ function sync() {
   $('source').innerHTML = renderWorld(data.player, levels);
 }
 function redraw() {
-  game.reset(data);
+  game.reset({ ...data, gifts: loadGifts() });
   sync();
 }
 function panel(open) {
@@ -81,8 +103,11 @@ $('compare').onclick = () => {
   $('compare').setAttribute('aria-pressed', String(!$('source').hidden));
 };
 try {
-  game = createGame();
-  game.set(data);
+  game = createGame(demoGift);
+  game.set({ ...data, gifts: loadGifts() });
+  window.addEventListener('storage', (event) => {
+    if (event.key === demoKey) game.setGifts(loadGifts());
+  });
   sync();
   $('state').hidden = true;
 } catch {

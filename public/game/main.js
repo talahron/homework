@@ -1,5 +1,5 @@
 import { createGame } from './play.js';
-import { watchWorld } from './progress.js';
+import { watchWorld, sendGift } from './progress.js';
 import { $ } from './controls.js';
 
 const state = $('state'),
@@ -12,7 +12,7 @@ const refresh = watchWorld(
     if (failed) return;
     if (changed) {
       try {
-        game ??= createGame();
+        game ??= createGame((command) => sendGift(command, refresh));
         game.set(next);
       } catch {
         failed = true;
@@ -23,7 +23,7 @@ const refresh = watchWorld(
         retry.onclick = () => location.reload();
         return;
       }
-    }
+    } else game.setGifts(next.gifts);
     state.hidden = true;
   },
   (link, loaded) => {
@@ -40,5 +40,5 @@ const refresh = watchWorld(
         : 'לא הצלחנו לטעון את העולם';
     retry.hidden = link;
     retry.onclick = refresh;
-  }
+  },
 );

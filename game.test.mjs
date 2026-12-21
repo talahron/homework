@@ -1,3 +1,4 @@
+import { sqliteD1 } from './sqlite-d1.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, statSync, readdirSync } from 'node:fs';
@@ -164,22 +165,7 @@ function family() {
     keys[createHash('sha256').update(key).digest('hex')] = role;
   }
   let writes = 0;
-  const db = {
-    prepare(q) {
-      const statement = sql.prepare(q);
-      function bind(...params) {
-        return {
-          run: async () => {
-            writes++;
-            return statement.run(...params);
-          },
-          first: async () => statement.get(...params) ?? null,
-          all: async () => ({ results: statement.all(...params) }),
-        };
-      }
-      return { ...bind(), bind };
-    },
-  };
+  const db = sqliteD1(sql, () => writes++);
   const now = new Date('2026-12-03T22:02:00Z');
   const send = (role, path, body) =>
     handleApi(

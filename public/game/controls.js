@@ -1,5 +1,10 @@
+import { mixer } from './music.js';
 export const $ = (id) => document.getElementById(id);
 const icons = {
+  gift: 'M3 10h18v11H3zM2 7h20v4H2zM12 7v14M12 7C3 7 4 0 8 2c2 1 4 5 4 5s2-4 4-5c4-2 5 5-4 5',
+  place: 'M12 3v12M7 10l5 5 5-5M3 15v5h18v-5',
+  carry: 'M7 3h10v10H7zM12 3v10M2 15l4 5h12l4-5M7 16h10',
+  wait: 'M6 2h12v4l-6 6 6 6v4H6v-4l6-6-6-6zM8 6h8M8 18h8',
   star: 'M12 2Q13 11 22 12Q13 13 12 22Q11 13 2 12Q11 11 12 2ZM4 2V6M2 4H6M20 18V22M18 20H22',
   bridge: 'M3 20V6m18 14V6M1 13h22M3 6q9 11 18 0M7 10v3m5-2v2m5-3v3M2 19h3m14 0h3',
   zoom: 'M10 5H5v5m9-5h5v5M5 14v5h5m9-5v5h-5M5 5l5 5m9-5-5 5m-4 4-5 5m9-5 5 5',
@@ -132,6 +137,7 @@ export function inputs(canvas, doAction, tap, orbit, zoom) {
     const action = {
       Space: 'action',
       KeyE: 'action',
+      KeyG: 'gardenAction',
       KeyF: 'flight',
       KeyQ: 'floor',
       KeyV: 'camera',
@@ -147,12 +153,57 @@ export function inputs(canvas, doAction, tap, orbit, zoom) {
   return () => [dx + pressed(1) - pressed(3), dz + pressed(2) - pressed(0)];
 }
 export function sound() {
+  const toggle = $('audio'),
+    preference = 'two-islands.mute';
   let context,
+    volume,
+    music,
+    area,
     muted = false;
+  try {
+    muted = localStorage.getItem(preference) === '1';
+  } catch {}
+  function show() {
+    toggle.setAttribute('aria-pressed', String(muted));
+    toggle.setAttribute('aria-label', muted ? 'להפעיל מוזיקה וצלילים' : 'להשתיק מוזיקה וצלילים');
+    button('audio', muted ? 'mute' : 'music');
+  }
+  function resume() {
+    if (muted || document.hidden || !window.AudioContext || !area) return;
+    if (!context) {
+      try {
+        context = new AudioContext();
+        volume = context.createGain();
+        volume.connect(context.destination);
+        music = mixer(context, volume);
+      } catch {
+        return;
+      }
+    }
+    if (!music) return;
+    if (context.state !== 'running') context.resume().catch(() => {});
+    music.arrive(area);
+  }
+  function pause() {
+    if (context && context.state !== 'closed') context.suspend().catch(() => {});
+  }
+  const unlock = (event) => {
+    if (!event.isTrusted || toggle.contains(event.target)) return;
+    if (!context || context.state !== 'running') resume();
+  };
+  // Called once per game, not on a progress update or a bridge opening.
+  for (const event of ['pointerdown', 'touchend', 'keydown'])
+    window.addEventListener(event, unlock, { passive: true });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) pause();
+    else if (context) resume();
+  });
+  window.addEventListener('pagehide', pause);
+  window.addEventListener('pageshow', () => {
+    if (context) resume();
+  });
   function note(index = 0) {
-    if (muted || !window.AudioContext) return;
-    context ??= new AudioContext();
-    if (context.state === 'suspended') context.resume().catch(() => {});
+    if (muted || !context || !volume || document.hidden) return;
     const osc = context.createOscillator(),
       gain = context.createGain(),
       t = context.currentTime;
@@ -160,15 +211,26 @@ export function sound() {
     gain.gain.setValueAtTime(0.001, t);
     gain.gain.exponentialRampToValueAtTime(0.093, t + 0.025);
     gain.gain.exponentialRampToValueAtTime(0.001, t + 0.74);
-    osc.connect(gain).connect(context.destination);
+    osc.connect(gain).connect(volume);
     osc.start(t);
     osc.stop(t + 0.76);
   }
-  $('audio').onclick = () => {
-    muted = !muted;
-    $('audio').setAttribute('aria-pressed', String(muted));
-    button('audio', muted ? 'mute' : 'music');
-    note(4);
+  note.arrive = (id) => {
+    area = id;
+    if (context && !muted && !document.hidden) music?.arrive(area);
   };
+  toggle.onclick = () => {
+    muted = !muted;
+    try {
+      localStorage.setItem(preference, muted ? '1' : '0');
+    } catch {}
+    show();
+    if (muted) pause();
+    else {
+      resume();
+      note(4);
+    }
+  };
+  show();
   return note;
 }

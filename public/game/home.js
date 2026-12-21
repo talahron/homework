@@ -1,11 +1,9 @@
 import { SphereGeometry, CatmullRomCurve3, Vector3 } from './three.js';
 import { solid, box, cone, diamond, flat, glow, group, oval, pi, relief, ring, shadow, tube } from './shape.js';
 
-export const left = -13.84,
-  width = 6.93,
-  back = -5.42,
-  front = -2.15,
-  step = 3.015,
+import { left, width, back, front } from './places.js';
+export { left, width, back, front };
+export const step = 3.015,
   ground = 0.18;
 export const inHome = (x, z) => x >= left && x <= left + width && z >= back && z <= front;
 const pages = ['#cc8b9d', '#d5b47e', '#7f9ab7', '#a998bc', '#8eac9b'];

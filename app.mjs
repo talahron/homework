@@ -5,6 +5,7 @@ import {dailyEnglish, savedEnglishSet, refreshedEnglish, recordEnglish, englishP
 import {readingFor, publicReading, MAX_READING_ANSWER, READING_LEVELS, defaultReadingLevel} from './reading.mjs';
 import {SUBJECTS, MAX_WORLD_LEVEL, initWorld, prunePast, allProgress, studentProgress, awardManualProgress, approvedFor, submittedFor, submissionApprovals, decodeSubmission, eligibleSubjects, finishReview, pendingReviews, practicedWords, mathAnswered, completeSubmission} from './world.mjs';
 import {gameWorld} from './game-world.mjs';
+import {updateGift} from './game-gifts.mjs';
 export { exercises };
 
 const plansSchema = 'CREATE TABLE IF NOT EXISTS practice_plans (student TEXT NOT NULL, starts TEXT NOT NULL, plan TEXT NOT NULL, PRIMARY KEY(student, starts))';
@@ -104,9 +105,16 @@ export async function handleApi(request, db, now = new Date(), keys = access) {
   const method = request.method;
   const id = await identify(request, keys);
   if (!id) return asJSON({error:'צריך לפתוח את הקישור האישי שקיבלתם.'}, 401);
-  // The game is a read-only visitor. Skip worksheet initialization and
-  // history maintenance. No personal links, assignments or review data leave
-  // this route. A brand new database has no approvals yet.
+  // Game requests bypass worksheet initialization and pruning. Only
+  // explicit student gift actions can modify the separate cosmetics table.
+  if (pathname === '/api/game/gift') {
+    if (!isStudent(id)) return asJSON({error:'link'},403);
+    if (method !== 'POST') return asJSON({error:'method'},405);
+    const body=await payload(request);
+    if (!body) return asJSON({error:'invalid'},400);
+    const result=await updateGift(db,id,await gameWorld(db,id),body);
+    return asJSON(result.body,result.status);
+  }
   if (pathname === '/api/world' && method === 'GET' && new URL(request.url).searchParams.get('game') === '1') {
     if (!isStudent(id)) return asJSON({error:'נדרש קישור אישי של ילדה.'},403);
     return asJSON(await gameWorld(db,id));
@@ -211,8 +219,8 @@ export async function handleApi(request, db, now = new Date(), keys = access) {
           ON CONFLICT(student) DO UPDATE SET day=excluded.day,version=excluded.version,words=excluded.words`)
           .bind(student,day,JSON.stringify(words),student,day)
       ];
-      // D1 executes both writes atomically. The local SQLite adapter supports
-      // sequential writes for tests; no progress record is modified by reset.
+      // D1 and the local SQLite adapter batch both writes atomically.
+      // No progress record is modified by reset.
       if(typeof db.batch==='function')await db.batch(statements);
       else for(const statement of statements)await statement.run();
       // A partial submission that was already reviewed can now be retired.

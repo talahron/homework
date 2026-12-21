@@ -16,6 +16,19 @@
 - לכי אל הגשר בעזרת החצים או הג׳ויסטיק, או הקישי על לוח בגשר. אפשר לעצור באמצע, להסתובב ולחזור באותו גשר. לחיצה נוספת על ״גשר פתוח״ מראה שוב את הדרך.
 - אפשר לחצות גם עם הביצה. השבילים הבהירים נפתחים באנגלית 4 וקשת הפרחים בשפה 8.
 
+## פרח במתנה
+
+1. התקרבי לפרח בגינה שלך ולחצי ״לקחת״ (E או רווח). הכפתור הקטן (G) מאפשר לנגן, לקטוף זר זמני או להשקות. ״כבר יש״ מגלה איפה המתנה. לגביש, נגני בו ואז בחרי ״לקחת״.
+2. לפרח או לגביש שביד יש סרט קטן. אפשר ללכת איתו גם על הגשר. לחצי ״לפתוח גשר״ ולכי שמאלה מיובל לשקד, או ימינה משקד ליובל.
+3. חפשי טבעת זהובה על דשא פנוי ולחצי ״להניח״. אפשר להניח גם באי שלך. אם יש לך כנפיים ואת באוויר, נחתי קודם.
+4. אחרי ההנחה רק בעלת האי יכולה להרים את המתנה. היא יכולה להזיז אותה או להחזיר אותה במתנה. גם כשהמשחק סגור, המתנה נשארת במקום שבו הונחה, או ביד אם עדיין לא הונחה.
+
+אפשר לשאת מתנה אחת בכל פעם. מכל פרח גינה ומכל זוג גבישים אפשר ליצור מתנה אחת לכל ילדה. יש ארבעה פרחי גינה, שבעה פרחים מוזיקליים ושני זוגות גבישים בכל אי. פריטי הגינה המקוריים נשארים במקום, ומתנה שקיבלת לא משנה את השלבים שלך.
+
+## מוזיקה
+
+השמעה מתחילה אחרי מגע או מקש. כפתור התו משתיק או מחזיר את המוזיקה והצלילים, והבחירה נשמרת בדפדפן כשאפשר. בהגעה לקצה השני של הגשר הנעימה מתחלפת בהדרגה. הסתרת הלשונית משהה את השמע.
+
 ## מרחקים ושטח
 
 החישוב לכל אי משתמש ברדיוסים שאפשר ללכת בהם בפועל, בלי שפת הסלע ובלי הגשר. שטח האליפסה הוא מכפלת שני הרדיוסים ב־π. הבית והגינה נכללים בשטח שאפשר להגיע אליו.
@@ -32,26 +45,36 @@
 
 ## הדגמה ובדיקת שלבים
 
-פתחו את קובץ ה־HTML העצמאי בדפדפן תומך WebGL. הוא מכיל נתוני דמה בלבד. כפתור ״הדגמה · שלבים״ מאפשר לבחור ילדה, לכוון כל מקצוע בנפרד מ־0 עד 10 ולהציג את האיור המקורי. הסדר בקיצור 2 / 7 / 0 הוא חשבון, אנגלית, שפה. סגרו את הלוח ב־× או ב־Escape. אין צורך בקישור אישי בהדגמה.
+פתחו את קובץ ה־HTML העצמאי בדפדפן תומך WebGL. הוא מכיל נתוני דמה בלבד. כפתור ״הדגמה · שלבים״ מאפשר לבחור ילדה, לכוון כל מקצוע בנפרד מ־0 עד 10 ולהציג את האיור המקורי. הסדר בקיצור 2 / 7 / 0 הוא חשבון, אנגלית, שפה. סגרו את הלוח ב־× או ב־Escape. אין צורך בקישור אישי בהדגמה. כדי לנסות מסירה בחרי ביובל, קחי פרח והניחי אותו באי של שקד. בחרי בשקד באותו קובץ. מתנות הדמה נשמרות בדפדפן כשאחסון מקומי זמין. הן אינן משותפות בין מכשירים. במשחק האישי שתי הילדות מקבלות את המתנות מאותו מסד נתונים.
 
 [מטריצת הפריטים והמעברים](matrix.md) נגזרת מקטלוג המשחק. המודל התלת־ממדי מפרש את צורות המקור בעומק. אפשר לסובב את המצלמה כדי לראות חפצים שמסתירים זה את זה. בחדר המצלמה מתקרבת, הגג או הקומה שמעל השחקנית מוסתרים זמנית והדמות מותאמת לגודל הרהיטים.
 
 ## כניסה אישית לאחר אישור פריסה
 
-לחיצה על תמונת העולם במסך שיעורי הבית פותחת את המשחק האישי; כפתור החזרה של הדפדפן חוזר לשיעורים. באותו דומיין של שיעורי הבית, נתיב המשחק הוא `/game/`. הקישור האישי משתמש באותו מקטע `#key=…` של הילדה. אין לשתף את הקישור או להוסיף אותו לקוד, לצילומים או ליומן. נתיב שיעורי הבית המקורי נשאר פעיל ללא שינוי. דף המשחק לא נכלל בקובצי האתחול שלו.
+לחיצה על תמונת העולם במסך שיעורי הבית פותחת את המשחק האישי. כפתור החזרה של הדפדפן חוזר לשיעורים. באותו דומיין של שיעורי הבית, נתיב המשחק הוא `/game/`. הקישור האישי משתמש באותו מקטע `#key=…` של הילדה. אין לשתף את הקישור או להוסיף אותו לקוד, לצילומים או ליומן. נתיב שיעורי הבית המקורי נשאר פעיל ללא שינוי. דף המשחק לא נכלל בקובצי האתחול שלו.
 
 ### Progress and privacy
 
-The only game request is a same-origin authenticated GET to `/api/world?game=1`. The existing Bearer validator chooses the student. Parent and missing credentials are rejected. The ordinary worksheet response keeps its active day, version, review status and counts. The opt-in game view returns the player's identity, untouched counts and three capped visual levels for the other island. The other child's homework, detailed counts beyond ten, history and token stay out of this response.
+The game reads its snapshot via a same-origin authenticated GET to `/api/world?game=1`. The existing Bearer validator chooses the student. Parent and missing credentials are rejected. The ordinary worksheet response keeps its active day, version, review status and counts. The opt-in game view returns the player's identity, untouched counts, three capped visual levels for the other island and a bounded gift snapshot. The other child's homework, detailed counts beyond ten, history and token stay out of this response.
 
-The read path bypasses worksheet setup, migration and pruning. On initialized D1 it calls the existing `allProgress` from `world.mjs`. This includes the old daily credits and only credited per-set approvals. Different approved versions on one Israel day can each advance a subject. Approving one version twice or extending a partial submission does not earn a duplicate credit. Before initialization the reader recognizes an empty database or a legacy-only table. A failed query is an error. The client keeps the last good scene in memory on a transient error, retries when visible, online or on demand, and polls every 20 seconds while visible. No browser storage is needed. No new progress or asset table is created by the game.
+The read path bypasses worksheet setup, migration and pruning. On initialized D1 it calls the existing `allProgress` from `world.mjs`. This includes legacy daily credits, credited per-set approvals and manual parent awards. Different approved versions on one Israel day can each advance a subject. Approving one version twice or extending a partial submission does not earn a duplicate credit. Before initialization the reader recognizes an empty database or a legacy-only table. A failed query is an error. The client keeps the last good scene in memory on a transient error, retries when visible, online or on demand, and polls every 20 seconds while visible. Only the audio preference uses browser storage in the live game. The synthetic demo can also remember mock gifts on the same browser. No new progress or asset table is created by the game.
+
+### Gifts and sound
+
+`game-gifts.mjs` creates the isolated `game_gifts` table on the first authorized, unlocked gift. This is lazy initialization on the existing DB binding. No deployment migration or new account is required. Only explicit `POST /api/game/gift` actions write to it. Both game routes bypass worksheet setup, submission review, progress writes and pruning.
+
+- `make` accepts the source ID. The Worker checks the authenticated child's actual inventory from the same approval and manual progress totals. Each source has one permanent ID per creator. No removal or replacement when full.
+- `take` accepts an ID and version. Only the resident of the island can pick up a placed gift. A unique nullable holder column limits each player to one carried object. A held item persists across reloads without transmitting actor coordinates.
+- `put` accepts an ID, version, destination island and local ground coordinates. Placement reserves today's and future garden and house footprints, excludes bridge and edges, and checks nearby gifts again inside the conditional SQL update. Movement and bridge crossing are client-side. The server validates custody and the requested ground position without tracking where the child walked.
+- Conditional updates and stable IDs protect against duplicate requests. A lost reply prompts a read. Both clients merge by increasing version on the existing 20-second poll. Gift-only changes update meshes in place. There is no presence transport. At most 26 rows are shared, containing only source and creator IDs, the current holder or placement, and a revision.
+- `music.js` renders the two original 16-bar scores locally into mono Web Audio buffers at 22,050 Hz. Tails wrap across the loop. Arrival cues a 2.05-second fade between the 39-second mountain theme and the 60-second space theme. The game reuses one audio context. Muting and hiding the tab suspend it. Music, effects and gift models require no external service.
 
 ### Build and check
 
 Use Node 24.2+ with the repository root as the working directory. The game is served straight from `public/game/`. The renderer is bundled locally with its MIT notice. Production needs no build service or external requests. `worker.mjs` re-exports only the existing default handler so that workerd does not attempt to register the test schema string as a handler.
 
 ```sh
-node --test smoke.test.mjs game.test.mjs bridge.test.mjs activities.test.mjs
+node --test *.test.mjs
 npm ci --prefix scripts/game --ignore-scripts --no-audit --no-fund
 node scripts/game/vendor.mjs
 node scripts/game/matrix.mjs
@@ -60,6 +83,8 @@ CHROMIUM=/path/to/chromium node scripts/game/browser.mjs review
 CHROMIUM=/path/to/chromium node scripts/game/gallery.mjs game-preview.html review
 CHROMIUM=/path/to/chromium node scripts/game/offline.mjs game-preview.html review
 CHROMIUM=/path/to/chromium node scripts/game/activities.mjs game-preview.html review
+CHROMIUM=/path/to/chromium node scripts/game/gifts.mjs review
+CHROMIUM=/path/to/chromium node scripts/game/gift-demo.mjs game-preview.html review
 ```
 
 The browser harness listens only on loopback and uses a new in-memory SQLite database with ephemeral keys. The gallery opens the offline build and produces `review/world-review.html`, paired screenshots and contact sheets. Neither test needs a family link. The ordinary local server is still available with `node local.mjs`.
@@ -71,6 +96,8 @@ The browser harness listens only on loopback and uses a new in-memory SQLite dat
 | 34 comparison pairs | Stages 0–10 together plus six asymmetric cases per child, using the same standalone controls |
 | Movement and bridge | Walkable area, unchanged outdoor speed, edge probes, both seams, no movement on open, pause, rail limits, keyboard and touch round trips, taps on the offline file |
 | Contextual actions | Stage gates, stale targets, repeated use, effect sizes, keyboard and touch cancellation, drink, read, sit, nap, pick, water, swim and opening the bridge while asleep |
+| Gifts | Token and stage checks, conditional races, loss of a write reply, delivery with the other profile closed, pickup, reload, relocation, stale snapshots, bridge continuity and standalone crystal transfer |
+| Music | Actual PCM envelope and loop seam, gesture start, track change on arrival and return, active source count, mute persistence and simulated background pause |
 | Entry and regressions | Authentication, individual and duplicate approvals, partial sets, visits, failure and retry, reload, keyboard, mobile touch, original student and parent screens |
 
 These checks do not assert pixel equality across a 2D illustration and a moving 3D scene. Portrait and desktop checks use Chromium emulation. Physical-device performance, production links and live simultaneous visits remain untested.

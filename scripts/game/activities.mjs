@@ -66,6 +66,10 @@ async function visit(page, id, x, y, z, mobile = false) {
     v = Math.round(height / 2 + a * ((1.78 - y) * Math.cos(0.504) + z * Math.sin(0.504)));
   if (mobile) await page.touchscreen.tap(u, v);
   else await page.mouse.click(u, v);
+  if (id === 'pick') {
+    await page.waitForSelector('#action[data-item=rose][data-current=gift]');
+    await page.tap('#gardenAction');
+  }
   await state(page, id);
   await frames(page, 15, 990);
   console.log('Reached', id, await position(page), await page.getAttribute('#action', 'data-item'));
@@ -114,10 +118,10 @@ try {
   await mobile.tap('#close');
   await visit(mobile, 'pick', 8.48, 0.55, 4.87, true);
   await shot(mobile, 'bouquet');
-  await mobile.tap('#action');
+  // The original bouquet and watering remain available beside the gift.
   await state(mobile, '');
-  assert.equal(await mobile.getAttribute('#action', 'data-current'), 'water');
-  await mobile.tap('#action');
+  assert.equal(await mobile.getAttribute('#gardenAction', 'data-current'), 'water');
+  await mobile.tap('#gardenAction');
   await state(mobile, 'water');
   await frames(mobile, 17, 1150);
   await shot(mobile, 'watering');
