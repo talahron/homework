@@ -125,7 +125,14 @@ award a manual +1 for any subject at any time, independent of submissions.
 Only six aggregate manual counters are stored; the same total drives the
 progress table, worksheet SVG and interactive game.
 
-Once all available subjects are both completed and individually reviewed, the
+Parents may reject a pending subject or confirm closing all pending subjects
+on one card. Rejection is stored with the submission and gives no credit.
+It leaves previous approvals and the current questions and answers in place.
+Pressing סיימתי again sends the work back for review, including unchanged
+rejected subjects. Closed rejected sets can be retired by past-day pruning
+once there are no pending subjects.
+
+Once all available subjects are both completed and individually approved, the
 answer/question snapshot is cleared from the database. Today's minimal
 receipt remains until the day changes to prevent reopening approved work.
 Separate unreviewed sets stay in the pending review queue until individually

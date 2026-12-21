@@ -37,7 +37,7 @@ export async function prunePast(db, day) {
   // Reviewed partial work can remain open during its day; remove it once
   // the day has passed. Never discard a separate unreviewed submission.
   const {results}=await db.prepare('SELECT student,day,version,submitted,score,details FROM daily WHERE day < ? AND details IS NOT NULL').bind(day).all();
-  for(const row of results)await finishReview(db,row.student,row.day,day,row.version);
+  for(const row of results)await finishReview(db,row.student,row.day,day,row.version,true);
   pruned.set(db,day);
 }
 
@@ -112,12 +112,16 @@ export async function submissionApprovals(db,row,saved=decodeSubmission(row)) {
   return approvedFor(db,row.student,row.day);
 }
 
-export async function finishReview(db,student,reviewDay,today,version) {
+export async function finishReview(db,student,reviewDay,today,version,pruning=false) {
   const row=await submittedFor(db,student,reviewDay,version);
   if(!row?.details)return;
   const saved=decodeSubmission(row), subjects=eligibleSubjects(saved);
   const approved=await submissionApprovals(db,row,saved);
-  if(!subjects.length || !subjects.every(s=>approved.has(s)))return;
+  // A rejection never authorizes discarding an active worksheet. Only
+  // the existing past-day pruning pass may retire a closed rejected set.
+  const rejected=saved.rejectedSubjects??[];
+  if(!subjects.length || !subjects.every(s=>approved.has(s) ||
+    (pruning && reviewDay<today && rejected.includes(s))))return;
   const newer=await db.prepare('SELECT version FROM daily WHERE student=? AND day=? AND version>? LIMIT 1').bind(student,reviewDay,version).first();
   if(reviewDay<today || newer) {
     await db.prepare('DELETE FROM daily WHERE student=? AND day=? AND version=? AND details=?').bind(student,reviewDay,version,row.details).run();
@@ -135,7 +139,7 @@ export async function pendingReviews(db) {
   for(const row of results) {
     const saved=decodeSubmission(row);
     const approved=await submissionApprovals(db,row,saved);
-    const subjects=eligibleSubjects(saved);
+    const subjects=eligibleSubjects(saved).filter(s=>!saved.rejectedSubjects?.includes(s));
     const status=Object.fromEntries(subjects.map(s=>[s,approved.has(s)]));
     if(subjects.some(s=>!status[s]))pending.push({row,saved,status});
   }

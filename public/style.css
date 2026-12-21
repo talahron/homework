@@ -85,7 +85,11 @@ summary{cursor:pointer;font-weight:650}
 .review-subject{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.4rem;align-items:start;border-top:1px solid #c9e2d3;padding:.35rem 0}
 .review-subject details{border:0;min-width:0}
 .review-subject details[open]{grid-column:1/-1}
-.review-subject .approve-button{font-size:.88rem;padding:.45rem .7rem;margin:.45rem 0;min-height:2.3rem}
+.review-actions{display:flex;gap:.45rem;flex-wrap:wrap}
+.review-actions button,.close-review{font-size:.91rem;min-height:44px;margin:.25rem 0;padding:.45rem .8rem}
+.reject-button{background:#9a3e31}
+.close-review{background:white;color:#803628;border:1px solid #b77468;margin-top:.5rem}
+@media(max-width:560px){.review-subject{grid-template-columns:1fr}.close-review{width:100%}}
 .approve-button:disabled{background:#d8eee0;color:#176350;opacity:1}
 
 .manual-hint{font-size:.9rem;margin:.2rem 0 .6rem;color:#47655d}
