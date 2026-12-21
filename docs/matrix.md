@@ -75,7 +75,7 @@ ID | Child | Stage | Appearance and replacements | Action
 `bloom` | Both | 2–10 | Replaces sprout. Flower #e9acd4 / #efd187, two leaves and honey centre, .75. | chime, pick a temporary bouquet, water + one ribboned flower gift per child
 `rose` | Both | 3–10 | Second flower #e8a9c2 .73. | chime, pick a temporary bouquet, water + one ribboned flower gift per child
 `violet` | Both | 3–10 | Third flower #b6a0dd .54. | chime, pick a temporary bouquet, water + one ribboned flower gift per child
-`mushrooms` | Both | 4–10 | Two pale stems, lilac + cyan / rose + gold caps with one and two spots. | bounce
+`mushrooms` | Both | 4–10 | Two pale stems, lilac + cyan / rose + gold caps with one and two spots. | bounce + one ribboned mushroom gift per child
 `firEast` | Both | 5–10 | Right three-tier fir #8e87c1 / #648b85 with trunk, two honey and one pearl ornaments, .58. | water and shake
 `crystals` | Both | 6–10 | Two faceted gems #91dcd6 / #9abbdc, white facets and one sparkle, .60. | chime + one ribboned crystal gift per child
 `pond` | Both | 7–10 | Violet / mint bank, blue water, reflection, two ripples, lily pad with pink #ecc7d1 flower. | swim or float with egg, splash

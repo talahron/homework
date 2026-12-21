@@ -10,6 +10,7 @@ export const sources = Object.freeze({
   violet: 'flower',
   tall: 'flower',
   ...Object.fromEntries(Array.from({ length: 7 }, (_, i) => ['border' + i, 'flower'])),
+  mushrooms: 'mushroom',
   crystals: 'crystal',
   geodes: 'crystal',
 });

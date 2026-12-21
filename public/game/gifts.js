@@ -1,4 +1,4 @@
-import { flower } from './garden.js';
+import { flower, mushroom } from './garden.js';
 import { children, flowerColor } from './catalog.js';
 import { batch, box, cone, diamond, flat, group, oval, ring, spark } from './shape.js';
 import { sources, giftId, freePoint, validateGifts } from './gift-rules.js';
@@ -11,6 +11,8 @@ function model(scene, gift) {
     g = group(root);
   if (sources[gift.source] === 'flower') {
     flower(g, flowerColor(gift.source, space));
+  } else if (sources[gift.source] === 'mushroom') {
+    mushroom(group(g, -0.273, 0, 0), space, 1);
   } else {
     const c = gift.source === 'geodes' ? '#d0b9df' : space ? '#91dcd6' : '#9abbdc';
     cone(g, c, 0, 0.42, 0, 0.304, 0.24, 0.69, 6);
@@ -149,14 +151,14 @@ export function giftsLayer(send, toast, note, reduced) {
       selected = { op: 'take', id: near.id, version: near.version };
       return { icon: 'gift', label: 'להרים' };
     }
-    if (send && !active && !inside && !crossing && !flying && area === player && sources[spot?.id] === 'flower') {
+    if (send && !active && !inside && !crossing && !flying && area === player && ['flower', 'mushroom'].includes(sources[spot?.id])) {
       const existing = byId.get(giftId(player, spot.id));
       if (existing) {
         selected = { existing };
-        return { icon: 'gift', label: 'כבר יש', flower: true };
+        return { icon: 'gift', label: 'כבר יש', garden: true };
       }
       selected = { op: 'make', source: spot.id };
-      return { icon: 'gift', label: 'לקחת', flower: true };
+      return { icon: 'gift', label: 'לקחת', garden: true };
     }
     return null;
   }

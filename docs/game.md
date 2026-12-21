@@ -18,12 +18,12 @@
 
 ## פרח במתנה
 
-1. התקרבי לפרח בגינה שלך ולחצי ״לקחת״ (E או רווח). הכפתור הקטן (G) מאפשר לנגן, לקטוף זר זמני או להשקות. ״כבר יש״ מגלה איפה המתנה. לגביש, נגני בו ואז בחרי ״לקחת״.
-2. לפרח או לגביש שביד יש סרט קטן. אפשר ללכת איתו גם על הגשר. לחצי ״לפתוח גשר״ ולכי שמאלה מיובל לשקד, או ימינה משקד ליובל.
+1. התקרבי לפרח או לפטריות בגינה שלך ולחצי ״לקחת״ (E או רווח). הכפתור הקטן (G) מאפשר לנגן, לקטוף זר זמני, להשקות או לקפוץ על הפטריות. ״כבר יש״ מגלה איפה המתנה. לגביש, נגני בו ואז בחרי ״לקחת״.
+2. לפרח, לפטרייה או לגביש שביד יש סרט קטן. אפשר ללכת איתו גם על הגשר. לחצי ״לפתוח גשר״ ולכי שמאלה מיובל לשקד, או ימינה משקד ליובל.
 3. חפשי טבעת זהובה על דשא פנוי ולחצי ״להניח״. אפשר להניח גם באי שלך. אם יש לך כנפיים ואת באוויר, נחתי קודם.
 4. אחרי ההנחה רק בעלת האי יכולה להרים את המתנה. היא יכולה להזיז אותה או להחזיר אותה במתנה. גם כשהמשחק סגור, המתנה נשארת במקום שבו הונחה, או ביד אם עדיין לא הונחה.
 
-אפשר לשאת מתנה אחת בכל פעם. מכל פרח גינה ומכל זוג גבישים אפשר ליצור מתנה אחת לכל ילדה. יש ארבעה פרחי גינה, שבעה פרחים מוזיקליים ושני זוגות גבישים בכל אי. פריטי הגינה המקוריים נשארים במקום, ומתנה שקיבלת לא משנה את השלבים שלך.
+אפשר לשאת מתנה אחת בכל פעם. מכל פרח גינה, מזוג הפטריות ומכל זוג גבישים אפשר ליצור מתנה אחת לכל ילדה. יש ארבעה פרחי גינה, שבעה פרחים מוזיקליים ושני זוגות גבישים וזוג פטריות בכל אי. פריטי הגינה המקוריים נשארים במקום, ומתנה שקיבלת לא משנה את השלבים שלך.
 
 ## מוזיקה
 
@@ -66,7 +66,7 @@ The read path bypasses worksheet setup, migration and pruning. On initialized D1
 - `make` accepts the source ID. The Worker checks the authenticated child's actual inventory from the same approval and manual progress totals. Each source has one permanent ID per creator. No removal or replacement when full.
 - `take` accepts an ID and version. Only the resident of the island can pick up a placed gift. A unique nullable holder column limits each player to one carried object. A held item persists across reloads without transmitting actor coordinates.
 - `put` accepts an ID, version, destination island and local ground coordinates. Placement reserves today's and future garden and house footprints, excludes bridge and edges, and checks nearby gifts again inside the conditional SQL update. Movement and bridge crossing are client-side. The server validates custody and the requested ground position without tracking where the child walked.
-- Conditional updates and stable IDs protect against duplicate requests. A lost reply prompts a read. Both clients merge by increasing version on the existing 20-second poll. Gift-only changes update meshes in place. There is no presence transport. At most 26 rows are shared, containing only source and creator IDs, the current holder or placement, and a revision.
+- Conditional updates and stable IDs protect against duplicate requests. A lost reply prompts a read. Both clients merge by increasing version on the existing 20-second poll. Gift-only changes update meshes in place. There is no presence transport. At most 28 rows are shared, containing only source and creator IDs, the current holder or placement, and a revision.
 - `music.js` renders the two original 16-bar scores locally into mono Web Audio buffers at 22,050 Hz. Tails wrap across the loop. Arrival cues a 2.05-second fade between the 39-second mountain theme and the 60-second space theme. The game reuses one audio context. Muting and hiding the tab suspend it. Music, effects and gift models require no external service.
 
 ### Build and check

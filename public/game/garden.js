@@ -59,7 +59,7 @@ function crystals(g, c) {
   spark(g, 0.491, 1.44, 0, 0.119);
   glow(g, c, 0.333, 0.836, 0.21, 1.573, 0.44);
 }
-function mushroom(g, space, d) {
+export function mushroom(g, space, d) {
   const x = 0.273 * d,
     y = d > 0 ? 0.697 : 0.462;
   const c = space ? (d > 0 ? '#8ecbd4' : '#bda4e3') : d > 0 ? '#d7bc95' : '#d79bb0';
