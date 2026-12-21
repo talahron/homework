@@ -1,11 +1,15 @@
 // Inclusive ranges, transcribed from the live branches in ../worlds.js.
 // Each row describes a model or an individually gated part of a model.
 // The same rows generate docs/matrix.md. Pair colours are Yuval / Shaked.
+// Chapter One rows only: every range is within 0–10 and is evaluated against
+// the base stage from ../progression.js, so raw totals past 10 keep the
+// stage-10 inventory. Chapter Two adds rows keyed by the extension stage.
+import { baseStage, baseStages, subjects } from '../progression.js';
+export { subjects };
 export const children = { beginner: 'יובל', advanced: 'שקד' };
 export const other = (child) => (child === 'beginner' ? 'advanced' : 'beginner');
-export const subjects = ['math', 'english', 'reading'];
-export const stage = (n) => (Number.isFinite(n) ? Math.max(0, Math.min(10, Math.floor(n))) : 0);
-export const levels = (raw) => Object.fromEntries(subjects.map((k) => [k, stage(raw?.[k])]));
+export const stage = baseStage;
+export const levels = baseStages;
 
 const items = [];
 function add(subject, child, rows) {
@@ -222,6 +226,15 @@ add('reading', 'both', [
   ]),
 ]);
 export const catalog = items;
+// Item capabilities. Each giftable item makes one portable cosmetic copy per
+// child, with this model kind. The gift rules and the 3D gift layer read it.
+const flowers = ['bloom', 'rose', 'violet', 'tall', ...Array.from({ length: 7 }, (_, i) => 'border' + i)];
+export const giftKinds = Object.freeze({
+  ...Object.fromEntries(flowers.map((id) => [id, 'flower'])),
+  mushrooms: 'mushroom',
+  crystals: 'crystal',
+  geodes: 'crystal',
+});
 export function visible(student, progress) {
   const s = levels(progress);
   return items.filter((item) => {

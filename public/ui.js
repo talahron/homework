@@ -1,4 +1,5 @@
 import {renderWorld} from './worlds.js?v=3';
+import {baseStages} from './progression.js?v=1';
 import {audioClips} from './english-audio.js';
 const readingAudioModules = {
   easy:()=>import('./reading-audio-easy.js'),
@@ -207,7 +208,8 @@ function worldSection(work,onRevision) {
   let previous;
   try {previous=JSON.parse(localStorage.getItem(seenKey));} catch {}
   const update=progress=>{
-    const stages=Object.fromEntries(Object.keys(subjectNames).map(subject=>[subject,Math.min(10,Math.max(0,Number(progress?.[subject])||0))]));
+    // Chapter One art only ever receives the base stage (0–10).
+    const stages=baseStages(progress);
     if(current && Object.keys(stages).every(k=>current[k]===stages[k])) return;
     art.innerHTML=renderWorld(work.student,stages);
     const before=current??previous;

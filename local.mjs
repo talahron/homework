@@ -20,6 +20,7 @@ export function createLocalServer(database, keys) {
     ]),
     ['/ui.js', ['ui.js', 'text/javascript; charset=utf-8']],
     ['/worlds.js', ['worlds.js', 'text/javascript; charset=utf-8']],
+    ['/progression.js', ['progression.js', 'text/javascript; charset=utf-8']],
   ]);
   files.set('/game/', ['game/index.html', 'text/html; charset=utf-8']);
   for (const name of readdirSync(new URL('./public/game/', import.meta.url))) {
