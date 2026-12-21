@@ -47,7 +47,7 @@ database (`scripts/rehearse-migration.mjs`, run by the owner); the first CI run 
 unreadable work), art and the world design, links and access model, retention policy, the SVG
 renderer, Three.js version, draw-call batching, hosting plan.
 
-Commits, branch and pull request are listed in the pull request description.
+Branch `refactor/architecture-foundation`; commits are listed in §4 and in the pull request.
 
 ## 1. Baseline architecture
 
@@ -278,7 +278,7 @@ Run on Node 24.24.0 in this container.
 | `node scripts/check.mjs` | 69 files syntax-checked; 81 tests, 81 pass (59 before) |
 | `node scripts/workerd/d1.mjs` | 5 tests, 5 pass (workerd + local D1, Miniflare 5.20261217.1) |
 | `wrangler d1 migrations apply homework-demo --local` on a scratch copy | 0001–0006 applied; version 6, 7 triggers |
-| `CHROMIUM=… node scripts/game/run-all.mjs` | see the pull request description |
+| `CHROMIUM=… node scripts/game/run-all.mjs` (headless Chromium 143, SwiftShader) | all 10 pass: vendor drift, matrix, preview, browser (146 s), gallery, offline, activities, gifts, gift-demo, lifecycle |
 | `BASELINE=1 node scripts/game/lifecycle.mjs` on `b2bc664` | recorded the "before" column of §6 |
 
 Not run: any test on a physical Android or iOS device; production D1; the two new CI jobs (they
