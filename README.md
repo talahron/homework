@@ -19,7 +19,17 @@ With Node 24.2+ run `node scripts/check.mjs` from the repository root.
 It syntax-checks the app, tests and scripts and runs every root
 `*.test.mjs` file. No install, network access or family credentials are required.
 Local and API tests use SQLite to simulate the D1 batch operations used here.
-See [game checks](docs/game.md#build-and-check) for optional Chromium tests.
+Two optional suites use real runtimes (both run in CI on pull requests):
+
+```bash
+npm ci --prefix scripts/workerd --ignore-scripts --no-audit --no-fund
+node scripts/workerd/d1.mjs        # the API module on workerd with local D1
+npm ci --prefix scripts/game --ignore-scripts --no-audit --no-fund
+CHROMIUM=/path/to/chromium node scripts/game/run-all.mjs review   # every browser suite
+```
+
+See [game checks](docs/game.md#build-and-check) and
+[architecture notes](docs/architecture-improvements.md) for details.
 
 For a local browser run,
 `node local.mjs` serves the app at http://127.0.0.1:3000. Use a configured
@@ -29,9 +39,15 @@ Local SQLite files and raw link files are excluded from Git.
 ## Deploy
 Cloudflare Workers Free connects to main and deploys using `npx wrangler deploy`.
 D1 is already bound in wrangler.jsonc. For a different account, create a new D1
-database and replace the ID. The daily table can be installed via
-`npx wrangler d1 migrations apply homework-demo --remote`; the Worker can also
-initialize it idempotently on the first authenticated request. Old demo rows are not read by the production dashboard.
+database and replace the ID. `schema.mjs` is the single, ordered list of schema
+migrations. The Worker applies any pending step on the first worksheet or parent
+request of each isolate, each step atomically with its version number; the
+read-only game never migrates. `migrations/*.sql` are generated from the same
+list (`node scripts/schema.mjs --write`), so
+`npx wrangler d1 migrations apply homework-demo --remote` reaches the same state.
+Before merging a schema change, rehearse it on a local export:
+`node scripts/rehearse-migration.mjs backup.sql` (see
+[rollout](docs/architecture-improvements.md#rollout-and-rollback)). Old demo rows are not read by the production dashboard.
 
 ## Daily practice settings
 In the parent dashboard, open the settings for either track. Choose 1–20
@@ -122,8 +138,11 @@ approve outstanding work from an earlier day. New rewards are durable keys
 double-counting already-reviewed open sets. Raw progress continues beyond
 stage ten, capped visually until more stages are added. The parent can also
 award a manual +1 for any subject at any time, independent of submissions.
-Only six aggregate manual counters are stored; the same total drives the
-progress table, worksheet SVG and interactive game.
+Only six aggregate manual counters are stored, plus a one-week retry key per
+parent action so a repeated request cannot award twice; the same total drives the
+progress table, worksheet SVG and interactive game. Approval totals are kept in
+six counters that database triggers update together with each approval, so a
+poll reads a handful of rows however long the family uses the app.
 
 Parents may reject a pending subject or confirm closing all pending subjects
 on one card. Rejection is stored with the submission and gives no credit.

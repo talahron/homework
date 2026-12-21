@@ -316,3 +316,32 @@ test('unreadable snapshots, plans and English sets are reported and never overwr
   assert.deepEqual(after.refreshed_english, keep.refreshed_english);
   assert(warn.mock.callCount() > 0);
 });
+
+test('rehearsal script on an exported copy: passes when intact, reports a damaged ledger', async () => {
+  const { rehearse } = await import('./scripts/rehearse-migration.mjs');
+  const sql = new DatabaseSync(':memory:');
+  legacyPerSetEra(sql, { totals: asymmetric });
+  // A minimal SQL export, as `wrangler d1 export` produces (schema + rows).
+  const quote = (v) => (v === null ? 'NULL' : typeof v === 'number' ? String(v) : "'" + String(v).replaceAll("'", "''") + "'");
+  const exportSql = () =>
+    sql
+      .prepare("SELECT name, sql FROM sqlite_master WHERE type='table'")
+      .all()
+      .flatMap(({ name, sql: create }) => [
+        create + ';',
+        ...sql.prepare('SELECT * FROM ' + name).all().map((row) => 'INSERT INTO ' + name + ' VALUES (' + Object.values(row).map(quote).join(',') + ');'),
+      ])
+      .join('\n');
+  const report = await rehearse(exportSql(), today);
+  assert.equal(report.ok, true, JSON.stringify(report));
+  assert.deepEqual([report.from, report.to], [0, SCHEMA_VERSION]);
+  assert.deepEqual(report.counters, asymmetric);
+  assert.equal(report.rows.world_set_approvals > 0, true);
+  // A dump whose history predates the recorded launch day would lose rows:
+  // the rehearsal must say so rather than pass silently.
+  sql.prepare("UPDATE world_launch SET starts='2026-12-20'").run();
+  const flagged = await rehearse(exportSql(), today);
+  assert.equal(flagged.ok, false);
+  assert.deepEqual(flagged.changed, [{ table: 'daily', missingOrChanged: 1 }]);
+  sql.close();
+});
