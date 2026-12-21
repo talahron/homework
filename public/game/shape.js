@@ -11,15 +11,24 @@ export function group(parent, x = 0, y = 0, z = 0, live = false) {
   parent?.add(g);
   return g;
 }
+// Resource ownership. Cached geometries, materials and textures are shared
+// by every model on the page and are registered here; release() never
+// disposes them. Everything else (batched geometry, swept tubes, per-object
+// materials) belongs to the model that created it.
 const materials = new Map(),
-  forms = new Map();
+  forms = new Map(),
+  shared = new WeakSet();
+export function share(resource) {
+  shared.add(resource);
+  return resource;
+}
 function form(key, make) {
-  if (!forms.has(key)) forms.set(key, make());
+  if (!forms.has(key)) forms.set(key, share(make()));
   return forms.get(key);
 }
 function material(color) {
   if (typeof color === 'object') return color;
-  if (!materials.has(color)) materials.set(color, new T.MeshLambertMaterial({ color }));
+  if (!materials.has(color)) materials.set(color, share(new T.MeshLambertMaterial({ color })));
   return materials.get(color);
 }
 export function flat(color, opacity = 1) {
@@ -27,13 +36,15 @@ export function flat(color, opacity = 1) {
   if (!materials.has(key))
     materials.set(
       key,
-      new T.MeshBasicMaterial({
-        color,
-        opacity,
-        transparent: opacity < 1,
-        depthWrite: opacity === 1,
-        side: T.DoubleSide,
-      })
+      share(
+        new T.MeshBasicMaterial({
+          color,
+          opacity,
+          transparent: opacity < 1,
+          depthWrite: opacity === 1,
+          side: T.DoubleSide,
+        })
+      )
     );
   return materials.get(key);
 }
@@ -182,7 +193,7 @@ function radial() {
     gradient.addColorStop(offset, 'rgba(255,255,255,' + alpha + ')');
   ctx.fillStyle = gradient;
   ctx.fillRect(0, 0, 96, 96);
-  glowMap = new T.CanvasTexture(canvas);
+  glowMap = share(new T.CanvasTexture(canvas));
   return glowMap;
 }
 export function glow(g, c, x, y, z, size, opacity = 0.5) {
@@ -257,6 +268,28 @@ export function batch(root) {
     merged.setAttribute(name, new T.Float32BufferAttribute(data, 3));
   solid(root, merged, new T.MeshLambertMaterial({ vertexColors: true }), 0, 0, 0);
 }
+// Remove a model and dispose only what it owns, so a single island or
+// creature can be replaced while the rest of the scene keeps rendering.
+export function release(root) {
+  const geometries = new Set(),
+    mats = new Set(),
+    textures = new Set();
+  root.traverse((obj) => {
+    // Sprites use one geometry owned by three.js itself.
+    if (obj.geometry && !obj.isSprite && !shared.has(obj.geometry)) geometries.add(obj.geometry);
+    for (const m of [obj.material].flat()) {
+      if (!m || shared.has(m)) continue;
+      mats.add(m);
+      if (m.map && !shared.has(m.map)) textures.add(m.map);
+    }
+  });
+  root.removeFromParent();
+  for (const g of geometries) g.dispose();
+  for (const m of mats) m.dispose();
+  for (const t of textures) t.dispose();
+  return { geometries: geometries.size, materials: mats.size, textures: textures.size };
+}
+// Full teardown of a scene, including every cached resource.
 export function dispose(root) {
   const geometries = new Set(),
     mats = new Set();
