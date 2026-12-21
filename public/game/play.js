@@ -373,7 +373,7 @@ export function createGame(sendGift) {
       target = null;
       return;
     }
-    if (id === 'gardenAction' && !$('gardenAction').hidden && nearest?.color) {
+    if (id === 'gardenAction' && !$('gardenAction').hidden && giftButton?.garden && nearest) {
       target = null;
       use(nearest);
       return;
@@ -724,8 +724,8 @@ export function createGame(sendGift) {
       active: live,
       spot: near,
     });
-    $('gardenAction').hidden = !giftButton?.flower;
-    if (giftButton?.flower) button('gardenAction', near.id.startsWith('border') ? 'music' : icon, actionLabel);
+    $('gardenAction').hidden = !giftButton?.garden;
+    if (giftButton?.garden) button('gardenAction', near.id.startsWith('border') ? 'music' : icon, actionLabel);
     if (giftButton) button('action', giftButton.icon, giftButton.label);
     else button('action', live ? 'exit' : icon || 'jump', live ? endLabel : actionLabel);
     const heldId = gifts.held?.id || '';

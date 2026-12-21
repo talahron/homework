@@ -178,10 +178,10 @@ test('only clear ground works, including future unlocks. Invalid drops leave the
   assert.equal((await send(a, put(held, 'parent'))).status, 400);
   assert.deepEqual((await world(a)).gifts, [held]);
 });
-test('bounded inventory shares exact unlocks. Both children can transfer eleven flowers and two crystals', () => {
+test('bounded inventory shares exact unlocks. Both children can transfer eleven flowers, a mushroom and two crystals', () => {
   for (const who of [a, b]) {
     const rows = [];
-    for (const [source, n] of Object.entries({ bloom: 2, rose: 3, violet: 3, tall: 10, crystals: 6, geodes: 10,
+    for (const [source, n] of Object.entries({ bloom: 2, rose: 3, violet: 3, tall: 10, mushrooms: 4, crystals: 6, geodes: 10,
       ...Object.fromEntries(Array.from({ length: 7 }, (_, i) => ['border' + i, 10])),
     })) {
       assert.equal(change(rows, who, { reading: n - 1 }, make(source)).status, 403);
@@ -190,7 +190,7 @@ test('bounded inventory shares exact unlocks. Both children can transfer eleven 
       rows.push(change([...rows, gift], who, {}, put(gift, b, rows.length * 2 - 12, 1.5)).gift);
       assert.equal(change(rows, who, { reading: 10 }, make(source)).status, 409);
     }
-    assert.equal(validateGifts(rows).length, 13);
+    assert.equal(validateGifts(rows).length, 14);
   }
 });
 
@@ -235,4 +235,20 @@ test('the visual item moves on the same scene. Out-of-order poll cannot restore 
   );
   assert.equal(layer.rows.length, 1);
   dispose(scene);
+});
+
+test('mushroom gift is unlocked at reading four, preserves progress and transfers custody', async t => {
+  const {send, world, award, study} = family(t);
+  await award(a, 3);
+  assert.equal((await send(a, make('mushrooms'))).status, 403);
+  await award(a, 1);
+  const before = study();
+  const held = (await send(a, make('mushrooms'))).gifts[0];
+  assert.equal(held.id, a + '.mushrooms');
+  const dropped = (await send(a, put(held))).gifts[0];
+  assert.equal(dropped.island, b);
+  assert.equal((await send(a, make('mushrooms'))).status, 409);
+  assert.deepEqual((await world(b)).gifts, [dropped]);
+  assert.equal((await send(b, take(dropped))).gifts[0].holder, b);
+  assert.deepEqual(study(), before);
 });
