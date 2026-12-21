@@ -1,15 +1,18 @@
+import { readGifts } from './game-gifts.mjs';
 import { allProgress, blankProgress, MAX_WORLD_LEVEL, SUBJECTS } from './world.mjs';
 
-// Never initialize D1 from the game. A game bookmark can be the first request
+// A game read never initializes D1. A game bookmark can be the first request
 // on an empty installation, or the first read after the per-set upgrade.
-async function countsForVisit(db) {
+async function tablesForVisit(db) {
   const { results } = await db
     .prepare(
-      "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('world_approvals','world_set_approvals','world_manual_progress')"
+      "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('world_approvals','world_set_approvals','world_manual_progress','game_gifts')",
     )
     .all();
-  const tables = new Set(results.map((row) => row.name));
-  if (tables.has('world_set_approvals')) return allProgress(db,tables.has('world_manual_progress'));
+  return new Set(results.map((row) => row.name));
+}
+async function countsForVisit(db, tables) {
+  if (tables.has('world_set_approvals')) return allProgress(db, tables.has('world_manual_progress'));
   const counts = { beginner: blankProgress(), advanced: blankProgress() };
   if (tables.has('world_approvals')) {
     // Legacy-only snapshot before the next worksheet initializes set approvals.
@@ -23,8 +26,10 @@ async function countsForVisit(db) {
   return counts;
 }
 export async function gameWorld(db, student) {
-  const counts = await countsForVisit(db);
+  const tables = await tablesForVisit(db);
+  const counts = await countsForVisit(db, tables);
+  const gifts = tables.has('game_gifts') ? await readGifts(db) : [];
   const guest = counts[student === 'beginner' ? 'advanced' : 'beginner'];
   const visit = Object.fromEntries(Object.keys(SUBJECTS).map((k) => [k, Math.min(MAX_WORLD_LEVEL, guest[k])]));
-  return { student, progress: counts[student], visit };
+  return { student, progress: counts[student], visit, gifts };
 }

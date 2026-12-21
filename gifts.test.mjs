@@ -1,0 +1,206 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash, randomBytes } from 'node:crypto';
+import { DatabaseSync } from 'node:sqlite';
+import { handleApi } from './app.mjs';
+import { gameWorld } from './game-world.mjs';
+import { updateGift } from './game-gifts.mjs';
+import { sources, validPoint, change, validateGifts } from './public/game/gift-rules.js';
+import { gardenSites } from './public/game/places.js';
+const a = 'beginner',
+  b = 'advanced',
+  parent = 'parent';
+const make = (source = 'bloom') => ({ op: 'make', source });
+const take = ({ id, version }) => ({ op: 'take', id, version });
+const put = ({ id, version }, island = b, x = 6, z = 1) => ({ op: 'put', id, version, island, x, z });
+
+function family(t) {
+  const db = new DatabaseSync(':memory:');
+  t.after(() => db.close());
+  const tokens = Object.fromEntries([a, b, parent].map((s) => [s, randomBytes(32).toString('hex')]));
+  const keys = Object.fromEntries(
+    Object.entries(tokens).map(([s, k]) => [createHash('sha256').update(k).digest('hex'), s]),
+  );
+  const d1 = {
+    prepare(query) {
+      const s = db.prepare(query);
+      const bind = (...args) => ({
+        async all() {
+          return { results: s.all(...args) };
+        },
+        async run() {
+          return { meta: { changes: s.run(...args).changes } };
+        },
+        async first() {
+          return s.get(...args) ?? null;
+        },
+      });
+      return { ...bind(), bind };
+    },
+  };
+  async function send(who, body, path = 'game/gift') {
+    const request = new Request('https://local.invalid/api/' + path, {
+      method: body ? 'POST' : 'GET',
+      headers: { Authorization: 'Bearer ' + (tokens[who] ?? '') },
+      body: body && JSON.stringify(body),
+    });
+    const r = await handleApi(request, d1, new Date('2026-12-21T07:10:00Z'), keys);
+    const result = await r.json();
+    if (result.gifts) validateGifts(result.gifts);
+    return { ...result, status: r.status };
+  }
+  const world = (s) => send(s, null, 'world?game=1');
+  async function award(s, n) {
+    for (let i = 0; i < n; i++)
+      assert.equal((await send(parent, { student: s, subject: 'reading' }, 'parent/manual-progress')).status, 200);
+  }
+  const study = () =>
+    Object.fromEntries(
+      db
+        .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name!='game_gifts' ORDER BY name")
+        .all()
+        .map(({ name }) => [name, db.prepare('SELECT * FROM ' + name).all()]),
+    );
+  return { send, world, award, study, d1, db };
+}
+
+test('gift identity is token-bound. Empty, locked or forged requests write nothing', async (t) => {
+  const { send, world, award, db } = family(t);
+  assert.equal((await send(null, make())).status, 401);
+  assert.equal((await send(parent, make())).status, 403);
+  assert.equal((await send(a, undefined)).status, 405);
+  assert.equal((await send(a, make())).status, 403);
+  assert.deepEqual((await world(a)).gifts, []);
+  assert.equal(db.prepare('SELECT COUNT(*) n FROM sqlite_master').get().n, 0);
+  await award(b, 10);
+  await award(a, 1);
+  for (const cmd of [
+    make('sofa'),
+    make('constructor'),
+    make('toString'),
+    make('sprout'),
+    { ...make(), student: b },
+    { ...make(), holder: b },
+  ])
+    assert.equal((await send(a, cmd)).status, 400);
+  for (const source of Object.keys(sources)) assert.equal((await send(a, make(source))).status, 403);
+  assert.equal((await send(a, make(), 'game/gift?student=advanced')).status, 403);
+  await award(a, 1);
+  assert.equal((await send(a, make('rose'))).status, 403);
+  const r = await send(a, make());
+  assert.equal(r.status, 200);
+  assert.equal(r.gifts[0].creator, a);
+  assert.equal(r.gifts[0].holder, a);
+  assert.equal((await world(b)).gifts[0].holder, a);
+});
+test('offline delivery, retry after lost response, custody, return, manual +1 and learning isolation', async (t) => {
+  const { send, world, award, study } = family(t);
+  await award(a, 6);
+  const before = study();
+  const inHand = (await send(a, make())).gifts[0];
+  assert.equal((await send(a, make('crystals'))).status, 409);
+  assert.equal((await send(b, put(inHand))).status, 403);
+  const dropped = await send(a, put(inHand));
+  assert.equal(dropped.status, 200);
+  assert.equal((await send(a, put(inHand))).status, 409);
+  assert.equal((await send(a, make())).status, 409);
+  const received = (await world(b)).gifts[0];
+  assert.deepEqual({ ...received }, { ...inHand, island: b, holder: null, x: 6, z: 1, version: 2 });
+  assert.equal((await send(a, take(received))).status, 403);
+  const held = (await send(b, take(received))).gifts[0];
+  assert.equal(held.holder, b);
+  assert.deepEqual((await world(b)).gifts, [held]);
+  assert.equal((await send(b, take(received))).status, 409);
+  const back = (await send(b, put(held, a, -4, 1))).gifts[0];
+  assert.equal(back.version, 4);
+  assert.deepEqual((await world(a)).gifts, [back]);
+  assert.equal((await send(a, take(back))).status, 200);
+  assert.deepEqual(study(), before);
+  assert.equal((await world(b)).progress.reading, 0);
+  await award(b, 1);
+  assert.equal((await world(a)).visit.reading, 1);
+  assert.equal((await world(a)).gifts[0].version, 5);
+  assert.equal('gifts' in (await send(b, null, 'world')), false);
+});
+test('same-snapshot races cannot duplicate, double-hold or overwrite a newer placement', async (t) => {
+  const { award, world, d1 } = family(t);
+  await award(a, 10);
+  await award(b, 10);
+  const race = async (...attempts) => {
+    const responses = await Promise.all(attempts.map((args) => updateGift(d1, ...args)));
+    assert.deepEqual(responses.map((r) => r.status).sort(), [200, 409]);
+  };
+  const first = await gameWorld(d1, a);
+  await race([a, first, make()], [a, first, make('crystals')]);
+  const hand = (await world(a)).gifts[0];
+  const w = await world(a);
+  await race([a, w, put(hand)], [a, w, put(hand, b, 7, 1)]);
+  const landed = await world(b);
+  assert.equal(landed.gifts.length, 1);
+  const cmd = take(landed.gifts[0]);
+  await race([b, landed, cmd], [b, landed, cmd]);
+  const now = await world(a);
+  const next = Object.keys(sources).find((source) => source !== hand.source);
+  await race([a, now, make(next)], [a, now, make(next)]);
+  const two = await world(a);
+  assert.equal(two.gifts.length, 2);
+  const rev = await world(b);
+  await race(
+    [
+      a,
+      two,
+      put(
+        two.gifts.find((g) => g.holder === a),
+        a,
+        5,
+        1,
+      ),
+    ],
+    [
+      b,
+      rev,
+      put(
+        two.gifts.find((g) => g.holder === b),
+        a,
+        5.2,
+        1,
+      ),
+    ],
+  );
+  const result = await world(a);
+  assert.equal(result.gifts.filter((g) => g.island === a).length, 1);
+  assert.equal(result.gifts.filter((g) => g.holder).length, 1);
+});
+test('only clear ground works, including future unlocks. Invalid drops leave the item in hand', async (t) => {
+  const { send, award, world } = family(t);
+  await award(a, 6);
+  const held = (await send(a, make('crystals'))).gifts[0];
+  for (const [x, z] of [
+    ...Object.values(gardenSites),
+    [-10, -3],
+    [21, 0],
+    [0, -12],
+    [30, 0],
+    ['3', 2],
+    [null, 1],
+    [1e80, 3],
+  ]) {
+    assert.equal(validPoint(x, z), false);
+    assert.equal((await send(a, put(held, b, x, z))).status, 400);
+  }
+  assert.equal((await send(a, put(held, 'parent'))).status, 400);
+  assert.deepEqual((await world(a)).gifts, [held]);
+});
+test('bounded inventory shares exact unlocks. Both children can transfer four flowers and two crystals', () => {
+  for (const who of [a, b]) {
+    const rows = [];
+    for (const [source, n] of Object.entries({ bloom: 2, rose: 3, violet: 3, tall: 10, crystals: 6, geodes: 10 })) {
+      assert.equal(change(rows, who, { reading: n - 1 }, make(source)).status, 403);
+      const { gift } = change(rows, who, { reading: n }, make(source));
+      assert.equal(gift.source, source);
+      rows.push(change([...rows, gift], who, {}, put(gift, b, rows.length * 2 - 6, 1.5)).gift);
+      assert.equal(change(rows, who, { reading: 10 }, make(source)).status, 409);
+    }
+    assert.equal(validateGifts(rows).length, 6);
+  }
+});
