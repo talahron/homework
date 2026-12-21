@@ -646,14 +646,15 @@ test('new-set rolls back its daily version when the English snapshot write fails
 test('API uses D1 batches for English, approval and set refresh, including zero changes',async t=>{
   const {db,send,sqlite}=fixture();
   t.after(()=>sqlite.close());
-  const batch=t.mock.method(db,'batch');
   const json=async(...args)=>{
     const response=await send(...args);
     assert.equal(response.status,200);
     return response.json();
   };
   const student='advanced';
+  // The first request applies the schema migrations (one batch each).
   const {day,version,questions,english}=await json(student,'today');
+  const batch=t.mock.method(db,'batch');
   await json(student,'submit',{day,version,answers:questions.map(()=>null),
     englishPracticed:[english[0].index],readingAnswer:''});
   const [{submitted}]=(await json('parent','parent')).reviews;
@@ -662,7 +663,10 @@ test('API uses D1 batches for English, approval and set refresh, including zero 
   const changes=await Promise.all(batch.mock.calls.map(async call=>
     (await call.result).map(result=>result.meta.changes)));
   // Same-day English review is a successful no-op, not a SQL error.
-  assert.deepEqual(changes,[[1],[1,1],[0],[1,1]]);
+  // Approval: review flag + set reward (+1 counter row written by its trigger,
+  // which D1 includes in meta.changes). New set: command, version, English
+  // snapshot and command result, all in one transaction.
+  assert.deepEqual(changes,[[1],[1,2],[0],[1,1,1,1]]);
 });
 
 function reviewFixture(t){
