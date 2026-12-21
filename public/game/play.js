@@ -1,3 +1,4 @@
+import { giftsLayer } from './gifts.js';
 import * as T from './three.js';
 import { children, other } from './catalog.js';
 import { buildIsland, buildSky } from './island.js';
@@ -28,7 +29,7 @@ const mix = (from, to, k) => from + (to - from) * k;
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const labels = ['כוכב קטן נפל אל האגם.', 'חתולה עם כנפיים משתה אותו.', 'דרקונית ורודה החזירה אותו לשמיים.'];
 
-export function createGame() {
+export function createGame(sendGift) {
   const canvas = document.querySelector('canvas');
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'low-power' });
   const camera = new T.OrthographicCamera(-10, 10, 6, -6, 0.1, 400);
@@ -36,6 +37,8 @@ export function createGame() {
     ray = new T.Raycaster(),
     plane = new T.Plane(vec(0, 1, 0), 0);
   const note = sound();
+  const gifts = giftsLayer(sendGift, toast, note, reduced);
+  let giftButton = null;
   let scene,
     land,
     pet,
@@ -194,9 +197,13 @@ export function createGame() {
     $('travel').setAttribute('aria-pressed', 'false');
     if (restore) openBridge(true);
     land = islands[area];
+    note.arrive(area);
     if (!land.ids.has('upper')) p.floor = 0;
     target = nearest = null;
     activities = createActivities(scene, pet, reduced);
+    gifts.mount(scene, next);
+    clearTimeout(toastTimer);
+    $('toast').textContent = '';
     elevation = p.floor * step;
     fly = skyView = false;
     altitude = 0;
@@ -233,6 +240,7 @@ export function createGame() {
       clearTimeout(toastTimer);
       $('toast').textContent = '';
     }
+    gifts.cancel();
     activities.stop(t);
     skyView = null;
   }
@@ -275,6 +283,7 @@ export function createGame() {
       ['water', 'splash', 'swim'].includes(s.kind) ? '#cafaff' : '#fff2bc',
     );
     activities.begin(s, land, t);
+    gifts.offer(s, area, t);
     switch (s.kind) {
       case 'sit':
       case 'sleep':
@@ -326,6 +335,19 @@ export function createGame() {
         break;
     }
   }
+  function handleGifts() {
+    if (!giftButton) return false;
+    if (gifts.held && fly) {
+      fly = false;
+      return true;
+    }
+    if (!gifts.pending) {
+      target = null;
+      stand();
+      gifts.act();
+    }
+    return true;
+  }
   function action(id) {
     if (!data) return;
     $('hint').textContent = '';
@@ -352,6 +374,7 @@ export function createGame() {
       return;
     }
     if (id !== 'action') return;
+    if (handleGifts()) return;
     if (activities.current(t) || skyView) {
       stand();
       return;
@@ -398,7 +421,7 @@ export function createGame() {
     }
     let picked = null,
       best = Infinity;
-    for (const s of land.spots) {
+    for (const s of gifts.held || gifts.pending ? [] : land.spots) {
       if (s.floor === 1 && !land.house.floors[1].visible) continue;
       const v = vec(land.x + s.x, s.y + (s.kind === 'look' ? 1.89 : s.height), s.z).project(camera);
       const dx = ((v.x + 1) * innerWidth) / 2 - x,
@@ -410,7 +433,23 @@ export function createGame() {
         picked = s;
       }
     }
+    // A tap on a gift walks to it. Only the contextual button can take it.
+    if (!fly)
+      for (const gift of gifts.targets(area)) {
+        const v = vec(land.x + gift.x, 0.6, gift.z).project(camera);
+        const d = Math.hypot(((v.x + 1) * innerWidth) / 2 - x, ((1 - v.y) * innerHeight) / 2 - y);
+        const score = d / Math.max(overview || preview ? 11 : 19, (innerWidth * 0.63) / distance);
+        if (score < 1.17 && score < best) {
+          best = score;
+          picked = { gift };
+        }
+      }
     stand();
+    if (picked?.gift) {
+      if (p.floor) goFloor(0);
+      aim({ x: land.x + picked.gift.x, z: picked.gift.z - 1.08 });
+      return;
+    }
     if (picked) {
       approach(picked);
       return;
@@ -576,6 +615,7 @@ export function createGame() {
     const current = arrival(p.x, area);
     if (current !== area) {
       area = current;
+      note.arrive(area);
       land = islands[area];
       note(7);
     }
@@ -662,7 +702,24 @@ export function createGame() {
     const endLabel =
       active === 'swim' ? 'לצאת' : ['sleep', 'sit'].includes(active) ? 'לקום' : skyView ? 'לחזור' : 'לסיים';
     const live = active || skyView;
-    button('action', live ? 'exit' : icon || 'jump', live ? endLabel : actionLabel);
+    giftButton = gifts.draw({
+      t,
+      area,
+      islands,
+      here,
+      pet,
+      altitude: altitude + hop,
+      inside,
+      flying: fly,
+      crossing: crossingNow,
+      active: live,
+    });
+    if (giftButton) button('action', giftButton.icon, giftButton.label);
+    else button('action', live ? 'exit' : icon || 'jump', live ? endLabel : actionLabel);
+    const heldId = gifts.held?.id || '';
+    if (canvas.dataset.holding !== heldId) canvas.dataset.holding = heldId;
+    const onGround = gifts.rows.filter((row) => row.island === area).length;
+    if (canvas.dataset.placed !== String(onGround)) canvas.dataset.placed = String(onGround);
     canvas.dataset.activity = active || (skyView ? 'look' : '');
     $('action').dataset.item = near?.id ?? '';
     syncCamera(1 - Math.exp(-dt * 5.37));
@@ -692,6 +749,9 @@ export function createGame() {
     renderer.render(scene, camera);
   }
   return {
+    setGifts(snapshot) {
+      gifts.merge(snapshot);
+    },
     set(next) {
       mount(next);
     },

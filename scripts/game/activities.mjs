@@ -114,7 +114,8 @@ try {
   await mobile.tap('#close');
   await visit(mobile, 'pick', 8.48, 0.55, 4.87, true);
   await shot(mobile, 'bouquet');
-  await mobile.tap('#action');
+  assert.equal(await mobile.getAttribute('#action', 'data-current'), 'gift');
+  // Decline the optional gift by waiting for the bouquet to fade.
   await state(mobile, '');
   assert.equal(await mobile.getAttribute('#action', 'data-current'), 'water');
   await mobile.tap('#action');

@@ -6,6 +6,8 @@ import { handleApi } from './app.mjs';
 import { gameWorld } from './game-world.mjs';
 import { updateGift } from './game-gifts.mjs';
 import { sources, validPoint, change, validateGifts } from './public/game/gift-rules.js';
+import { giftsLayer } from './public/game/gifts.js';
+import { dispose, group } from './public/game/shape.js';
 import { gardenSites } from './public/game/places.js';
 const a = 'beginner',
   b = 'advanced',
@@ -203,4 +205,47 @@ test('bounded inventory shares exact unlocks. Both children can transfer four fl
     }
     assert.equal(validateGifts(rows).length, 6);
   }
+});
+
+
+test('the visual item moves on the same scene. Out-of-order poll cannot restore an old version', () => {
+  const layer = giftsLayer(
+      () => {},
+      () => {},
+      () => {},
+      false,
+    ),
+    scene = group();
+  const raised = change([], a, { reading: 3 }, make('rose')).gift;
+  const landed = change([raised], a, {}, put(raised)).gift;
+  layer.mount(scene, { player: b, gifts: [landed] });
+  const draw = () =>
+    layer.draw({
+      t: 1,
+      area: b,
+      islands: { [b]: { x: 0, world: scene } },
+      here: { x: 6, z: 1 },
+      pet: { root: group() },
+      altitude: 0,
+    });
+  assert.equal(draw().label, 'להרים');
+  const model = scene.children.find((o) => o.isGroup);
+  assert.equal(model.position.x, landed.x);
+  const hand = change([landed], b, {}, take(landed)).gift;
+  layer.merge([hand]);
+  layer.merge([landed]);
+  assert.equal(layer.held.id, hand.id);
+  assert.equal(draw().label, 'להניח');
+  const moved = change([hand], b, {}, put(hand, b, 9, 1)).gift;
+  layer.merge([moved]);
+  layer.merge([raised]);
+  layer.merge([]);
+  assert.equal(draw(), null);
+  assert.equal(model.position.x, 9);
+  assert.equal(
+    scene.children.find((o) => o.isGroup),
+    model,
+  );
+  assert.equal(layer.rows.length, 1);
+  dispose(scene);
 });
