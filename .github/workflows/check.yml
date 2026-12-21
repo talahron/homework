@@ -35,7 +35,8 @@ jobs:
       - run: node scripts/workerd/d1.mjs
   # Headless Chromium with SwiftShader WebGL. Not a phone; see docs/game.md.
   browser:
-    runs-on: ubuntu-latest
+    # Playwright 1.58 installs Chromium only on supported Ubuntu releases.
+    runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
