@@ -1,0 +1,230 @@
+// A second friend for each girl: ten stages of one animal, everything she can
+// do, and how the two friends live side by side. Real models, synthetic stages.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import './canvas-stub.mjs';
+import * as T from './public/game/three.js';
+import { group, release } from './public/game/shape.js';
+import { buildIsland } from './public/game/island.js';
+import { createCreature } from './public/game/creature.js';
+import { aside, companion, createSecond, gap, pairs, tend } from './public/game/companions.js';
+import { activities } from './public/game/activities.js';
+import { routines } from './public/game/routines.js';
+import { gesture, lasts, signature } from './public/game/gestures.js';
+
+const girls = ['advanced', 'beginner'];
+const all = (n) => ({ math: n, english: n, reading: n });
+const finite = (root, note) => {
+  root.updateMatrixWorld(true);
+  root.traverse((o) => assert(o.matrixWorld.elements.every(Number.isFinite), note));
+};
+const island = (child, progress) => buildIsland(new T.Scene(), child, progress);
+
+test('a second friend arrives with math 11 and is another animal at each of ten stages', () => {
+  for (const child of girls) {
+    for (const n of [0, 1, 10]) assert.equal(createSecond(group(), child, n), null);
+    const seen = [];
+    for (let n = 11; n <= 20; n++) {
+      const scene = new T.Scene(),
+        pet = createSecond(scene, child, n),
+        box = new T.Vector3();
+      assert.equal(pet.kind, child === 'beginner' ? 'rabbit' : 'phoenix');
+      assert.equal(pet.egg, n === 11);
+      assert.equal(pet.canFly, n >= 17, 'she flies from 17');
+      assert.equal(pet.stage, n);
+      finite(scene, 'stage ' + n);
+      let vertices = 0,
+        low = Infinity,
+        high = -Infinity,
+        wide = 0;
+      const tones = [0, 0, 0];
+      scene.traverse((m) => {
+        if (!m.userData.baked) return;
+        const at = m.geometry.attributes.position,
+          tone = m.geometry.attributes.tone;
+        vertices += at.count;
+        for (let i = 0; i < at.count; i++) {
+          box.fromBufferAttribute(at, i).applyMatrix4(m.matrixWorld);
+          low = Math.min(low, box.y);
+          high = Math.max(high, box.y);
+          wide = Math.max(wide, Math.abs(box.x));
+          for (const k of [0, 1, 2]) tones[k] += tone.array[i * tone.itemSize + k] / at.count;
+        }
+      });
+      assert(low > -0.2, child + ' ' + n + ' stands on the ground: ' + low);
+      seen.push({ n, vertices, shape: (high / wide).toFixed(3), size: high });
+      release(pet.root);
+    }
+    assert.equal(new Set(seen.map((s) => s.vertices)).size, 10, 'ten different models');
+    assert.equal(new Set(seen.map((s) => s.shape)).size, 10, 'and ten silhouettes');
+    // She grows up: the grown animal is taller than the young one and the baby.
+    const tall = Object.fromEntries(seen.map((s) => [s.n, s.size]));
+    assert(tall[12] < tall[15] && tall[15] < tall[20], JSON.stringify(tall));
+  }
+});
+
+test('the phoenix opens her wings to fly, and the ears of the rabbit come down to the sides as sails', () => {
+  const extent = (pet, pose) => {
+    for (let t = 0; t < 4; t += 0.05) pet.update(t, pose);
+    pet.root.updateMatrixWorld(true);
+    let wide = 0,
+      high = 0;
+    const v = new T.Vector3();
+    // Her long ears grow on her head; the wide comet tail is not a wing.
+    (pet.kind === 'rabbit' ? pet.head : pet.root).traverse((m) => {
+      if (!m.userData.baked) return;
+      const at = m.geometry.attributes.position;
+      for (let i = 0; i < at.count; i++) {
+        v.fromBufferAttribute(at, i).applyMatrix4(m.matrixWorld);
+        wide = Math.max(wide, Math.abs(v.x));
+        high = Math.max(high, v.y);
+      }
+    });
+    return { wide, high };
+  };
+  for (const n of [17, 18, 19, 20]) {
+    for (const child of girls) {
+      const pet = createSecond(group(), child, n),
+        ground = extent(pet, { walk: child === 'beginner' ? 0 : 1 }),
+        air = extent(pet, { fly: true, altitude: 0 });
+      assert(air.wide > ground.wide * (child === 'beginner' ? 1.25 : 1.1), child + ' ' + n + ' opens up: ' + JSON.stringify([ground, air]));
+      if (child === 'beginner') assert(ground.high > air.high * 1.05, 'her ears come down to the sides: ' + JSON.stringify([ground, air]));
+    }
+  }
+});
+
+test('each stage of the newcomers has a signature, and a grown one celebrates again and again', () => {
+  assert.deepEqual(signature(13).moves, ['hello']);
+  assert.deepEqual(signature(16).moves, ['flourish']);
+  assert.deepEqual(signature(18).moves, ['dance']);
+  assert(signature(20).moves.includes('celebrate'));
+  for (let n = 12; n <= 20; n++)
+    for (const name of signature(n).moves) {
+      assert(lasts(name) > 1 && lasts(name) < 6, name);
+      for (let f = 0; f <= 1.001; f += 0.05) assert(Object.values(gesture(name, f)).every(Number.isFinite));
+      // It starts and ends in the neutral pose, apart from whole turns.
+      for (const f of [0, 1])
+        for (const [k, v] of Object.entries(gesture(name, f)).filter(([k]) => k !== 'hand')) assert(Math.abs(k === 'turn' ? Math.sin(v) : v) < 0.08, name + ' ' + k + ' at ' + f + ' is ' + v);
+    }
+});
+
+// ---- Activities ---------------------------------------------------------------------
+
+// Play one activity to its end, or leave it half-way, and look at everything.
+function rehearse(child, land, spot, pet, { reduced = false, leave = false, kind, about } = {}) {
+  const scene = new T.Scene(),
+    camera = new T.OrthographicCamera(-6, 6, 4, -4, 0.1, 400);
+  scene.add(camera, pet.root);
+  const heard = [],
+    actions = activities(scene, pet, reduced, { space: child === 'beginner', camera, play: (n) => heard.push(n), hush: () => () => {}, wear: () => {} });
+  pet.root.position.set(land.x + spot.x, spot.y, spot.z);
+  if (spot.id) actions.begin(spot, land, 0, about);
+  else actions.perform(kind, new T.Vector3(land.x, 0, 0), 0, about);
+  const name = actions.current(0),
+    row = routines[name],
+    seconds = row && Number.isFinite(row.seconds) ? row.seconds : 7,
+    end = leave ? seconds * 0.45 : seconds;
+  assert(row, 'no activity for ' + spot.id);
+  let shown = 0;
+  for (let t = 0; t <= end + 0.6; t += 0.1) {
+    if (t >= end && (leave || !Number.isFinite(row.seconds))) actions.stop(t);
+    const pose = actions.pose(t);
+    for (const [k, v] of Object.entries(pose)) assert(v === null || typeof v !== 'number' || Number.isFinite(v), name + ' ' + k);
+    if (pose.act) {
+      assert(Object.values(pose.act).every(Number.isFinite), name + ' act at ' + t);
+      if (reduced) for (const k of ['lift', 'roll', 'wag', 'squash', 'flutter']) assert.equal(pose.act[k], 0, name + ' holds still');
+    }
+    pet.update(reduced ? 1 : t, { walk: 0, inside: spot.floor > 0, ...pose });
+    actions.render(pose, { inside: spot.floor > 0 });
+    if (Math.round(t * 10) % 5 === 0) finite(scene, name + ' at ' + t);
+    for (const o of [...scene.children, ...camera.children]) if (o !== camera && o !== pet.root && o.visible) shown++;
+  }
+  assert.equal(actions.current(end + 0.5), '', name + ' ends');
+  assert.deepEqual(actions.pose(end + 0.6), {}, name + ' lets go of her');
+  assert(![...scene.children, ...camera.children].some((o) => o !== camera && o !== pet.root && o.visible), name + ' puts its things away');
+  pet.root.removeFromParent();
+  return { name, shown, heard };
+}
+
+test('every activity runs, ends and can be left, with each friend and with reduced motion', () => {
+  const played = new Set();
+  for (const child of girls) {
+    const land = island(child, all(20)),
+      pets = [createCreature(group(), child, all(20)), createSecond(group(), child, 13), createSecond(group(), child, 20)];
+    for (const spot of land.spots.filter((s) => routines[s.kind])) {
+      const turns = routines[spot.kind].choices?.length ?? 1;
+      for (let i = 0; i < turns; i++) {
+        const { name, shown, heard } = rehearse(child, land, spot, pets[i % pets.length]);
+        played.add(name);
+        // Something always happens to the eye or to the ear.
+        assert(shown > 0 || heard.length || routines[name].act || routines[name].seat, name);
+      }
+      rehearse(child, land, spot, pets[1], { leave: true });
+      rehearse(child, land, spot, pets[2], { reduced: true });
+    }
+    for (const kind of [...signature(20).moves, ...signature(16).moves, ...signature(14).moves, ...pairs]) {
+      const { name } = rehearse(child, land, { id: '', x: 0, y: 0, z: 0, floor: 0 }, pets[2], { kind, about: { side: 1, long: 0 } });
+      played.add(name);
+    }
+    for (const food of ['pancake', 'soup', 'apple', 'melon', 'cake', 'juice'])
+      played.add(rehearse(child, land, { id: '', x: 0, y: 0, z: 0, floor: 0 }, pets[1], { kind: 'eat', about: { food } }).name);
+    // The first friend may still be an egg when her sister's subjects are far on.
+    const egg = createCreature(group(), child, all(0));
+    for (const id of ['kitchen', 'basin', 'bath', 'swing', 'raft', 'fountain']) rehearse(child, land, land.spots.find((s) => s.id === id), egg);
+  }
+  const idle = Object.keys(routines).filter((k) => !played.has(k) && k !== 'touch');
+  assert.deepEqual(idle, [], 'every row of the table has been played');
+});
+
+test('an activity goes on through an unlock, but not in a bed that has moved to another room', () => {
+  const child = 'advanced',
+    pet = createSecond(group(), child, 15),
+    before = island(child, all(15)),
+    after = island(child, { math: 16, english: 15, reading: 15 }),
+    moved = island(child, all(16));
+  const actions = activities(new T.Scene(), pet, false);
+  const start = (id) => actions.begin(before.spots.find((s) => s.id === id), before, 0);
+  start('basin');
+  actions.retarget(after, 2);
+  assert.equal(actions.current(2), 'brush');
+  actions.stop(2);
+  actions.pose(3);
+  start('smallBed');
+  assert.equal(actions.current(1), 'sleep');
+  actions.retarget(after, 1);
+  assert.equal(actions.current(1), 'sleep');
+  actions.retarget(moved, 1);
+  assert.equal(actions.current(1), '', 'she gets up');
+});
+
+test('the friend who is not led lands, rests, makes room and never drifts away', () => {
+  for (const child of girls)
+    for (const pet of [createCreature(group(), child, all(20)), createSecond(group(), child, 12), createSecond(group(), child, 20)]) {
+      const who = companion(pet, 4, 1),
+        lead = { p: { x: 6, z: 1 } };
+      who.altitude = 2;
+      let moves = 0;
+      for (let t = 0; t < 40; t += 0.05) {
+        tend(who, { t, dt: 0.05, base: 0, inside: false, lead, close: true, reduced: false });
+        moves += who.gesture ? 1 : 0;
+        assert(pet.root.position.toArray().every(Number.isFinite));
+      }
+      assert.equal(who.p.x, 4);
+      assert(who.altitude < 0.01, 'she has landed');
+      assert(moves > 0, 'and does something of her own now and then');
+      // With reduced motion she rests quietly.
+      const calmer = companion(pet, 4, 1);
+      for (let t = 0; t < 30; t += 0.1) tend(calmer, { t, dt: 0.1, base: 0, inside: false, lead, close: true, reduced: true });
+      assert.equal(calmer.gesture, null);
+      // She steps aside for someone who needs the place, by the shortest way.
+      const spot = { x: 4.2, z: 1.2 },
+        to = aside(who.p, [spot, { x: 5, z: 1 }], (q) => q, 2.6);
+      assert(Math.hypot(to.x - spot.x, to.z - spot.z) > 1.9);
+      who.goal = to;
+      for (let t = 40; t < 46; t += 0.05) tend(who, { t, dt: 0.05, base: 0, inside: false, lead, close: true, reduced: false });
+      assert(Math.hypot(who.p.x - to.x, who.p.z - to.z) < 0.01 && !who.goal);
+      // Together they keep a distance that fits both bodies, indoors and out.
+      const other = companion(createSecond(group(), child, 20), 0, 0);
+      for (const name of pairs) for (const inside of [true, false]) assert(gap(name, who, other, inside) > (inside ? 0.9 : 1.8));
+    }
+});

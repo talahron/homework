@@ -1,28 +1,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import './canvas-stub.mjs';
 
 // Two causes of flicker that a still picture never shows: painted layers that
 // share one plane, and pictures at equal depth that swap places every frame.
-const pen = new Proxy(function () {}, {
-  get: (_, key) => (key === Symbol.toPrimitive ? () => 0 : pen),
-  apply: () => pen,
-  set: () => true,
-});
-const canvas = () => {
-  const el = { width: 1, height: 1 };
-  el.getContext = () => new Proxy({}, { get: (_, key) => (key === 'canvas' ? el : pen), set: () => true });
-  return el;
-};
-globalThis.document = { createElement: canvas };
-globalThis.Path2D = class {
-  moveTo() {}
-  quadraticCurveTo() {}
-};
 globalThis.innerWidth = 390;
 globalThis.innerHeight = 844;
 const T = await import('./public/game/three.js');
 const { group } = await import('./public/game/shape.js');
 const { createCreature } = await import('./public/game/creature.js');
+const { createPhoenix } = await import('./public/game/phoenix.js');
+const { createRabbit } = await import('./public/game/rabbit.js');
 const { buildSky } = await import('./public/game/island.js');
 
 // Area of facing triangles that lie in the same plane under another colour.
@@ -51,10 +39,16 @@ function shared(mesh, gap) {
   return total;
 }
 
-for (const [name, student] of [['dragon', 'advanced'], ['cat', 'beginner']]) test('no two painted layers of the ' + name + ' share a plane, so her wings hold still', () => {
-  for (const math of [2, 5, 6, 7, 10]) {
+const first = (student) => (world, math) => createCreature(world, student, { math, english: 0, reading: 0 });
+for (const [name, create, stages] of [
+  ['dragon', first('advanced'), [2, 5, 6, 7, 10]],
+  ['cat', first('beginner'), [2, 5, 6, 7, 10]],
+  ['phoenix', createPhoenix, [11, 12, 13, 14, 15, 16, 17, 18, 19, 20]],
+  ['rabbit', createRabbit, [11, 12, 13, 14, 15, 16, 17, 18, 19, 20]],
+]) test('no two painted layers of the ' + name + ' share a plane, so her wings hold still', () => {
+  for (const math of stages) {
     const world = group();
-    createCreature(world, student, { math, english: 0, reading: 0 });
+    create(world, math);
     world.traverse((m) => {
       if (m.userData.baked) assert.ok(shared(m, 0.004) < 0.01, 'overlapping layers at stage ' + math);
     });
