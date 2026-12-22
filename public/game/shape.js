@@ -57,7 +57,8 @@ export const blend = (a, b, k) => {
   return [0, 1, 2].map((i) => x[i] + (y[i] - x[i]) * k);
 };
 // A tint is a colour, a [bottom, top] pair, a function of the local point, or
-// an object adding effects: glow (0–1 unlit), sway (wind), shine, facet.
+// an object adding effects: glow (0–1 unlit), sway (wind), shine, facet, and
+// flow: a wave that travels along a plume and grows towards its tip.
 export const tint = (c, effects) => ({ c, ...effects });
 export const lit = (c, glow = 1) => ({ c, glow });
 
@@ -100,6 +101,12 @@ void main() {
     w.x += fx.x * (sin(a) + 0.35 * sin(a * 2.3 + 1.0)) * 0.7;
     w.z += fx.x * cos(a * 0.8) * 0.25;
   }
+  // A mesh without this attribute reads w = 1, so 1 means no flow.
+  if (fx.w < 0.998) {
+    float flow = 1.0 - fx.w,
+      b = time * 2.1 - flow * 5.2 + fx.y * 6.3;
+    w.xyz += flow * length(modelMatrix[0].xyz) * vec3(0.09 * sin(b * 0.7 + 1.0), 0.16 * sin(b), 0.11 * cos(b * 0.8));
+  }
   vec3 n = normalize(mat3(modelMatrix) * normal);
   vec3 v = normalize((viewMatrix * vec4(n, 0.0)).xyz);
   vTone = tone;
@@ -135,6 +142,8 @@ function art(name, own) {
     });
   return own ? make() : cached('art/' + name, make);
 }
+// The same paint for a mesh that a model shapes by itself every frame.
+export const paint = (name) => art(name, true);
 // Fade a model that has its own material (a house in front of the player).
 export function veil(root, opacity) {
   root.traverse((m) => {
@@ -847,7 +856,7 @@ export function batch(root, name = 'both', { own = false, ground = false } = {})
       const mesh = look.facet ? cut(part.geometry) : raw(part.geometry);
       total += mesh.count;
       indices += mesh.index?.length ?? mesh.count;
-      windy ||= !!(look.sway || look.shine);
+      windy ||= !!(look.sway || look.shine || look.flow);
       return { mesh, look, part, m: world.multiplyMatrices(inverse, part.matrixWorld).elements.slice() };
     });
     const pos = new Float32Array(total * 3),
@@ -860,7 +869,7 @@ export function batch(root, name = 'both', { own = false, ground = false } = {})
     baked.forEach(({ mesh, look, part, m }, order) => {
       const { count, position, along, tones, index: list } = mesh,
         turn = mesh.normal;
-      const { c, glow = 0, sway = 0, shine = 0, plain = false } = look;
+      const { c, glow = 0, sway = 0, shine = 0, flow = 0, plain = false } = look;
       // Cofactors of the 3x3 part carry normals through uneven scales.
       const [m0, m1, m2, , m4, m5, m6, , m8, m9, m10, , mx, my, mz] = m;
       const n0 = m5 * m10 - m6 * m9,
@@ -892,7 +901,7 @@ export function batch(root, name = 'both', { own = false, ground = false } = {})
         one = pair || mix ? null : rgb(c),
         span = high - low > 0.03 ? high - low : 0,
         glows = typeof glow === 'function',
-        phase = sway && look.loose ? (order * 97) % 256 : 0;
+        phase = flow ? (look.phase ?? 0) * 255 : sway && look.loose ? (order * 97) % 256 : 0;
       for (let i = 0; i < count; i++) {
         const at = (start + i) * 4,
           y = pos[(start + i) * 3 + 1],
@@ -940,6 +949,7 @@ export function batch(root, name = 'both', { own = false, ground = false } = {})
           fx[at] = clamp((sway * y) / 3, 0, 1) * 255;
           fx[at + 1] = phase;
           fx[at + 2] = shine * 255;
+          fx[at + 3] = 255 - Math.round(clamp(typeof flow === 'function' ? flow(f) : flow * f * f, 0, 1) * 255);
         }
       }
       const corner = list ? list.length : count,

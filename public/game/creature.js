@@ -1,4 +1,5 @@
 import { inventory } from './catalog.js';
+import { almond, calm, coat, gold, lids, sides, skin, smiles } from './anatomy.js';
 import * as T from './three.js';
 import {
   batch,
@@ -24,25 +25,13 @@ import {
   vec,
 } from './shape.js';
 
-const sides = [-1, 1],
-  // The cat's tail rises in a slow S and ends in a brush.
-  catTail = [[-0.12, 0.02, 0.05], [0.4, -0.12, -0.06], [0.76, 0.0, -0.1], [0.93, 0.34, -0.07], [0.86, 0.68, 0], [0.83, 1.02, 0.05]],
-  gold = ['#d9944a', '#ffeaa0'],
-  ink = '#3a2b57';
+// The cat's tail rises in a slow S and ends in a brush.
+const catTail = [[-0.12, 0.02, 0.05], [0.4, -0.12, -0.06], [0.76, 0.0, -0.1], [0.93, 0.34, -0.07], [0.86, 0.68, 0], [0.83, 1.02, 0.05]];
 // Coats run shade, body, light. Bellies, manes and wings have their own pairs.
 const coats = {
   cat: { shade: '#7b7fd6', body: '#a5b4f0', light: '#dfe5ff', belly: '#fff0fa', blush: '#ff9ec4', ear: ['#f08fb8', '#ffd3e4'], line: '#6a6bb8' },
   dragon: { shade: '#b0439c', body: '#ef7cbd', light: '#ffcbe6', belly: '#fff0ea', blush: '#ff6fa6', ear: ['#d566b0', '#ffe0ee'], line: '#9a3f82' },
 };
-// Paint a coat onto a sculpted mass: light from above, shade below, a pale
-// front where `belly` says so.
-function coat(tones, belly = () => 0) {
-  return (p, n, c) => {
-    let out = blend(c, tones.light, clamp(n.y * 0.55, 0, 0.5));
-    out = blend(out, tones.shade, clamp(-n.y * 0.6 - 0.02, 0, 0.55));
-    return blend(out, tones.belly, clamp(belly(p, n), 0, 1));
-  };
-}
 function egg(g, cat, has) {
   const profile = [];
   for (let i = 0; i <= 26; i++) {
@@ -98,119 +87,9 @@ function egg(g, cat, has) {
     spark(g, 0.62, 0.98, 0.45, 0.09);
   }
 }
-// Find where a ray meets a sculpted head, so that eyes, lips and nostrils lie
-// in the skin instead of floating in front of it.
-function skin(mesh) {
-  const p = mesh.geometry.attributes.position.array,
-    index = mesh.geometry.index.array;
-  return ([ox, oy, oz], [dx, dy, dz], far = false) => {
-    let best = far ? -Infinity : Infinity,
-      out = null;
-    for (let i = 0; i < index.length; i += 3) {
-      const a = index[i] * 3,
-        b = index[i + 1] * 3,
-        c = index[i + 2] * 3;
-      const e1x = p[b] - p[a],
-        e1y = p[b + 1] - p[a + 1],
-        e1z = p[b + 2] - p[a + 2],
-        e2x = p[c] - p[a],
-        e2y = p[c + 1] - p[a + 1],
-        e2z = p[c + 2] - p[a + 2];
-      const hx = dy * e2z - dz * e2y,
-        hy = dz * e2x - dx * e2z,
-        hz = dx * e2y - dy * e2x,
-        det = e1x * hx + e1y * hy + e1z * hz;
-      if (Math.abs(det) < 1e-9) continue;
-      const sx = ox - p[a],
-        sy = oy - p[a + 1],
-        sz = oz - p[a + 2],
-        u = (sx * hx + sy * hy + sz * hz) / det;
-      if (u < -1e-6 || u > 1.000001) continue;
-      const qx = sy * e1z - sz * e1y,
-        qy = sz * e1x - sx * e1z,
-        qz = sx * e1y - sy * e1x,
-        v = (dx * qx + dy * qy + dz * qz) / det;
-      if (v < -1e-6 || u + v > 1.000001) continue;
-      const t = (e2x * qx + e2y * qy + e2z * qz) / det;
-      if (t > 0 && (far ? t > best : t < best)) {
-        best = t;
-        const n = vec(e1y * e2z - e1z * e2y, e1z * e2x - e1x * e2z, e1x * e2y - e1y * e2x).normalize();
-        out = { t, point: [ox + dx * t, oy + dy * t, oz + dz * t], normal: n };
-      }
-    }
-    return out;
-  };
-}
-// An almond eye painted onto the skin, shared by both friends. `d` is the side,
-// `k` the size of the iris, `tilt` how far the outer corner lifts.
+// The two eyes of Chapter One: their colours, slant and lashes.
 const dragonEye = { tilt: 0.2, pupil: [0.46, 0.64], white: ['#fffafd', '#d9b8e6'], ring: '#7a3a2c', honey: ['#ffdf83', '#d9772f'], dark: '#34163f', lash: '#5a2358', under: '#a5508f', brow: '#a8488f', rise: [1.7, 1.92, 1.78, 1.3], line: 1 };
 const catEye = { tilt: 0.21, pupil: [0.47, 0.76], white: ['#fdfbff', '#b9b6ec'], ring: '#7a4a2a', honey: ['#ffe58a', '#dd8a2a'], dark: '#241a4a', lash: '#37307c', under: '#7a78cc', brow: '#7577cf', rise: [2.12, 2.16, 1.93, 1.5], line: 0.72 };
-function almond(head, find, blink, d, { x, y, w, h, turn, iris: k, tilt, pupil, white, ring, honey, dark, lash, under, brow, rise, line }) {
-  // ---- Eye: every layer is a thin sheet following the skin.
-  const seat = find([d * x, y, 1.4], [0, 0, -1]).point,
-    socket = group(head, ...seat, true);
-  blink.push(socket);
-  const right = vec(Math.cos(turn), 0, -d * Math.sin(turn)),
-    out = vec(d * Math.sin(turn), 0, Math.cos(turn));
-  // Local (u, v): u runs to the outer corner, which sits a little higher.
-  const place = (u, v, lift) => {
-    const px = u * d,
-      py = v + u * tilt;
-    const from = [seat[0] + right.x * px + out.x * 0.35, seat[1] + py, seat[2] + right.z * px + out.z * 0.35];
-    const hit = find(from, [-out.x, 0, -out.z]);
-    const t = 0.35 - (hit ? Math.min(hit.t, 0.47) : 0.47) + lift;
-    return [right.x * px + out.x * t, py, right.z * px + out.z * t];
-  };
-  const top = (u) => h * Math.max(0, 1 - Math.abs(u / w) ** 2.3) ** 0.62,
-    low = (u) => -h * 0.72 * Math.max(0, 1 - Math.abs(u / w) ** 2.1) ** 0.8;
-  const sheet = (c, cx, cy, rx, ry, lift, glow, steps = 22) => {
-    const pos = [],
-      index = [];
-    pos.push(...place(cx, cy, lift));
-    for (let r = 1; r <= 3; r++)
-      for (let i = 0; i < steps; i++) {
-        const a = (i / steps) * tau,
-          u = clamp(cx + (Math.cos(a) * rx * r) / 3, -w, w),
-          v = clamp(cy + (Math.sin(a) * ry * r) / 3, low(u), top(u));
-        pos.push(...place(u, v, lift));
-      }
-    for (let i = 0; i < steps; i++) {
-      const j = (i + 1) % steps;
-      const flip = (a, b, c) => index.push(a, d > 0 ? b : c, d > 0 ? c : b);
-      flip(0, 1 + i, 1 + j);
-      for (let r = 0; r < 2; r++) {
-        const p = 1 + r * steps;
-        flip(p + i, p + steps + i, p + j);
-        flip(p + j, p + steps + i, p + steps + j);
-      }
-    }
-    const geo = new T.BufferGeometry();
-    geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
-    geo.setIndex(index);
-    geo.computeVertexNormals();
-    solid(socket, geo, { c, glow });
-  };
-  const iris = w * k,
-    look = -w * 0.06;
-  sheet((px, py) => blend(white[0], white[1], clamp(py / h, 0, 1)), 0, 0, w * 1.3, h * 1.6, 0.005, 0.8);
-  sheet(ring, look, h * 0.1, iris * 1.09, iris * 1.13, 0.011, 0.85);
-  sheet((px, py) => blend(honey[0], honey[1], clamp(0.45 + py / h, 0, 1)), look, h * 0.1, iris * 0.95, iris, 0.017, 0.85);
-  sheet(dark, look, h * 0.12, iris * pupil[0], iris * pupil[1], 0.023, 1, 16);
-  sheet('#ffffff', look - iris * 0.34 * d, h * 0.42, iris * 0.28, iris * 0.28, 0.03, 1, 10);
-  sheet('#fff3d8', look + iris * 0.36 * d, -h * 0.22, iris * 0.14, iris * 0.14, 0.03, 1, 8);
-  // One tapering stroke along the upper lid ends in a lifted corner.
-  const lid = [-1, -0.6, -0.1, 0.45, 0.85].map((k) => place(k * w, top(k * w) + 0.004, 0.012));
-  lid.push(place(w * 1.12, h * 0.16, 0.014), place(w * 1.42, h * 0.5, 0.012));
-  sweep(socket, lit(lash, 0.9), lid, [0.004, 0.013, 0.019, 0.021, 0.02, 0.014, 0.001].map((r) => r * line), 6, 3);
-  sweep(socket, lit(lash, 0.9), [place(w * 0.7, h * 0.72, 0.018), place(w * 1.0, h * 0.95, 0.026), place(w * 1.22, h * 1.32, 0.026)], [0.013, 0.009, 0.001].map((r) => r * line), 5, 3);
-  sweep(socket, lit(under, 0.7), [-0.85, -0.2, 0.5, 1.05].map((k) => place(k * w, low(k * w) - 0.003, 0.004)), [0.002, 0.006, 0.008, 0.002], 5, 3);
-  // A fine arched brow stays on the face while blinking.
-  const arch = [-0.5, 0.05, 0.65, 1.2].map((k, i) => {
-    const q = place(k * w, h * rise[i], 0.006);
-    return [q[0] + seat[0], q[1] + seat[1], q[2] + seat[2]];
-  });
-  sweep(head, { c: brow, glow: 0.35 }, arch, [0.003, 0.009, 0.009, 0.001], 6, 3);
-}
 // The dragon's face, for the hatchling and the grown dragon alike: a slim
 // tapering muzzle, a calm brow, and almond eyes painted onto the skin.
 function dragonFace(head, baby, has, blink) {
@@ -252,7 +131,8 @@ function dragonFace(head, baby, has, blink) {
         ],
     { cell: 0.05, soft: 0.075, paint },
   );
-  const find = skin(skull);
+  const find = skin(skull),
+    happy = smiles(head, find, { ...eye, lash: dragonEye.lash });
   for (const d of sides) {
     almond(head, find, blink, d, { ...eye, ...dragonEye, iris: baby ? 0.66 : 0.62 });
 
@@ -297,6 +177,7 @@ function dragonFace(head, baby, has, blink) {
     diamond(gem, { c: ['#ffbe4f', '#fff8d0'], glow: 0.5, shine: 1 }, 0, 0, 0.014, k * 0.85, k * 1.3, 0.03);
     if (!baby) halo(gem, '#ffd77a', 0, 0, 0.1, 0.45, 0.2);
   }
+  return happy;
 }
 // One ear: a thin curved shell, open to the front, with a pale rim round a
 // rosy hollow. It is a single painted sheet, so nothing overlaps inside it.
@@ -380,7 +261,8 @@ function catFace(head, baby, has, blink) {
     on = (x, y, lift = 0) => {
       const hit = find([x, y, 1.4], [0, 0, -1]);
       return [x, y, (hit ? hit.point[2] : 0.2) + lift];
-    };
+    },
+    happy = smiles(head, find, { ...eye, lash: catEye.lash });
   for (const d of sides) {
     almond(head, find, blink, d, { ...eye, ...catEye, iris: baby ? 0.7 : 0.64 });
     // Tall ears turn a little outwards.
@@ -418,6 +300,7 @@ function catFace(head, baby, has, blink) {
     diamond(gem, { c: ['#ffbe4f', '#fff8d0'], glow: 0.5, shine: 1 }, 0, 0, 0.013, k * 0.85, k * 1.3, 0.028);
     if (!baby) halo(gem, '#ffd77a', 0, 0, 0.1, 0.4, 0.2);
   }
+  return happy;
 }
 // Seated upright: folded haunches, a slim waist and a long neck.
 const seat = (c, k) => [
@@ -570,6 +453,7 @@ export function createCreature(parent, student, progress) {
     head = group(body, 0, 0, 0, true);
   const shade = group(root, 0, 0, 0, true),
     shadowMesh = shadow(shade, 0, 0, adult ? 1.75 : 1.2, 0.8);
+  let happy = null;
   const blink = [],
     legs = [];
   let tail,
@@ -768,8 +652,7 @@ export function createCreature(parent, student, progress) {
       head.position.set(0, 1.47, 0.115);
       head.scale.setScalar(1.04);
     }
-    if (cat) catFace(head, baby, has, blink);
-    else dragonFace(head, baby, has, blink);
+    happy = (cat ? catFace : dragonFace)(head, baby, has, blink);
     if (has('collar') || has('catFinery')) {
       const x = adult ? -0.6 : 0,
         y = adult ? 1.235 : 1.19,
@@ -863,13 +746,13 @@ export function createCreature(parent, student, progress) {
     across = vec(0, 0, 1);
   function update(
     t,
-    { walk = 0, fly = false, rest = '', altitude = 0, inside = false, hop = 0, weight = 1, swim = 0, sip = 0, slope = 0 } = {},
+    { walk = 0, fly = false, rest = '', altitude = 0, inside = false, hop = 0, weight = 1, swim = 0, sip = 0, slope = 0, shrink = 0, act = null } = {},
   ) {
     const sleep = rest === 'sleep' ? weight : 0,
       sit = rest === 'sit' ? weight : sleep,
       stride = Math.sin(t * 10) * walk + swim * 0.55 * Math.sin(t * 7);
     const breath = Math.sin(t * 2.4);
-    const scale = size * (inside ? 0.536 : 1) * (1 - 0.286 * sleep) * (1 - 0.649 * swim);
+    const scale = size * (inside ? 0.536 : 1) * (1 - 0.286 * sleep) * (1 - 0.649 * swim) * (1 - shrink);
     body.scale.set(scale, scale * (1 + breath * 0.013 - 0.077 * sleep), scale);
     if (neckJoint)
       neckJoint.rotation.z =
@@ -911,7 +794,8 @@ export function createCreature(parent, student, progress) {
             Math.sin(t * (fly ? 10 : 2.7)) * (fly ? 0.502 : 0.053));
       }
     }
-    for (const e of blink) e.scale.y = (t + 1.31) % 4.1 < 0.098 ? 0.09 : 1 - 0.942 * sleep;
+    if (act) perform(act, t, scale, sleep);
+    lids(blink, happy, t, sleep, act?.joy ?? 0);
     shadowMesh.material.opacity = (0.5 * (1 - sit) * (1 - swim)) / (1 + altitude + hop);
     shade.scale.setScalar(scale);
     // Undo the turn of the root, lean along the bridge, and clear its inlays.
@@ -919,7 +803,58 @@ export function createCreature(parent, student, progress) {
     shade.quaternion.setFromAxisAngle(upright, -root.rotation.y).multiply(lean);
     shade.position.y = slope ? 0.04 : 0;
   }
+  // Chapter Two gestures, laid over the pose above. A grown friend's body runs
+  // along X with the head at -x, so she leans and rolls about the other axis.
+  // An egg can only turn, tip and hop.
+  function perform(act, t, scale, sleep) {
+    const a = { ...calm, ...act },
+      long = adult ? 1 : 0;
+    body.rotation.x = long ? a.roll : a.lean;
+    body.rotation.y = a.turn;
+    body.rotation.z += long ? a.lean : a.roll;
+    body.position.y += a.lift * scale;
+    body.scale.y *= 1 - a.squash;
+    if (has('egg')) {
+      body.rotation.z += a.tilt * 0.6;
+      return;
+    }
+    head.rotation.x += a.nod * (long ? 0.45 : 0.8);
+    if (neckJoint) neckJoint.rotation.z += a.nod * 0.42;
+    head.rotation.y = (long ? (cat ? -0.2 : -0.5) : 0) + a.look * 0.7;
+    head.rotation.z += a.tilt * 0.9;
+    if (tail) tail.rotation.y += a.wag * 0.42 * Math.sin(t * 8);
+    const up = Math.max(a.both, a.raise);
+    for (const { leg, phase, d } of legs) {
+      const mine = long ? (d < 0 ? (phase < 0 ? up : a.both) : 0) : cat ? (d > 0 ? up : a.both) : 0;
+      if (long) leg.rotation.z -= mine * 1.75;
+      else leg.rotation.x -= mine * 1.7;
+    }
+    if (!sleep)
+      for (const { joint, d } of joints) {
+        const open = a.spread,
+          beat = a.flutter * Math.sin(t * 19);
+        if (!cat && adult) joint.rotation.x -= d * (0.3 * open + 0.34 * beat);
+        else {
+          joint.rotation.y += (d * 0.1 - joint.rotation.y) * open * 0.8;
+          joint.rotation.z += d * (0.24 * open + 0.3 * beat);
+        }
+      }
+  }
   update(0);
   const mouth = (out) => head.localToWorld(out.set(0, -0.2, cat ? 0.456 : baby ? 0.51 : 0.6));
-  return { root, update, mouth, canFly: has('fans') || has('sails'), egg: has('egg') };
+  return {
+    root,
+    update,
+    mouth,
+    head: has('egg') ? body : head,
+    kind: cat ? 'cat' : 'dragon',
+    canFly: has('fans') || has('sails'),
+    egg: has('egg'),
+    height: 3.21,
+    reach: has('egg') ? 0.8 : baby ? 0.78 : 1,
+    // On four legs her head is well in front of the spot where she stands.
+    long: adult ? 0.42 : 0,
+    // The skull, in head units: centre and radius. Hats and foam sit on it.
+    crown: has('egg') ? [0, 1.02, 0, 0.42] : baby ? [0, 0.08, -0.03, cat ? 0.36 : 0.39] : [0, 0.1, -0.05, 0.34],
+  };
 }
