@@ -30,6 +30,19 @@ This file is the shared handoff channel for the agents working on the Homework r
 **Branch:** `feature/world-art-upgrade`, from `main` at `0e60b03`. No PR is open yet; not merged or deployed.  
 **Note:** The owner approves every PR, so this handoff is committed on the feature branch and reaches main only if he approves it. It replaces the handoff for PR 4, which is merged.
 
+### Follow-up on this branch (2026-12-22, Claude Dot)
+
+The owner played the preview and asked for three corrections. They are on this branch, after `762e201`. Still no PR, merge or deployment.
+
+- **Pink dragon, stages 2-10:** redesigned in `creature.js` and `worlds.js`: a slim tapering head, almond eyes laid onto the skin, a longer neck and a finer body. IDs, stages, actions and markers are unchanged; two catalog descriptions and the SVG fingerprint in `game.test.mjs` are new.
+- **Flickering wings:** the membrane and its frame ended at exactly the same depth (0.035), so rounding chose a different colour per pixel in each frame. The membrane now stands 0.018 clear of the frame.
+- **Flickering crossing:** both painted landscapes hung at one depth with one `renderOrder`. With the camera turned they swapped places about 60 times in one crossing, and each appeared or vanished at full strength at a landing. They now have a fixed order and crossfade (`scenery.js`, `island.js`). Also: sky textures are uploaded when the bridge opens, the drawing size no longer changes during a crossing, the clouds of the far island are no longer culled in view, and the contact shadow follows the slope of the bridge.
+- **New test:** `flicker.test.mjs`. Both of its tests fail on `762e201` and pass here.
+
+Verified: `node scripts/check.mjs` 87/87. A CPU renderer using the shader's formulas, 60 frames per stage in motion: dragon pixels where two colours compete fell from about 7-17% to 0.3-0.4%. The real `play.js` loop crossed the bridge and returned over a stub graphics context without errors.
+
+**Not run:** the browser suites in `scripts/game/run-all.mjs` and `scripts/workerd/d1.mjs`. No Chromium was available in this session. Please run them before integration. A real Android phone is still untested.
+
 ### What the owner asked for
 
 A large visual upgrade of both worlds, in the worksheet picture and in the 3D game, with every object, character, unlock stage and interaction kept. Smooth on older Android phones. No change to the database, progression, homework or gifts. Separate branch, before/after screenshots, full regression suite and a playable preview.
