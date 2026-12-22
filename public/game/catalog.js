@@ -1,20 +1,22 @@
-// Inclusive ranges, transcribed from the live branches in ../worlds.js.
+// Inclusive ranges, transcribed from the live branches in ../worlds.js (stages
+// 0–10) and ../worlds-two.js (stages 11–20).
 // Each row describes a model or an individually gated part of a model.
 // The same rows generate docs/matrix.md. Pair colours are Yuval / Shaked.
-// Chapter One rows only: every range is within 0–10 and is evaluated against
-// the base stage from ../progression.js, so raw totals past 10 keep the
-// stage-10 inventory. Chapter Two adds rows keyed by the extension stage.
-import { baseStage, baseStages, subjects } from '../progression.js';
+// Chapter One rows stay within 0–10 and are evaluated against the base stage
+// from ../progression.js, so raw totals past 10 keep the stage-10 inventory.
+// Chapter Two rows (`chapter: 2`, 11–20) only ever add to it. They are
+// evaluated against the visual stage of their own subject.
+import { baseStages, subjects, visualStage, visualStages } from '../progression.js';
 export { subjects };
 export const children = { beginner: 'יובל', advanced: 'שקד' };
 export const other = (child) => (child === 'beginner' ? 'advanced' : 'beginner');
-export const stage = baseStage;
-export const levels = baseStages;
+export const stage = visualStage;
+export const levels = visualStages;
 
 const items = [];
-function add(subject, child, rows) {
+function add(subject, child, rows, chapter = 1) {
   for (const [id, from, through, detail, action] of rows)
-    items.push({ subject, child, id, from, through, detail, action });
+    items.push({ subject, child, id, from, through, detail, action, chapter });
 }
 add('base', 'both', [
   [
@@ -225,6 +227,80 @@ add('reading', 'both', [
     'play note and hold bouquet',
   ]),
 ]);
+// Chapter Two, stages 11–20: a second friend, one larger home and a garden
+// that becomes an adventure. Nothing here replaces a Chapter One row.
+const two = (subject, child, rows) => add(subject, child, rows, 2);
+two('math', 'both', [
+  [
+    'secondEgg',
+    11,
+    11,
+    'A second egg on its own reserved ground left of the first friend. Moon egg with craters and a constellation in a crescent cradle of cloud / sunrise egg with feather lace and a sun emblem in a golden nest. It glows, leans towards a friend who comes near and rocks when touched.',
+    'touch',
+  ],
+  ['wideLand', 12, 20, 'The ground grows towards the back and the front to 1.5 times its walkable area. Both bridge docks, every old coordinate and every present stay where they were.', 'walk'],
+  ['secondShell', 12, 12, 'Two halves of the second shell beside the hatchling while she stands outside.'],
+  ['petPlay', 19, 20, 'When the two friends stand together they give a high-five, nuzzle or dance a short duet.', 'play together'],
+]);
+two('math', 'beginner', [
+  ['bunny', 12, 14, 'Moon bunny, round and silver blue #eef3ff–a9b8f2, violet and aqua eyes with a star glint, soft drooping ears, crescent on the brow and a small star tail. Two portraits switch between her and the cat.', 'hop'],
+  ['bunnyTufts', 13, 14, 'Cheek and brow tufts, a springy hop and one playful ear that flops and wiggles.'],
+  ['firstStars', 14, 20, 'Delicate constellations on the flanks, brighter star tail with its first ribbon of light.'],
+  ['leveret', 15, 16, 'Young hare: long slim forelegs, arched back, smaller head and tall ears held upright.'],
+  ['starGlow', 16, 20, 'The constellations, ear veins and brow crescent glow softly.', 'flourish'],
+  ['moonRabbit', 17, 20, 'The ears spread sideways into translucent blue and violet sails with a constellation in each. On the ground they are natural ears again.', 'fly'],
+  ['moonRuff', 18, 20, 'Layered silver ruff, finer legs, longer ears and comet ribbons.', 'dance'],
+  ['cometTail', 19, 20, 'Longer comet ribbons with drifting stars and a collar with a moon pendant.'],
+  ['moonCrown', 20, 20, 'Moon and star diadem and the fullest luminous comet tail.', 'celebrate'],
+]);
+two('math', 'advanced', [
+  ['chick', 12, 14, 'Phoenix chick, round peach and gold down #ffe3b0–f59a5c with a cream heart face, teal eyes, a tuft, small wings and a sun drop on the brow. Two portraits switch between her and the dragon.', 'hop'],
+  ['chickDown', 13, 14, 'Layered down on chest and cheeks, longer wing quills and a fluttering hop.'],
+  ['chickCrest', 14, 14, 'First soft crest feathers and three short tail plumes.'],
+  ['fledgling', 15, 16, 'Young phoenix: long legs, slender neck, smaller head, folded wings with a teal row and a first real train.'],
+  ['goldTips', 16, 20, 'Luminous golden tips on wings and train and a fuller, finer crest.', 'flourish'],
+  ['phoenix', 17, 20, 'Broad feathered wings in three tiers and a long draped train with golden light trails.', 'fly'],
+  ['phoenixMane', 18, 20, 'Feathered bib and mane, longer neck and seven train plumes.', 'dance'],
+  ['sunTrain', 19, 20, 'Teal and violet jewels in the upturned train and a golden torc.'],
+  ['phoenixCrown', 20, 20, 'Regal crest of flames and light wisps with a diadem, nine flowing sunset plumes.', 'celebrate'],
+]);
+two('english', 'both', [
+  ['smallBed', 11, 20, 'Moon basket with a cloud pillow / woven nest bed with a feather quilt. In the shared bedroom at 11–15, in the private room from 16.', 'sleep'],
+  ['kitchen', 12, 20, 'Ground floor, between sofa and armchair. Counter, sink with a curved tap, cup and a shelf of dishes.', 'wash paws, then fill and drink a cup'],
+  ['stove', 13, 20, 'Stove with an oven door, two hobs, a hood and a pan and a pot.', 'cook a pancake or a soup'],
+  ['fridge', 14, 20, 'Tall rounded fridge with colourful food on three shelves.', 'choose a snack, carry it to the table and eat'],
+  ['bathroom', 15, 20, 'New top storey, slightly wider than the house below. Tiled bathroom on the left with a round window.', 'change floor'],
+  ['basin', 15, 20, 'Washbasin with mirror, toothbrush, toothpaste and glass.', 'brush teeth'],
+  ['soap', 15, 20, 'Pedestal bowl with a bar of soap and a small towel.', 'wash paws'],
+  ['ownRoom', 16, 20, 'The second friend has a private bedroom behind its own wall and doorway, right half of the top storey. Moonlit cabin with a crescent window / warm sanctuary with a sun window.', 'enter'],
+  ['ownLamp', 16, 20, 'Personal lamp: moon globe / sun lantern.', 'switch'],
+  ['ownTable', 16, 20, 'Small bedside table with a music box.', 'wind the music box'],
+  ['ownRug', 16, 20, 'Crescent and star rug / feathered sun rug.', 'rest'],
+  ['ownDecor', 16, 20, 'Mobile of planets and stars / canopy of feathers and golden suns.', 'touch'],
+  ['vanity', 17, 20, 'Dressing table with an oval mirror, comb, brush and accessories.', 'comb, then try a bow, a hat or a flower'],
+  ['bath', 18, 20, 'Claw-foot tub with a shower, bubbles and a towel rail.', 'wash, shake dry and use the towel'],
+  ['toilet', 19, 20, 'Toilet with a lid.', 'open, flush and close'],
+  ['washer', 19, 20, 'Round-door washing machine and a laundry basket.', 'spin'],
+  ['gallery', 20, 20, 'Upper floor: large frame with four illustrations to choose from, two small ones beside it.', 'change the picture'],
+  ['instrument', 20, 20, 'Ground floor, front right. Star chimes / golden harp.', 'play a tune'],
+  ['plants', 20, 20, 'Potted plants and hanging baskets on every floor.', 'water'],
+  ['homeGlow', 20, 20, 'Chandelier and strings of small lights through the house.', 'switch'],
+]);
+two('reading', 'both', [
+  ['trail', 11, 20, 'Round stepping stones with inlaid stars / flowers along the trail, with small lights that wake as someone walks by. It does not need the English path.', 'walk'],
+  ['raisedBed', 12, 20, 'Raised bed at the front left with five new flowers. Moon lilies and star tulips / poppies and camellias.', 'water, and the petals open'],
+  ['seasons', 13, 20, 'The three firs become richer trees: blossom, golden autumn and frost.', 'the same actions as before'],
+  ['wonderTree', 13, 20, 'Crystal tree with star fruit / golden tree with heart fruit, back right.', 'shake, then catch the fruit'],
+  ['lagoon', 14, 20, 'The pond opens into a wide lagoon with lily pads, reeds and a shimmering reflection of the moon / sun.', 'swim'],
+  ['raft', 14, 20, 'Floating crescent boat / leaf raft.', 'ride, then jump into the water'],
+  ['grotto', 15, 20, 'Rock alcove beside the falls with crystals, mist and a mural of a moon hare / sun bird.', 'touch the symbol'],
+  ['gate', 16, 20, 'Patterned rails and lanterns on this side of the bridge and two lantern posts at its entrance.', 'light the lanterns'],
+  ['swing', 17, 20, 'Crescent swing under a star frame / flower swing under a carved beam.', 'swing'],
+  ['lookout', 18, 20, 'Wooden deck with a constellation viewer / telescope.', 'look through it'],
+  ['fireflies', 19, 20, 'Ring of glowing flowers around a glass lily, with floating lights that follow a visitor.', 'release the lights'],
+  ['pavilion', 20, 20, 'Star pavilion / blossom pavilion at the back, raised on two steps.'],
+  ['fountain', 20, 20, 'Floating starlight fountain / enchanted spring in the pavilion.', 'start the show of light, water and sound'],
+]);
 export const catalog = items;
 // Item capabilities. Each giftable item makes one portable cosmetic copy per
 // child, with this model kind. The gift rules and the 3D gift layer read it.
@@ -236,9 +312,9 @@ export const giftKinds = Object.freeze({
   geodes: 'crystal',
 });
 export function visible(student, progress) {
-  const s = levels(progress);
+  const chapters = { 1: baseStages(progress), 2: visualStages(progress) };
   return items.filter((item) => {
-    const level = s[item.subject] ?? 0;
+    const level = chapters[item.chapter][item.subject] ?? 0;
     return (item.child === 'both' || item.child === student) && item.from <= level && level <= item.through;
   });
 }
