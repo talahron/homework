@@ -20,16 +20,16 @@ ID | Child | Stage | Appearance and replacements | Action
 `egg` | Both | 0–1 | Centre at 0, right of centre at 1. Glossy lilac #b7a4f4 / rose #f39bd0, highlight, waved aqua / teal sash with gold lines, golden diamond, white sparks, pearl spots. | rock, hop
 `crack` | Both | 1 | Zigzag #5a48a8 / #8f3f84 with a pale edge and golden sparks. No face. | —
 `shell` | Both | 2 | Two jagged shell cups #e7d9f2 / #ead7ee with a sash band beside hatchling. | —
-`kitten` | יובל | 2–3 | Seated periwinkle kitten #dfe8ff–aab8f6–7a7ed8 with long front legs, toe lines, pointed ears #efb9d3, white forelock, big honey eyes #e7be76 with two white glints, lashes, brows, blush, whiskers, smile, chest #f6e8f2, white ruff, curl tipped #eed9ef and two small feather fans with pearl quills. | hop
+`kitten` | יובל | 2–3 | Seated periwinkle kitten #dfe8ff–aab8f6–7a7ed8 with a small heart-shaped face, slim forelegs in white socks, toe lines, tall ears #efb9d3, white forelock, almond honey eyes #e7be76 with two white glints, lashes, brows, blush, fine whiskers, smile, chest #f6e8f2 under a white bib, raised tail with a rosy brush #eed9ef and two small feathered wings. | hop
 `hatchling` | שקד | 2–5 | Seated candy pink #ffc0e2–ec94c2–cf5fab baby dragon, slim tapering head and muzzle, folded forepaws, paired feet with toe lines, curled tail with leafy fan #efb9db, scalloped rose and peach wings and fin ears, slim swept horns #f4daa8, gold diamond, two sparks, fine brows, winged lashes, almond amber eyes #e2b77c, blush, nostrils, smile, belly #fce0ed and muzzle #ffe4f0. | hop
 `kittenGem` | יובל | 3 | Gold brow diamond #ffc24f and one spark. | —
 `tuft` | שקד | 3–5 | Crest of three pink petals #f1b7d8 between horns. | —
-`cat` | יובל | 4–5 | Larger seated cat with the same face, white ruff and chest, two white paws, pink-tipped curled tail. Baby diamond disappears. | —
+`cat` | יובל | 4–5 | Larger cat seated upright on slim forelegs, same face with silky cheek locks, longer neck, white bib and socks, raised tail with a rosy brush. Baby diamond disappears. | —
 `shortFeathers` | יובל | 4 | Two layered feather fans at .61 scale. | —
 `bellyLines` | שקד | 4–5 | Three belly arcs #edb5d5. Whole baby now 1.10 scale. | —
 `catFinery` | יובל | 5 | Full fans, halo, brow gem and pendant #ffc24f, purple #7d6eaf collar with gold beads, sparks. All finery resets at 6. | —
 `earLines` | שקד | 5 | Cream ear ribs #fff2e1, third spark at tail. | —
-`lynx` | יובל | 6–10 | Standing cat, same face turned to the player, long body, four white-socked legs, white ruff, curled pink-tipped tail. .88 scale. | —
+`lynx` | יובל | 6–10 | Standing cat, same face turned to the player, slender body and neck, four long white-socked legs, white bib, raised tail with a rosy brush. .88 scale. | —
 `foldedFans` | יובל | 6 | Two mature feather fans scaled .72. | —
 `dragon` | שקד | 6–10 | Replaces baby including gem, keeps the same face, now longer and finer. Slender pink #ffc6e4–fb93cb–c9559f body, long arched neck with ivory throat plates, almond honey eyes, winged lashes, long swept champagne horns, folded fin ears, four slim clawed legs, tail curling up into a ribbed fan. | —
 `budWing` | שקד | 6 | One small rose and peach scalloped wing with visible ribs. Body .77 scale. | —

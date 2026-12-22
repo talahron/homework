@@ -25,6 +25,8 @@ import {
 } from './shape.js';
 
 const sides = [-1, 1],
+  // The cat's tail rises in a slow S and ends in a brush.
+  catTail = [[-0.12, 0.02, 0.05], [0.4, -0.12, -0.06], [0.76, 0.0, -0.1], [0.93, 0.34, -0.07], [0.86, 0.68, 0], [0.83, 1.02, 0.05]],
   gold = ['#d9944a', '#ffeaa0'],
   ink = '#3a2b57';
 // Coats run shade, body, light. Bellies, manes and wings have their own pairs.
@@ -139,6 +141,76 @@ function skin(mesh) {
     return out;
   };
 }
+// An almond eye painted onto the skin, shared by both friends. `d` is the side,
+// `k` the size of the iris, `tilt` how far the outer corner lifts.
+const dragonEye = { tilt: 0.2, pupil: [0.46, 0.64], white: ['#fffafd', '#d9b8e6'], ring: '#7a3a2c', honey: ['#ffdf83', '#d9772f'], dark: '#34163f', lash: '#5a2358', under: '#a5508f', brow: '#a8488f', rise: [1.7, 1.92, 1.78, 1.3], line: 1 };
+const catEye = { tilt: 0.21, pupil: [0.47, 0.76], white: ['#fdfbff', '#b9b6ec'], ring: '#7a4a2a', honey: ['#ffe58a', '#dd8a2a'], dark: '#241a4a', lash: '#37307c', under: '#7a78cc', brow: '#7577cf', rise: [2.12, 2.16, 1.93, 1.5], line: 0.72 };
+function almond(head, find, blink, d, { x, y, w, h, turn, iris: k, tilt, pupil, white, ring, honey, dark, lash, under, brow, rise, line }) {
+  // ---- Eye: every layer is a thin sheet following the skin.
+  const seat = find([d * x, y, 1.4], [0, 0, -1]).point,
+    socket = group(head, ...seat, true);
+  blink.push(socket);
+  const right = vec(Math.cos(turn), 0, -d * Math.sin(turn)),
+    out = vec(d * Math.sin(turn), 0, Math.cos(turn));
+  // Local (u, v): u runs to the outer corner, which sits a little higher.
+  const place = (u, v, lift) => {
+    const px = u * d,
+      py = v + u * tilt;
+    const from = [seat[0] + right.x * px + out.x * 0.35, seat[1] + py, seat[2] + right.z * px + out.z * 0.35];
+    const hit = find(from, [-out.x, 0, -out.z]);
+    const t = 0.35 - (hit ? Math.min(hit.t, 0.47) : 0.47) + lift;
+    return [right.x * px + out.x * t, py, right.z * px + out.z * t];
+  };
+  const top = (u) => h * Math.max(0, 1 - Math.abs(u / w) ** 2.3) ** 0.62,
+    low = (u) => -h * 0.72 * Math.max(0, 1 - Math.abs(u / w) ** 2.1) ** 0.8;
+  const sheet = (c, cx, cy, rx, ry, lift, glow, steps = 22) => {
+    const pos = [],
+      index = [];
+    pos.push(...place(cx, cy, lift));
+    for (let r = 1; r <= 3; r++)
+      for (let i = 0; i < steps; i++) {
+        const a = (i / steps) * tau,
+          u = clamp(cx + (Math.cos(a) * rx * r) / 3, -w, w),
+          v = clamp(cy + (Math.sin(a) * ry * r) / 3, low(u), top(u));
+        pos.push(...place(u, v, lift));
+      }
+    for (let i = 0; i < steps; i++) {
+      const j = (i + 1) % steps;
+      const flip = (a, b, c) => index.push(a, d > 0 ? b : c, d > 0 ? c : b);
+      flip(0, 1 + i, 1 + j);
+      for (let r = 0; r < 2; r++) {
+        const p = 1 + r * steps;
+        flip(p + i, p + steps + i, p + j);
+        flip(p + j, p + steps + i, p + steps + j);
+      }
+    }
+    const geo = new T.BufferGeometry();
+    geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
+    geo.setIndex(index);
+    geo.computeVertexNormals();
+    solid(socket, geo, { c, glow });
+  };
+  const iris = w * k,
+    look = -w * 0.06;
+  sheet((px, py) => blend(white[0], white[1], clamp(py / h, 0, 1)), 0, 0, w * 1.3, h * 1.6, 0.005, 0.8);
+  sheet(ring, look, h * 0.1, iris * 1.09, iris * 1.13, 0.011, 0.85);
+  sheet((px, py) => blend(honey[0], honey[1], clamp(0.45 + py / h, 0, 1)), look, h * 0.1, iris * 0.95, iris, 0.017, 0.85);
+  sheet(dark, look, h * 0.12, iris * pupil[0], iris * pupil[1], 0.023, 1, 16);
+  sheet('#ffffff', look - iris * 0.34 * d, h * 0.42, iris * 0.28, iris * 0.28, 0.03, 1, 10);
+  sheet('#fff3d8', look + iris * 0.36 * d, -h * 0.22, iris * 0.14, iris * 0.14, 0.03, 1, 8);
+  // One tapering stroke along the upper lid ends in a lifted corner.
+  const lid = [-1, -0.6, -0.1, 0.45, 0.85].map((k) => place(k * w, top(k * w) + 0.004, 0.012));
+  lid.push(place(w * 1.12, h * 0.16, 0.014), place(w * 1.42, h * 0.5, 0.012));
+  sweep(socket, lit(lash, 0.9), lid, [0.004, 0.013, 0.019, 0.021, 0.02, 0.014, 0.001].map((r) => r * line), 6, 3);
+  sweep(socket, lit(lash, 0.9), [place(w * 0.7, h * 0.72, 0.018), place(w * 1.0, h * 0.95, 0.026), place(w * 1.22, h * 1.32, 0.026)], [0.013, 0.009, 0.001].map((r) => r * line), 5, 3);
+  sweep(socket, lit(under, 0.7), [-0.85, -0.2, 0.5, 1.05].map((k) => place(k * w, low(k * w) - 0.003, 0.004)), [0.002, 0.006, 0.008, 0.002], 5, 3);
+  // A fine arched brow stays on the face while blinking.
+  const arch = [-0.5, 0.05, 0.65, 1.2].map((k, i) => {
+    const q = place(k * w, h * rise[i], 0.006);
+    return [q[0] + seat[0], q[1] + seat[1], q[2] + seat[2]];
+  });
+  sweep(head, { c: brow, glow: 0.35 }, arch, [0.003, 0.009, 0.009, 0.001], 6, 3);
+}
 // The dragon's face, for the hatchling and the grown dragon alike: a slim
 // tapering muzzle, a calm brow, and almond eyes painted onto the skin.
 function dragonFace(head, baby, has, blink) {
@@ -182,72 +254,7 @@ function dragonFace(head, baby, has, blink) {
   );
   const find = skin(skull);
   for (const d of sides) {
-    // ---- Eye: every layer is a thin sheet following the skin.
-    const { x, y, w, h, turn } = eye;
-    const seat = find([d * x, y, 1.4], [0, 0, -1]).point,
-      socket = group(head, ...seat, true);
-    blink.push(socket);
-    const right = vec(Math.cos(turn), 0, -d * Math.sin(turn)),
-      out = vec(d * Math.sin(turn), 0, Math.cos(turn));
-    // Local (u, v): u runs to the outer corner, which sits a little higher.
-    const place = (u, v, lift) => {
-      const px = u * d,
-        py = v + u * 0.2;
-      const from = [seat[0] + right.x * px + out.x * 0.35, seat[1] + py, seat[2] + right.z * px + out.z * 0.35];
-      const hit = find(from, [-out.x, 0, -out.z]);
-      const t = 0.35 - (hit ? Math.min(hit.t, 0.47) : 0.47) + lift;
-      return [right.x * px + out.x * t, py, right.z * px + out.z * t];
-    };
-    const top = (u) => h * Math.max(0, 1 - Math.abs(u / w) ** 2.3) ** 0.62,
-      low = (u) => -h * 0.72 * Math.max(0, 1 - Math.abs(u / w) ** 2.1) ** 0.8;
-    const sheet = (c, cx, cy, rx, ry, lift, glow, steps = 22) => {
-      const pos = [],
-        index = [];
-      pos.push(...place(cx, cy, lift));
-      for (let r = 1; r <= 3; r++)
-        for (let i = 0; i < steps; i++) {
-          const a = (i / steps) * tau,
-            u = clamp(cx + (Math.cos(a) * rx * r) / 3, -w, w),
-            v = clamp(cy + (Math.sin(a) * ry * r) / 3, low(u), top(u));
-          pos.push(...place(u, v, lift));
-        }
-      for (let i = 0; i < steps; i++) {
-        const j = (i + 1) % steps;
-        const flip = (a, b, c) => index.push(a, d > 0 ? b : c, d > 0 ? c : b);
-        flip(0, 1 + i, 1 + j);
-        for (let r = 0; r < 2; r++) {
-          const p = 1 + r * steps;
-          flip(p + i, p + steps + i, p + j);
-          flip(p + j, p + steps + i, p + steps + j);
-        }
-      }
-      const geo = new T.BufferGeometry();
-      geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
-      geo.setIndex(index);
-      geo.computeVertexNormals();
-      solid(socket, geo, { c, glow });
-    };
-    const lash = '#5a2358',
-      iris = w * (baby ? 0.66 : 0.62),
-      look = -w * 0.06;
-    sheet((px, py) => blend('#fffafd', '#d9b8e6', clamp(py / h, 0, 1)), 0, 0, w * 1.3, h * 1.6, 0.005, 0.8);
-    sheet('#7a3a2c', look, h * 0.1, iris * 1.09, iris * 1.13, 0.011, 0.85);
-    sheet((px, py) => blend('#ffdf83', '#d9772f', clamp(0.45 + py / h, 0, 1)), look, h * 0.1, iris * 0.95, iris, 0.017, 0.85);
-    sheet('#34163f', look, h * 0.12, iris * 0.46, iris * 0.64, 0.023, 1, 16);
-    sheet('#ffffff', look - iris * 0.34 * d, h * 0.42, iris * 0.28, iris * 0.28, 0.03, 1, 10);
-    sheet('#fff3d8', look + iris * 0.36 * d, -h * 0.22, iris * 0.14, iris * 0.14, 0.03, 1, 8);
-    // One tapering stroke along the upper lid ends in a lifted corner.
-    const lid = [-1, -0.6, -0.1, 0.45, 0.85].map((k) => place(k * w, top(k * w) + 0.004, 0.012));
-    lid.push(place(w * 1.12, h * 0.16, 0.014), place(w * 1.42, h * 0.5, 0.012));
-    sweep(socket, lit(lash, 0.9), lid, [0.004, 0.013, 0.019, 0.021, 0.02, 0.014, 0.001], 6, 3);
-    sweep(socket, lit(lash, 0.9), [place(w * 0.7, h * 0.72, 0.018), place(w * 1.0, h * 0.95, 0.026), place(w * 1.22, h * 1.32, 0.026)], [0.013, 0.009, 0.001], 5, 3);
-    sweep(socket, lit('#a5508f', 0.7), [-0.85, -0.2, 0.5, 1.05].map((k) => place(k * w, low(k * w) - 0.003, 0.004)), [0.002, 0.006, 0.008, 0.002], 5, 3);
-    // A fine arched brow stays on the face while blinking.
-    const brow = [-0.5, 0.05, 0.65, 1.2].map((k, i) => {
-      const q = place(k * w, h * [1.7, 1.92, 1.78, 1.3][i], 0.006);
-      return [q[0] + seat[0], q[1] + seat[1], q[2] + seat[2]];
-    });
-    sweep(head, { c: '#a8488f', glow: 0.35 }, brow, [0.003, 0.009, 0.009, 0.001], 6, 3);
+    almond(head, find, blink, d, { ...eye, ...dragonEye, iris: baby ? 0.66 : 0.62 });
 
     // ---- Horns sweep back from the brow in one long curve.
     const horn = baby
@@ -291,140 +298,166 @@ function dragonFace(head, baby, has, blink) {
     if (!baby) halo(gem, '#ffd77a', 0, 0, 0.1, 0.45, 0.2);
   }
 }
-function eyes(head, cat, baby, blink) {
-  const at = cat ? (baby ? [0.215, 0.02, 0.375] : [0.205, 0.03, 0.352]) : baby ? [0.222, 0.02, 0.385] : [0.215, 0.075, 0.335];
-  const w = baby ? 0.148 : cat ? 0.138 : 0.13,
-    h = baby ? 0.186 : cat ? 0.142 : 0.152;
-  for (const d of sides) {
-    const eye = group(head, d * at[0], at[1], at[2], true);
-    blink.push(eye);
-    eye.rotation.y = d * (baby ? 0.4 : 0.44);
-    eye.rotation.z = d * (baby ? 0 : cat ? 0.16 : 0.1);
-    oval(eye, lit(ink, 0.7), 0, 0.006, 0, w * 1.1, h * 1.08, 0.05, 16);
-    // Honey irises glow from below, as if light passes through them.
-    oval(eye, { c: cat ? ['#ffe88f', '#e08a2c'] : ['#ffe07f', '#e07a3a'], glow: 0.75 }, 0, -0.008, 0.028, w * 0.92, h * 0.92, 0.04, 16);
-    oval(eye, lit('#fff3b4', 0.9), 0, -h * 0.55, 0.054, w * 0.42, h * 0.2, 0.016, 10);
-    oval(eye, lit('#2a1c46', 1), 0, 0.012, 0.05, cat && !baby ? w * 0.36 : w * 0.56, h * (cat && !baby ? 0.72 : 0.62), 0.028, 14);
-    oval(eye, lit('#ffffff'), -w * 0.3, h * 0.36, 0.082, w * 0.29, w * 0.31, 0.014, 10);
-    oval(eye, lit('#ffffff'), w * 0.26, -h * 0.34, 0.082, w * 0.13, w * 0.13, 0.01, 8);
-    // Lid line and lashes.
-    const lash = cat ? '#4b4590' : '#7c3568';
-    tube(eye, lit(lash, 0.55), 0.017, [[-w * 1.02, h * 0.22, 0.03], [-w * 0.5, h * 0.92, 0.05], [w * 0.5, h * 0.92, 0.05], [w * 1.05, h * 0.2, 0.03]], 10, 5);
-    for (const [a, l] of baby ? [[0.35, 0.07]] : [[0.15, 0.085], [0.6, 0.075]]) {
-      const x = d * w * (0.98 - a * 0.45),
-        y = h * (0.3 + a * 0.72);
-      sweep(eye, lit(lash, 0.55), [[x, y, 0.035], [x + d * l * 0.7, y + l * 0.35, 0.03], [x + d * l, y + l * 0.95, 0.02]], [0.016, 0.012, 0.002], 5, 2);
+// One ear: a thin curved shell, open to the front, with a pale rim round a
+// rosy hollow. It is a single painted sheet, so nothing overlaps inside it.
+function catEar(g, d, tall, wide) {
+  const { body, light, shade, ear } = coats.cat,
+    rows = 9,
+    cols = 10,
+    pos = [],
+    tones = [],
+    index = [];
+  for (const front of [true, false])
+    for (let i = 0; i <= rows; i++)
+      for (let j = 0; j <= cols; j++) {
+        const v = i / rows,
+          u = (j / cols) * 2 - 1,
+          half = wide * (1 - v) ** 0.72 * (1 + 0.42 * v),
+          hollow = (1 - u * u) * (1 - 0.75 * v) * wide;
+        pos.push(u * half + d * 0.1 * v * v, tall * v - 0.05 * (1 - u * u) * (1 - v), -hollow * (front ? 0.42 : 0.62) - (front ? 0 : 0.03 * (1 - u ** 4)) - 0.05 * v * v);
+        const rim = clamp((Math.abs(u) - 0.62) / 0.2, 0, 1),
+          tip = clamp((v - 0.66) / 0.2, 0, 1);
+        tones.push(...(front ? blend(blend(ear[0], ear[1], 0.25 + v * 0.9), blend(body, light, 0.75), Math.max(rim, tip)) : blend(body, shade, v * 0.7)));
+      }
+  const n = cols + 1,
+    size = (rows + 1) * n;
+  for (let i = 0; i < rows; i++)
+    for (let j = 0; j < cols; j++) {
+      const a = i * n + j;
+      index.push(a, a + 1, a + n, a + 1, a + n + 1, a + n);
+      const b = a + size;
+      index.push(b, b + n, b + 1, b + 1, b + n, b + n + 1);
     }
-    // Soft brow and blush sit on the face, so they stay while blinking.
-    tube(head, blend(cat ? coats.cat.shade : coats.dragon.shade, ink, 0.15), 0.014, [[d * (at[0] - 0.1), at[1] + h + 0.075, at[2] + 0.005], [d * at[0], at[1] + h + 0.105, at[2] - 0.03], [d * (at[0] + 0.12), at[1] + h + 0.06, at[2] - 0.1]], 6, 5);
-    const cheek = baby ? [0.35, -0.17, 0.3] : cat ? [0.33, -0.12, 0.29] : [0.3, -0.12, 0.31];
-    oval(head, { c: cat ? '#ffabd0' : '#ff78ac', glow: 0.45 }, d * cheek[0], cheek[1], cheek[2], 0.1, 0.055, 0.045, 10).rotation.y = d * 0.72;
+  const geo = new T.BufferGeometry();
+  geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
+  geo.setIndex(index);
+  geo.computeVertexNormals();
+  geo.userData.tones = tones;
+  solid(g, geo, { c: '#ffffff', plain: true, glow: 0.12 });
+}
+// The cat's face, for the kitten and the grown cat alike: a small heart-shaped
+// head on high cheekbones, tall ears, and almond eyes drawn out at the corners.
+function catFace(head, baby, has, blink) {
+  const tones = coats.cat,
+    { body, belly } = tones;
+  const eye = baby ? { x: 0.172, y: 0.03, w: 0.134, h: 0.122, turn: 0.46 } : { x: 0.17, y: 0.045, w: 0.134, h: 0.108, turn: 0.46 };
+  const wash = coat(tones);
+  const paint = (p, n, c) => {
+    let out = wash(p, n, c);
+    const x = Math.abs(p[0]),
+      near = (px, py, pz, r) => Math.exp(-((x - px) ** 2 + (p[1] - py) ** 2 + (p[2] - pz) ** 2) / (r * r));
+    // Pearl muzzle and chin, a slim blaze, violet round the eyes, a little blush.
+    out = blend(out, '#7a76d8', 0.5 * near(eye.x + 0.05, eye.y + 0.06, 0.24, 0.13));
+    out = blend(out, tones.blush, 0.5 * near(0.225, -0.085, 0.22, 0.085));
+    const pearl = clamp((-0.055 - p[1]) * 9, 0, 1) * clamp((p[2] - 0.12) * 5, 0, 1) * clamp(1.5 - x * 7.5, 0, 1),
+      blaze = clamp(1 - x / (0.035 + clamp(-p[1] + 0.1, 0, 1) * 0.12), 0, 1) * clamp((p[2] - 0.2) * 9, 0, 1) * clamp((0.2 - p[1]) * 5, 0, 1);
+    return blend(out, belly, Math.max(pearl, blaze * 0.6));
+  };
+  const skull = sculpt(
+    head,
+    baby
+      ? [
+          [0, 0.075, -0.03, 0.375, 0.325, 0.33, body],
+          [-0.165, -0.055, 0.08, 0.165, 0.145, 0.18, body],
+          [0.165, -0.055, 0.08, 0.165, 0.145, 0.18, body],
+          [0, 0.06, 0.22, 0.1, 0, -0.07, 0.32, 0.065, body],
+          [-0.052, -0.13, 0.285, 0.08, 0.06, 0.075, body],
+          [0.052, -0.13, 0.285, 0.08, 0.06, 0.075, body],
+          [0, -0.195, 0.225, 0.075, 0.055, 0.08, body],
+        ]
+      : [
+          [0, 0.085, -0.04, 0.345, 0.3, 0.325, body],
+          [-0.165, -0.035, 0.07, 0.15, 0.125, 0.17, body],
+          [0.165, -0.035, 0.07, 0.15, 0.125, 0.17, body],
+          [0, 0.08, 0.21, 0.095, 0, -0.07, 0.34, 0.06, body],
+          [-0.052, -0.135, 0.3, 0.078, 0.058, 0.075, body],
+          [0.052, -0.135, 0.3, 0.078, 0.058, 0.075, body],
+          [0, -0.205, 0.235, 0.07, 0.055, 0.08, body],
+        ],
+    { cell: 0.046, soft: 0.07, paint },
+  );
+  const find = skin(skull),
+    on = (x, y, lift = 0) => {
+      const hit = find([x, y, 1.4], [0, 0, -1]);
+      return [x, y, (hit ? hit.point[2] : 0.2) + lift];
+    };
+  for (const d of sides) {
+    almond(head, find, blink, d, { ...eye, ...catEye, iris: baby ? 0.7 : 0.64 });
+    // Tall ears turn a little outwards.
+    const ear = group(head, d * 0.205, baby ? 0.26 : 0.255, -0.015);
+    ear.rotation.set(-0.06, d * 0.36, -d * 0.24);
+    catEar(ear, d, baby ? 0.44 : 0.5, baby ? 0.165 : 0.16);
+    for (const [x, l, lean] of [[-0.05, 0.2, 0.02], [0.0, 0.25, 0.035], [0.05, 0.17, 0.05]])
+      leaf(ear, { c: ['#ffffff', '#ffeaf6'], glow: 0.3 }, [-d * (0.05 + x), -0.02, 0.0], [-d * (0.02 + x * 0.6 - lean), l, 0.045], 0.02, { steps: 5, shape: 0.8, bow: [0, 0, 0.03] });
+    // Two silky locks end the cheek in a point.
+    if (!baby)
+      for (const [y, l, drop] of [[-0.06, 0.15, 0.07], [-0.125, 0.12, 0.095]])
+        leaf(head, { c: [body, tones.light] }, [d * 0.225, y, 0.03], [d * (0.265 + l), y - drop, -0.05], 0.05, { steps: 5, shape: 0.75, bow: [0, -0.02, 0.02], face: [d * 0.5, 0, 0.87] });
+    // Fine whiskers curve down from the muzzle.
+    for (let i = 0; i < 3; i++) {
+      const y = -0.105 - i * 0.024,
+        from = on(d * (0.085 + i * 0.004), y, -0.004);
+      sweep(head, lit('#ffffff', 0.8), [from, [d * 0.25, y + 0.035 - i * 0.022, from[2] + 0.03], [d * (0.46 - i * 0.03), y + 0.02 - i * 0.055, from[2] - 0.07]], [0.0045, 0.004, 0.001], 4, 4);
+      oval(head, lit('#b9a6dc', 0.5), ...on(d * (0.05 + i * 0.018), -0.115 - (i % 2) * 0.022, 0.0005), 0.0055, 0.0055, 0.004, 6);
+    }
+    // One side of a small, closed smile.
+    sweep(head, lit('#6b4a94', 0.5), [[0, -0.143], [0.018, -0.163], [0.048, -0.168], [0.078, -0.153], [0.094, -0.132]].map(([x, y]) => on(x * d, y, 0.001)), [0.006, 0.0075, 0.0075, 0.006, 0.001], 5, 4);
+  }
+  const tip = on(0, -0.09, -0.004);
+  relief(head, { c: ['#d9628f', '#ffa9c6'], glow: 0.35, shine: 0.5 }, tip[0], tip[1], tip[2] + 0.004, [[-0.036, 0.014], [-0.02, 0.028, 0, 0.02], [0.02, 0.028, 0.036, 0.014], [0.018, -0.018, 0, -0.026], [-0.018, -0.018, -0.036, 0.014]], 0.014, 0.008, 4);
+  sweep(head, lit('#6b4a94', 0.5), [on(0, -0.112, 0.002), on(0, -0.13, 0.002), on(0, -0.146, 0.002)], [0.005, 0.005, 0.005], 5, 2);
+  // The white forelock is swept back between the ears.
+  for (const [x, y, z, w] of [[-0.085, 0.5, -0.17, 0.05], [0, 0.57, -0.17, 0.062], [0.085, 0.5, -0.17, 0.05]])
+    leaf(head, { c: ['#e9e4ff', '#ffffff'], glow: 0.25 }, [x * 0.45, 0.345, 0.1], [x, y, z], w, { steps: 6, bow: [0, 0.055, 0.03], cup: 0.35 });
+  if (has('kittenGem') || has('catFinery') || has('catStar')) {
+    const at = find([0, baby ? 0.235 : 0.25, 1.4], [0, 0, -1]),
+      gem = group(head, ...at.point),
+      k = baby ? 0.036 : 0.044;
+    gem.rotation.x = -Math.asin(clamp(at.normal.y, -1, 1));
+    diamond(gem, { c: gold, shine: 1 }, 0, 0, 0, k * 1.3, k * 1.9, 0.024);
+    diamond(gem, { c: ['#ffbe4f', '#fff8d0'], glow: 0.5, shine: 1 }, 0, 0, 0.013, k * 0.85, k * 1.3, 0.028);
+    if (!baby) halo(gem, '#ffd77a', 0, 0, 0.1, 0.4, 0.2);
   }
 }
-function face(head, cat, baby, has, blink) {
-  const tones = coats[cat ? 'cat' : 'dragon'],
-    { body, belly, ear } = tones;
-  const muzzle = (p) => (cat ? p[2] * 3.2 - 0.62 - Math.max(0, p[1] + 0.08) * 5.5 - Math.abs(p[0]) * 1.8 : baby ? (p[2] - 0.24) * 4 - Math.max(0, p[1] + 0.1) * 9 - Math.max(0, Math.abs(p[0]) - 0.18) * 4 : (-p[1] - 0.12) * 5 * (p[2] > 0.12 ? 1 : 0.4));
-  const paint = coat(tones, (p) => muzzle(p));
-  if (cat) {
-    sculpt(
-      head,
-      baby
-        ? [
-            [0, 0.03, 0, 0.545, 0.455, 0.41, body],
-            [-0.28, -0.15, 0.09, 0.25, 0.21, 0.25, body],
-            [0.28, -0.15, 0.09, 0.25, 0.21, 0.25, body],
-            [-0.075, -0.215, 0.35, 0.115, 0.085, 0.095, belly],
-            [0.075, -0.215, 0.35, 0.115, 0.085, 0.095, belly],
-            [0, -0.3, 0.26, 0.13, 0.09, 0.12, belly],
-          ]
-        : [
-            [0, 0.03, 0, 0.5, 0.415, 0.39, body],
-            [-0.3, -0.13, 0.08, 0.2, 0.17, 0.2, body],
-            [0.3, -0.13, 0.08, 0.2, 0.17, 0.2, body],
-            [0, -0.05, 0.3, 0.13, 0.17, 0.14, body],
-            [-0.085, -0.165, 0.37, 0.125, 0.09, 0.105, belly],
-            [0.085, -0.165, 0.37, 0.125, 0.09, 0.105, belly],
-            [0, -0.265, 0.29, 0.12, 0.08, 0.1, belly],
-          ],
-      { cell: 0.058, paint },
-    );
-    for (const d of sides) {
-      const e = group(head, d * (baby ? 0.33 : 0.315), baby ? 0.26 : 0.25, -0.02);
-      e.rotation.set(0.08, d * 0.3, -d * (baby ? 0.3 : 0.24));
-      const tall = baby ? 0.5 : 0.52;
-      relief(e, { c: [body, blend(body, tones.light, 0.6)] }, 0, 0, 0, [[-0.215, -0.08], [-0.2, 0.2, 0.0, tall], [0.2, 0.2, 0.215, -0.08], [0, -0.14, -0.215, -0.08]], 0.09, 0.045, 5);
-      relief(e, { c: ear, glow: 0.2 }, 0, 0.01, 0.085, [[-0.125, -0.02], [-0.11, 0.17, 0, tall * 0.76], [0.11, 0.17, 0.125, -0.02], [0, -0.06, -0.125, -0.02]], 0.02, 0.012, 4);
-      // Fluff inside each ear and at the cheeks.
-      for (const k of [-0.6, 0, 0.6]) leaf(e, { c: ['#fff6fb', '#ffffff'], glow: 0.3 }, [k * 0.09, -0.07, 0.1], [k * 0.17 - d * 0.02, 0.15 - Math.abs(k) * 0.05, 0.16], 0.036, { steps: 2 });
-      if (!baby)
-        for (const [y, l] of [[-0.1, 0.2], [-0.19, 0.18], [-0.26, 0.14]])
-          leaf(head, { c: [body, tones.light] }, [d * 0.36, y, 0.06], [d * (0.4 + l), y - 0.07, 0.0], 0.06, { steps: 2, shape: 0.6 });
-      for (let i = 0; i < 2; i++)
-        tube(head, lit('#ffffff', 0.7), 0.0075, [[0.17 * d, (baby ? -0.2 : -0.15) - i * 0.045, 0.42], [0.4 * d, (baby ? -0.17 : -0.12) - i * 0.07, 0.42], [0.62 * d, (baby ? -0.13 : -0.075) - i * 0.12, 0.35]], 5, 4);
+// Seated upright: folded haunches, a slim waist and a long neck.
+const seat = (c, k) => [
+  [0, 0.3, -0.12, 0.25, 0.27, 0.26, c],
+  [-0.19, 0.25, -0.02, 0.135, 0.22, 0.25, c],
+  [0.19, 0.25, -0.02, 0.135, 0.22, 0.25, c],
+  [0, 0.68 * k, 0.0, 0.185, 0.32 * k, 0.185, c],
+  [0, 0.82 * k, 0.01, 0.145, 0, 1.3 * k, 0.06, 0.1, c],
+  [-0.215, 0.055, 0.2, 0.075, 0.055, 0.11, c],
+  [0.215, 0.055, 0.2, 0.075, 0.055, 0.11, c],
+];
+// White socks fade into the coat instead of ending in a line.
+const socks = (tones, y) => {
+  const wash = coat(tones);
+  return (p, n, c) => blend(wash(p, n, c), '#f8f5ff', 0.9 * clamp((y - p[1]) * 7 + 0.5, 0, 1));
+};
+// A silky bib: a soft swell over the breast, with long locks that gather
+// towards a point instead of a ring of equal tufts.
+function ruff(g, x, y, z, r, turn, k = 1) {
+  const frame = group(g, x, y, z);
+  frame.rotation.y = turn;
+  for (let row = 2; row >= 0; row--)
+    for (let i = 0; i < 7 - (row % 2); i++) {
+      const n = 6 - (row % 2),
+        f = (i / n) * 2 - 1,
+        a = f * (1.45 - row * 0.3),
+        l = k * (0.3 - 0.13 * f * f) * (1 - row * 0.06),
+        out = r + 0.012 + (2 - row) * 0.014,
+        top = -row * 0.1 * k + 0.02 * f * f,
+        sx = Math.sin(a),
+        sz = Math.cos(a),
+        end = out + 0.045 + row * 0.012;
+      leaf(frame, { c: [row === 2 ? '#e9e4ff' : '#f6f2ff', row === 0 ? '#ffffff' : '#fff6fc'], glow: 0.3 }, [sx * out, top, sz * out], [sx * end * 0.86, top - l, sz * end], 0.078 * (k * 0.4 + 0.6), {
+        steps: 7,
+        shape: 0.72,
+        face: [sx, 0.1, sz],
+        bow: [sx * 0.05, 0, sz * 0.05],
+        cup: 0.26,
+      });
     }
-    relief(head, { c: ['#d95f95', '#ff9fc4'], glow: 0.35 }, 0, baby ? -0.158 : -0.1, 0.452, [[-0.058, 0.012], [-0.03, 0.036, 0, 0.022], [0.03, 0.036, 0.058, 0.012], [0.02, -0.055, 0, -0.056], [-0.02, -0.055, -0.058, 0.012]], 0.02, 0.012, 4);
-    // Forelock and brow marks.
-    for (const [x, l, t] of baby ? [[-0.09, 0.2, -0.1], [0.0, 0.25, 0.02], [0.09, 0.2, 0.14]] : [[-0.08, 0.15, -0.05], [0, 0.19, 0], [0.08, 0.15, 0.05]])
-      leaf(head, { c: ['#fff0fb', '#ffffff'], glow: 0.25 }, [x * 0.6, 0.35, 0.22], [x + t, 0.35 + l, 0.2], 0.055, { steps: 3, bow: [0, 0, 0.05] });
-  } else {
-    sculpt(
-      head,
-      baby
-        ? [
-            [0, 0.04, 0, 0.545, 0.46, 0.41, body],
-            [-0.27, -0.15, 0.1, 0.25, 0.21, 0.25, body],
-            [0.27, -0.15, 0.1, 0.25, 0.21, 0.25, body],
-            [0, -0.205, 0.34, 0.255, 0.15, 0.175, belly],
-          ]
-        : [
-            [0, 0.07, -0.02, 0.445, 0.4, 0.4, body],
-            [-0.22, -0.09, 0.13, 0.2, 0.19, 0.22, body],
-            [0.22, -0.09, 0.13, 0.2, 0.19, 0.22, body],
-            [0, -0.125, 0.42, 0.215, 0.15, 0.25, body],
-            [0, -0.1, 0.6, 0.175, 0.115, 0.125, body],
-            [-0.09, -0.045, 0.64, 0.07, 0.055, 0.07, body],
-            [0.09, -0.045, 0.64, 0.07, 0.055, 0.07, body],
-          ],
-      { cell: 0.058, paint },
-    );
-    for (const d of sides) {
-      // Champagne horns with soft rings.
-      const horn = baby
-        ? [[d * 0.29, 0.34, -0.05], [d * 0.38, 0.5, -0.07], [d * 0.43, 0.65, -0.1], [d * 0.4, 0.79, -0.12]]
-        : [[d * 0.24, 0.34, -0.09], [d * 0.33, 0.56, -0.16], [d * 0.35, 0.78, -0.29], [d * 0.44, 0.97, -0.4]];
-      sweep(head, { c: ['#e9b98a', '#fff6dc'], shine: 0.4 }, horn, baby ? [0.1, 0.082, 0.052, 0.004] : [0.095, 0.075, 0.046, 0.003], 9, 4);
-      // Petal ears: a pale sail inside a rosy rim.
-      const fin = group(head, d * (baby ? 0.45 : 0.37), baby ? 0.07 : 0.1, -0.04);
-      fin.rotation.set(0.1, d * 0.5, d * 0.12);
-      const lobes = [[0.44, 0.27, 0.13], [0.47, 0.08, 0.13], [0.36, -0.1, 0.11]];
-      for (const [x, y, w] of lobes) {
-        leaf(fin, { c: [tones.shade, blend(body, tones.light, 0.4)] }, [0, 0.02, -0.015], [d * x, y, -0.03], w * 1.15, { steps: 4, shape: 1.2 });
-        leaf(fin, { c: ear, glow: 0.25 }, [d * 0.04, 0.02, 0.015], [d * x * 0.88, y * 0.9 + 0.005, 0.02], w * 0.8, { steps: 4, shape: 1.2 });
-      }
-      if (has('earLines'))
-        for (const [x, y] of lobes.slice(0, 2)) tube(fin, lit('#fff8e4', 0.7), 0.014, [[d * 0.07, 0.03, 0.055], [d * x * 0.5, y * 0.55 + 0.01, 0.07], [d * x * 0.82, y * 0.86, 0.045]], 6, 4);
-      oval(head, lit('#8f3f78', 0.4), d * (baby ? 0.06 : 0.072), baby ? -0.155 : -0.035, baby ? 0.505 : 0.705, 0.022, 0.018, 0.014, 8);
-    }
-    if (has('tuft'))
-      for (const [x, y, z, w] of [[-0.11, 0.7, -0.02, 0.09], [0, 0.82, -0.06, 0.11], [0.11, 0.7, -0.02, 0.09]])
-        leaf(head, { c: ['#e069ae', '#ffd3ea'] }, [x * 0.4, 0.4, 0.06], [x, y, z], w, { steps: 4, bow: [0, 0, 0.09], cup: 0.4 });
-  }
-  eyes(head, cat, baby, blink);
-  const mouth = cat ? (baby ? 0.442 : 0.452) : baby ? 0.512 : 0.705;
-  const lip = cat ? (baby ? -0.232 : -0.18) : baby ? -0.25 : -0.155;
-  const s = !cat && !baby ? 1.25 : 1;
-  for (const d of sides) tube(head, lit('#7c3f78', 0.45), 0.0115, [[0, lip + 0.012, mouth], [d * 0.055 * s, lip - 0.028, mouth - 0.004], [d * 0.12 * s, lip + 0.006, mouth - 0.04 * s]], 7, 5);
-  if (has('kittenGem') || has('catFinery') || has('catStar') || has('dragonStar') || has('hatchling')) {
-    const y = baby ? 0.3 : cat ? 0.27 : 0.32,
-      z = baby ? 0.345 : cat ? 0.33 : 0.3,
-      k = baby ? 0.062 : 0.078;
-    const gem = group(head, 0, y, z);
-    gem.rotation.x = -0.5;
-    diamond(gem, { c: gold, shine: 1 }, 0, 0, 0, k * 1.3, k * 1.85, 0.035);
-    diamond(gem, { c: ['#ffbe4f', '#fff8d0'], glow: 0.5, shine: 1 }, 0, 0, 0.018, k * 0.85, k * 1.3, 0.04);
-    if (!baby) halo(gem, '#ffd77a', 0, 0, 0.1, 0.5, 0.2);
-  }
 }
 function wings(g, cat, baby, adult, has) {
   const joints = [],
@@ -436,7 +469,7 @@ function wings(g, cat, baby, adult, has) {
     // attach on opposite sides of the spine (Z) and sweep back toward the tail
     // instead of crossing the neck.
     const joint = cat || baby
-      ? group(g, d * (adult ? 0.258 : 0.187), adult ? 0.88 : baby ? 0.624 : 0.67, -0.17, true)
+      ? group(g, d * (adult ? 0.2 : cat ? 0.09 : 0.187), adult ? 0.93 : !cat ? 0.624 : baby ? 0.74 : 0.86, cat && !adult ? -0.13 : -0.17, true)
       : group(g, bud ? 0.08 : 0.06, 0.92, -d * 0.18, true);
     joints.push({ joint, d });
     const k = has('shortFeathers') ? 0.61 : has('foldedFans') ? 0.72 : bud ? 0.64 : baby ? 0.595 : 1;
@@ -445,29 +478,35 @@ function wings(g, cat, baby, adult, has) {
     wing.rotation.y = cat || baby ? (d < 0 ? pi : 0) : d * 0.78;
     if (!cat && baby) wing.scale.setScalar(1.15);
     if (cat) {
-      // Three overlapping rows: long pale-tipped flight feathers, then two
-      // rows of coverts on both faces, then a downy shoulder.
-      const row = (n, from, sweepBy, long, less, w, z, c) => {
+      // Built like a bird's: an arm that bends at the wrist, long flight
+      // feathers fanning from it, and two shorter rows over their roots.
+      const arm = (t) => [0.56 * t * (1 - t) + 0.82 * t * t, 1.06 * t * (1 - t) + 0.8 * t * t];
+      const feather = (t, a, l, w, z, bend, c) => {
+        const [x, y] = arm(t),
+          s = Math.sin(a),
+          k = Math.cos(a);
+        leaf(wing, { c, glow: 0.24 }, [x, y, z], [x + k * l, y + s * l, z * 0.8], w, { steps: 6, shape: 1.75, cup: 0.1, bow: [-s * bend, k * bend, 0] });
+        return [x, y, k, s, l, bend];
+      };
+      const row = (n, long, less, w, z, step, c, quill) => {
         for (let i = n - 1; i >= 0; i--) {
-          const a = from - i * sweepBy,
-            l = long - i * less;
-          leaf(wing, { c, glow: 0.24 }, [0.03 + i * 0.025, 0.02 - i * 0.012, z], [Math.cos(a) * l, Math.sin(a) * l, z * 0.6], w * (1 - i * 0.035), {
-            steps: 5,
-            shape: 1.5,
-            cup: 0.12,
-            bow: [-0.05, 0.13, 0],
-          });
+          const f = i / (n - 1),
+            at = z ? z - Math.sign(z) * i * step : (4.5 - i) * step,
+            [x, y, k, s, l, bend] = feather(1 - f * 0.86, 1.02 - f * 1.42, long - f * less, w, at, 0.1 - f * 0.04, c);
+          if (quill && i % 2 === 0 && i < 7)
+            for (const face of sides)
+              sweep(wing, lit('#fffaff', 0.6), [0.35, 0.6, 0.85].map((q) => [x + k * l * q - s * bend * 4 * q * (1 - q), y + s * l * q + k * bend * 4 * q * (1 - q), at + (face > 0 ? w * 0.1 + 0.006 : -0.006)]), [0.008, 0.007, 0.001], 4, 3);
         }
       };
-      row(8, 0.93, 0.17, 1.98, 0.13, 0.155, 0, ['#7f86e0', '#ffe3f7']);
-      for (const z of [-0.035, 0.035]) {
-        row(7, 0.95, 0.19, 1.36, 0.1, 0.13, z, ['#8f9bee', '#dfe6ff']);
-        row(6, 0.98, 0.22, 0.86, 0.07, 0.115, z * 1.8, ['#a9b6f8', '#ffffff']);
+      row(10, 1.08, 0.36, 0.125, 0, 0.012, ['#8a90ea', '#fff0fb'], !baby);
+      for (const z of sides) {
+        row(8, 0.68, 0.22, 0.105, z * 0.122, 0.0075, ['#98a4f2', '#e6eaff']);
+        row(8, 0.42, 0.14, 0.09, z * 0.142, 0.0075, ['#a8b5f8', '#ffffff']);
+        // Down lies along the arm itself, from the shoulder to the wrist.
+        for (let i = 5; i >= 0; i--) feather(0.12 + i * 0.16, 0.86 - i * 0.05, 0.3, 0.085, z * (0.16 - i * 0.008), 0.03, ['#bcc7fc', '#f6f4ff']);
       }
-      oval(wing, { c: [coats.cat.body, coats.cat.light] }, 0.09, 0.05, 0, 0.17, 0.15, 0.1, 12);
-      if (!baby)
-        for (const z of [-0.055, 0.055])
-          for (const [a, l] of [[0.93, 1.5], [0.76, 1.42], [0.59, 1.3]]) tube(wing, lit('#fff8ff', 0.6), 0.011, [[0.1, 0.1, z], [Math.cos(a) * l * 0.55 - 0.03, Math.sin(a) * l * 0.55 + 0.09, z], [Math.cos(a) * l, Math.sin(a) * l + 0.03, z * 0.5]], 6, 4);
+      oval(wing, { c: [blend(coats.cat.body, coats.cat.light, 0.2), blend(coats.cat.body, coats.cat.light, 0.6)] }, 0.03, 0.03, 0, 0.13, 0.13, 0.15, 12);
+      sweep(wing, { c: [coats.cat.body, '#eef1ff'] }, [[0, 0, 0], ...[0.3, 0.6, 0.85, 1.04].map((t) => [...arm(t), 0])], [0.1, 0.075, 0.055, 0.042, 0.004], 8, 4);
     } else {
       // A raised leading edge, three long fingers and scalloped membranes that
       // glow from a deep rose shoulder to a peach hem.
@@ -557,8 +596,8 @@ export function createCreature(parent, student, progress) {
       for (let i = 0; i < 7; i++) halo(body, i % 2 ? '#fff0b4' : tones.light, Math.cos(i * 0.9) * 1.25, 1.1 + Math.sin(i * 2.3) * 0.75, Math.sin(i * 0.9) * 0.6, 0.17, 0.9, 0.16);
     }
     // The curled tail, brushed or finned at the tip.
-    tail = group(body, adult ? 0.62 : 0.231, adult ? (cat ? 0.6 : 0.66) : 0.335, adult ? -0.05 : -0.21, true);
-    const path = [
+    tail = group(body, adult ? 0.62 : 0.231, adult ? 0.66 : 0.335, adult ? -0.05 : -0.21, true);
+    const path = cat ? catTail : [
       [0, 0, 0],
       [0.45, -0.08, -0.06],
       [0.812, -0.012, -0.08],
@@ -566,11 +605,18 @@ export function createCreature(parent, student, progress) {
       [0.929, 0.47, 0.016],
       [0.726, 0.45, 0.083],
     ];
-    sweep(tail, fur, path, baby ? [0.115, 0.095, 0.078, 0.074, 0.074, 0.03] : cat ? [0.17, 0.125, 0.115, 0.11, 0.1, 0.04] : [0.19, 0.125, 0.092, 0.07, 0.05, 0.02], 12, 5);
+    sweep(tail, fur, path, cat ? (baby ? [0.1, 0.078, 0.064, 0.056, 0.05, 0.03] : [0.13, 0.092, 0.074, 0.062, 0.054, 0.03]) : baby ? [0.115, 0.095, 0.078, 0.074, 0.074, 0.03] : [0.19, 0.125, 0.092, 0.07, 0.05, 0.02], 12, 5);
     if (cat) {
-      // A pale rose brush.
-      sweep(tail, ['#ff9fce', '#fff0fa'], [[1.01, 0.33, -0.03], [0.95, 0.47, 0.016], [0.8, 0.52, 0.06], [0.62, 0.42, 0.1]], baby ? [0.078, 0.098, 0.09, 0.004] : [0.112, 0.138, 0.12, 0.004], 10, 4);
-      for (const [x, y] of [[0.62, 0.33], [0.55, 0.45], [0.66, 0.24]]) leaf(tail, { c: ['#ffc4e2', '#ffffff'] }, [0.82, 0.48, 0.07], [x, y, 0.12], 0.07, { steps: 3 });
+      // The brush: a rosy core that swells and curls over, with soft locks
+      // lying along it.
+      const curl = [[0.89, 0.5, -0.03], [0.86, 0.68, 0], [0.84, 0.86, 0.03], [0.88, 1.03, 0.05], [1.0, 1.13, 0.06], [1.13, 1.11, 0.05]];
+      const blush = (x, y, z, f) => (f < 0.4 ? blend('#a3adf3', '#f3a0d0', f / 0.4) : blend('#f3a0d0', '#fff4fb', (f - 0.4) / 0.6));
+      sweep(tail, blush, curl, [0.052, 0.088, 0.115, 0.108, 0.07, 0.003], 12, 4);
+      for (const [x, y, z, tx, ty, w, bx, by] of [
+        [0.8, 0.66, 0.07, 0.82, 1.1, 0.062, -0.05, 0], [0.88, 0.7, 0.09, 0.98, 1.1, 0.066, -0.03, 0.03], [0.93, 0.76, 0.06, 1.1, 1.02, 0.055, -0.01, 0.05],
+        [0.8, 0.66, -0.06, 0.84, 1.12, 0.062, -0.05, 0], [0.9, 0.7, -0.06, 1.0, 1.1, 0.066, -0.02, 0.03], [0.8, 0.8, 0.0, 0.92, 1.21, 0.06, -0.06, 0.02],
+      ])
+        leaf(tail, { c: blush, glow: 0.15 }, [x, y, z], [tx, ty, z * 1.15 + 0.02], w, { steps: 7, shape: 0.95, bow: [bx, by, Math.sign(z) * 0.035], cup: 0.35 });
     } else {
       const plume = group(tail, baby ? 0.78 : 0.76, 0.455, 0.075);
       const s = baby ? 0.82 : 1.1;
@@ -590,14 +636,14 @@ export function createCreature(parent, student, progress) {
         body,
         cat
           ? [
-              [-0.4, 0.72, 0, 0.36, 0.36, 0.31, c],
-              [0.04, 0.68, 0, 0.5, 0.29, 0.3, c],
-              [0.46, 0.7, 0, 0.36, 0.34, 0.31, c],
-              [-0.42, 0.55, 0.17, 0.18, 0.25, 0.14, c],
-              [-0.42, 0.55, -0.17, 0.18, 0.25, 0.14, c],
-              [0.5, 0.55, 0.18, 0.25, 0.3, 0.16, c],
-              [0.5, 0.55, -0.18, 0.25, 0.3, 0.16, c],
-              [0.45, 0.7, 0, 0.24, 0.72, 0.62, -0.05, 0.15, c],
+              [-0.4, 0.79, 0, 0.29, 0.32, 0.255, c],
+              [0.05, 0.83, 0, 0.5, 0.2, 0.215, c],
+              [0.45, 0.765, 0, 0.31, 0.265, 0.25, c],
+              [-0.46, 0.6, 0.155, 0.145, 0.25, 0.115, c],
+              [-0.46, 0.6, -0.155, 0.145, 0.25, 0.115, c],
+              [0.47, 0.6, 0.17, 0.215, 0.28, 0.125, c],
+              [0.47, 0.6, -0.17, 0.215, 0.28, 0.125, c],
+              [0.48, 0.76, 0, 0.2, 0.7, 0.66, -0.05, 0.12, c],
             ]
           : [
               [-0.4, 0.79, 0, 0.32, 0.34, 0.28, c],
@@ -613,9 +659,10 @@ export function createCreature(parent, student, progress) {
       );
       const neck = cat
         ? [
-            [-0.42, 0.72, 0],
-            [-0.56, 0.93, 0.05],
-            [-0.588, 1.19, 0.072],
+            [-0.4, 0.79, 0],
+            [-0.565, 1.0, 0.03],
+            [-0.605, 1.21, 0.05],
+            [-0.6, 1.45, 0.06],
           ]
         : [
             [-0.42, 0.79, 0],
@@ -627,7 +674,7 @@ export function createCreature(parent, student, progress) {
       neckJoint = group(body, -0.37, 0.68, 0, true);
       const arch = group(neckJoint, 0.37, -0.68, 0);
       arch.add(head);
-      const r = cat ? [0.33, 0.25, 0.21] : [0.31, 0.225, 0.165, 0.135, 0.13];
+      const r = cat ? [0.29, 0.215, 0.158, 0.14] : [0.31, 0.225, 0.165, 0.135, 0.13];
       sculpt(
         arch,
         neck.slice(1).map((p, i) => [...neck[i], r[i], ...p, r[i + 1], c]),
@@ -635,16 +682,11 @@ export function createCreature(parent, student, progress) {
           cell: 0.07,
           soft: 0.07,
           // A pale throat runs from the chin to the chest.
-          paint: coat(tones, (p, n) => (cat ? n.z * 1.6 - 0.9 - n.y : -n.x * 1.7 + n.z * 0.9 - 0.95)),
+          paint: coat(tones, (p, n) => (cat ? n.z * 1.1 - n.x * 0.9 - 0.75 - n.y * 0.6 : -n.x * 1.7 + n.z * 0.9 - 0.95)),
         },
       );
       if (cat) {
-        // A proud ruff of soft fur.
-        for (let i = 0; i < 9; i++) {
-          const a = (i / 8 - 0.5) * 2.5 - 0.35,
-            l = 0.27 - Math.abs(i - 4) * 0.018;
-          leaf(arch, { c: ['#ffffff', '#ffe0f2'], glow: 0.2 }, [-0.57 + Math.sin(a) * 0.14, 1.02, 0.07 + Math.cos(a) * 0.17], [-0.57 + Math.sin(a) * 0.3, 1.02 - l, 0.07 + Math.cos(a) * 0.33], 0.085, { steps: 3, face: [Math.sin(a), 0.2, Math.cos(a)], bow: [Math.sin(a) * 0.05, 0, Math.cos(a) * 0.05] });
-        }
+        ruff(arch, -0.575, 1.13, 0.045, 0.2, -0.45);
       } else {
         // Pearl scutes lie flat down the throat and overlap like petals.
         const find = skin(arch.children.at(-1));
@@ -659,9 +701,9 @@ export function createCreature(parent, student, progress) {
         }
       }
       head.position.set(...neck.at(-1));
-      head.position.y += cat ? 0.115 : 0.06;
-      head.rotation.y = cat ? -0.15 : -0.5;
-      if (!cat) head.scale.setScalar(1.22);
+      head.position.y += cat ? 0.13 : 0.06;
+      head.rotation.y = cat ? -0.2 : -0.5;
+      head.scale.setScalar(cat ? 1.08 : 1.22);
       if (has('mane'))
         for (let i = 0; i < 9; i++) {
           // A flowing crest from brow to shoulder.
@@ -673,9 +715,13 @@ export function createCreature(parent, student, progress) {
         }
       if (has('stripes'))
         for (let i = 0; i < 4; i++) {
-          // Curved flank stripes, tapered like brush strokes.
-          const x = -0.2 + i * 0.215;
-          for (const z of sides) sweep(body, { c: ['#f0dcff', '#ffffff'], glow: 0.35 }, [[x, 0.985 - Math.abs(i - 1.5) * 0.008, z * 0.1], [x + 0.045, 0.85, z * 0.272], [x + 0.12, 0.68, z * 0.318]], [0.004, 0.024, 0.003], 5, 4);
+          // Curved flank stripes lie on the coat, tapered like brush strokes.
+          const x = -0.16 + i * 0.19;
+          flank ??= skin(torso);
+          for (const z of sides) {
+            const line = [[0, 0.97], [0.035, 0.9], [0.075, 0.8], [0.13, 0.69]].map(([dx, y]) => flank([x + dx, y, 1.2 * z], [0, 0, -z])).filter(Boolean);
+            if (line.length > 2) sweep(body, { c: ['#e6dcff', '#ffffff'], glow: 0.35 }, line.map((q) => q.point), line.map((_, k) => [0.003, 0.02, 0.019, 0.002][k + 4 - line.length]), 5, 4);
+          }
         }
       if (has('scales'))
         for (let j = 0; j < 2; j++)
@@ -695,11 +741,7 @@ export function createCreature(parent, student, progress) {
         body,
         cat
           ? [
-              [0, 0.33, 0, 0.36, 0.33, 0.33, c],
-              [0, 0.62, 0.0, 0.27, 0.32, 0.25, c],
-              [-0.2, 0.2, 0.08, 0.2, 0.19, 0.21, c],
-              [0.2, 0.2, 0.08, 0.2, 0.19, 0.21, c],
-              [0, 0.75, 0, 0.21, 0, 1.12, 0.06, 0.17, c],
+              ...seat(c, 0.92),
             ]
           : [
               [0, 0.32, 0, 0.31, 0.3, 0.31, c],
@@ -708,10 +750,9 @@ export function createCreature(parent, student, progress) {
               [0.2, 0.22, 0.07, 0.165, 0.2, 0.22, c],
               [0, 0.78, 0, 0.165, 0, 1.2, 0.04, 0.115, c],
             ],
-        { cell: 0.062, soft: 0.1, paint: coat(tones, (p, n) => n.z * 1.8 - 0.75 - Math.abs(p[0]) * 3.2 - Math.max(0, p[1] - 0.85) * 5) },
+        { cell: 0.062, soft: 0.1, paint: coat(tones, (p, n) => n.z * 1.8 - 0.75 - Math.abs(p[0]) * (cat ? 5 : 3.2) - Math.max(0, p[1] - 0.85) * 5) },
       );
-      head.position.set(0, cat ? 1.254 : 1.335, 0.108);
-      if (cat) head.scale.set(0.927, 0.934, 0.955);
+      head.position.set(0, cat ? 1.325 : 1.335, 0.108);
       if (has('bellyLines'))
         for (let i = 0; i < 3; i++) {
           const y = 0.62 - i * 0.13,
@@ -719,39 +760,36 @@ export function createCreature(parent, student, progress) {
             w = [0.09, 0.1, 0.1][i];
           tube(body, { c: '#ff9ccb', glow: 0.3 }, 0.015, [[-w, y, z - 0.055], [0, y + 0.03, z], [w, y, z - 0.055]], 7, 5);
         }
-      if (cat) for (const [x, l] of [[-0.09, 0.17], [0, 0.22], [0.09, 0.17]]) leaf(body, { c: ['#ffffff', '#ffe6f4'], glow: 0.2 }, [x * 0.6, 0.86, 0.21], [x, 0.86 - l, 0.31], 0.065, { steps: 3 });
+      if (cat) ruff(body, 0, 1.0, 0.045, 0.125, 0, 0.8);
     } else {
-      sculpt(
-        body,
-        [
-          [0, 0.4, -0.03, 0.4, 0.38, 0.37, c],
-          [0, 0.68, 0.02, 0.29, 0.32, 0.28, c],
-          [-0.27, 0.27, 0.05, 0.2, 0.24, 0.25, c],
-          [0.27, 0.27, 0.05, 0.2, 0.24, 0.25, c],
-          [-0.13, 0.62, 0.17, 0.1, -0.14, 0.1, 0.24, 0.085, c],
-          [0.13, 0.62, 0.17, 0.1, 0.14, 0.1, 0.24, 0.085, c],
-        ],
-        { cell: 0.062, soft: 0.09, paint: coat(tones, (p, n) => n.z * 1.8 - 0.8 - Math.abs(p[0]) * 3.6 - Math.max(0, 0.36 - p[1]) * 4) },
-      );
-      for (let i = 0; i < 7; i++) {
-        const a = (i / 6 - 0.5) * 1.7;
-        leaf(body, { c: ['#ffffff', '#ffe0f2'], glow: 0.2 }, [Math.sin(a) * 0.13, 0.86, 0.02 + Math.cos(a) * 0.2], [Math.sin(a) * 0.25, 0.62 + Math.abs(i - 3) * 0.02, 0.02 + Math.cos(a) * 0.36], 0.085, { steps: 3, face: [Math.sin(a), 0.2, Math.cos(a)] });
-      }
-      head.position.set(0, 1.155, 0.139);
+      // Seated upright on slim forelegs, like a small sphinx.
+      sculpt(body, seat(c, 1), { cell: 0.062, soft: 0.09, paint: coat(tones, (p, n) => n.z * 1.8 - 0.8 - Math.abs(p[0]) * 5) });
+      ruff(body, 0, 1.13, 0.045, 0.14, 0);
+      head.position.set(0, 1.47, 0.115);
+      head.scale.setScalar(1.04);
     }
-    if (cat) face(head, true, baby, has, blink);
+    if (cat) catFace(head, baby, has, blink);
     else dragonFace(head, baby, has, blink);
     if (has('collar') || has('catFinery')) {
-      const x = adult ? -0.57 : 0,
-        y = adult ? 1.0 : 0.86,
-        z = adult ? 0.075 : 0.05,
-        r = adult ? 0.292 : 0.285,
+      const x = adult ? -0.6 : 0,
+        y = adult ? 1.235 : 1.19,
+        z = adult ? 0.05 : 0.05,
+        r = adult ? 0.165 : 0.112,
         neck = adult ? neckJoint.children[0] : body;
-      ring(neck, { c: ['#5b3fb0', '#a98af0'], shine: 0.4 }, x, y, z, r, 0.042, 1, true, 8, 26);
-      for (let i = -3; i <= 3; i++) if (i) oval(neck, { c: gold, shine: 1 }, x + Math.sin(i * 0.36) * (r + 0.038), y, z + Math.cos(i * 0.36) * (r + 0.038), 0.024, 0.024, 0.024, 6);
-      const pendant = group(neck, x, y - 0.1, z + r + 0.05);
-      diamond(pendant, { c: gold, shine: 1 }, 0, 0, 0, 0.1, 0.14, 0.04);
-      diamond(pendant, { c: ['#ffbe4f', '#fff8d0'], glow: 0.5, shine: 1 }, 0, 0, 0.022, 0.064, 0.095, 0.04);
+      ring(neck, { c: ['#5b3fb0', '#a98af0'], shine: 0.4 }, x, y, z, r, 0.027, 1, true, 8, 26);
+      // The pendant hangs where she is facing.
+      const turn = adult ? -0.2 : 0,
+        at = (a, k) => [x + Math.sin(a + turn) * k, z + Math.cos(a + turn) * k];
+      for (let i = -3; i <= 3; i++) {
+        if (!i) continue;
+        const [bx, bz] = at(i * 0.42, r + 0.025);
+        oval(neck, { c: gold, shine: 1 }, bx, y, bz, 0.018, 0.018, 0.018, 6);
+      }
+      const [px, pz] = at(0, r + (adult ? 0.075 : 0.11)),
+        pendant = group(neck, px, y - 0.085, pz);
+      pendant.rotation.set(-0.12, turn, 0);
+      diamond(pendant, { c: gold, shine: 1 }, 0, 0, 0, 0.068, 0.1, 0.03);
+      diamond(pendant, { c: ['#ffbe4f', '#fff8d0'], glow: 0.5, shine: 1 }, 0, 0, 0.018, 0.044, 0.068, 0.03);
     }
     let limb, paw;
     for (const d of sides) {
@@ -764,34 +802,33 @@ export function createCreature(parent, student, progress) {
           true,
         );
         legs.push({ leg, phase: d * front, d });
-        const paint = coat(tones);
+        const paint = cat ? socks(tones, adult ? -0.3 : 0.02) : coat(tones);
         if (adult) {
           limb ??= sculpt(
             leg,
             [
-              [0, 0, 0, cat ? 0.13 : 0.085, 0.01, -0.22, 0, cat ? 0.09 : 0.074, c],
-              [0.01, -0.22, 0, cat ? 0.09 : 0.074, -0.035, -0.4, 0.01, cat ? 0.08 : 0.066, c],
-              [-0.09, -0.45, 0.02, cat ? 0.155 : 0.14, cat ? 0.085 : 0.07, cat ? 0.125 : 0.1, cat ? blend(c, tones.light, 0.6) : c],
+              [0, 0, 0, cat ? 0.105 : 0.085, 0.01, -0.22, 0, cat ? 0.07 : 0.074, c],
+              [0.01, -0.22, 0, cat ? 0.07 : 0.074, -0.035, -0.4, 0.01, cat ? 0.056 : 0.066, c],
+              [cat ? -0.08 : -0.09, cat ? -0.46 : -0.45, 0.02, cat ? 0.118 : 0.14, 0.07, cat ? 0.092 : 0.1, c],
             ],
             { cell: 0.06, soft: 0.05, paint },
           );
           if (limb.parent !== leg) solid(leg, limb.geometry, limb.userData.tint);
-          for (const z of cat ? [-0.055, 0.02, 0.095] : [-0.04, 0.02, 0.08])
-            if (cat) tube(leg, tones.line, 0.008, [[-0.215, -0.42, z], [-0.245, -0.455, z], [-0.235, -0.5, z]], 4, 4);
+          for (const z of cat ? [-0.012, 0.052] : [-0.04, 0.02, 0.08])
+            if (cat) tube(leg, tones.line, 0.008, [[-0.172, -0.425, z], [-0.199, -0.455, z], [-0.193, -0.5, z]], 4, 4);
             else sweep(leg, { c: ['#f0c79c', '#fffaf0'] }, [[-0.21, -0.45, z], [-0.285, -0.47, z], [-0.31, -0.52, z]], [0.024, 0.017, 0.002], 6, 2);
         } else {
-          if (baby) {
-            leg.position.x = (cat ? 0.179 : 0.234) * d;
-            leg.position.z = cat ? 0.278 : 0.139;
-          }
-          const foot = baby && cat ? blend(c, tones.light, 0.65) : cat ? blend(c, tones.light, 0.6) : c;
-          if (baby && cat) {
-            sculpt(leg, [[0, 0.34, -0.08, 0.1, -0.012 * d, 0.1, 0.0, 0.082, c], [-0.012 * d, 0.1, 0, 0.082, 0, -0.1, 0.03, 0.076, c], [0, -0.12, 0.09, 0.115, 0.08, 0.145, foot]], { cell: 0.055, soft: 0.05, paint });
+          leg.position.x = (cat ? 0.098 : 0.234) * d;
+          leg.position.z = cat ? 0.2 : 0.139;
+          if (cat) {
+            const up = baby ? 0.5 : 0.6;
+            sculpt(leg, [[0.012 * d, up, -0.1, 0.085, 0, 0.2, 0, 0.068, c], [0, 0.2, 0, 0.068, 0, -0.1, 0.01, 0.056, c], [0, -0.135, 0.06, 0.088, 0.068, 0.12, c]], { cell: 0.045, soft: 0.05, paint });
+            for (const toe of [-0.03, 0.03]) tube(leg, tones.line, 0.0065, [[toe, -0.09, 0.158], [toe, -0.115, 0.178], [toe, -0.16, 0.175]], 4, 4);
           } else {
-            paw ??= sculpt(leg, [[0, -0.1, 0.07, baby ? 0.155 : 0.17, 0.092, 0.17, foot], [0, -0.02, 0, 0.12, 0.09, 0.12, c]], { cell: 0.055, soft: 0.05, paint });
+            paw ??= sculpt(leg, [[0, -0.1, 0.07, 0.155, 0.092, 0.17, c], [0, -0.02, 0, 0.12, 0.09, 0.12, c]], { cell: 0.055, soft: 0.05, paint });
             if (paw.parent !== leg) solid(leg, paw.geometry, paw.userData.tint);
+            for (const toe of [-0.045, 0.045]) tube(leg, tones.line, 0.0085, [[toe, -0.06, 0.215], [toe, -0.09, 0.24], [toe, -0.14, 0.235]], 4, 4);
           }
-          for (const toe of [-0.045, 0.045]) tube(leg, tones.line, 0.0085, [[toe, -0.06, baby ? 0.215 : 0.225], [toe, -0.09, baby ? 0.24 : 0.25], [toe, -0.14, baby ? 0.235 : 0.245]], 4, 4);
         }
       }
       if (baby && !cat) {
@@ -800,7 +837,7 @@ export function createCreature(parent, student, progress) {
       }
     }
     if (has('hatchling') || has('catFinery') || has('dragonStar') || has('catStar') || has('kittenGem')) {
-      if (has('catStar')) spark(tail, 0.978, 0.72, 0.094, 0.13);
+      if (has('catStar')) spark(tail, 1.2, 1.2, 0.094, 0.13);
       else if (has('dragonStar')) spark(body, 1.11, 2.2, 0.018, 0.14);
       else spark(head, 0.738, 0.561, 0.261, 0.115);
       if (!has('kittenGem')) spark(head, -0.76, 0.52, 0.215, 0.12);

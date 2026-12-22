@@ -51,10 +51,10 @@ function shared(mesh, gap) {
   return total;
 }
 
-test('no two painted layers of the dragon share a plane, so her wings hold still', () => {
+for (const [name, student] of [['dragon', 'advanced'], ['cat', 'beginner']]) test('no two painted layers of the ' + name + ' share a plane, so her wings hold still', () => {
   for (const math of [2, 5, 6, 7, 10]) {
     const world = group();
-    createCreature(world, 'advanced', { math, english: 0, reading: 0 });
+    createCreature(world, student, { math, english: 0, reading: 0 });
     world.traverse((m) => {
       if (m.userData.baked) assert.ok(shared(m, 0.004) < 0.01, 'overlapping layers at stage ' + math);
     });

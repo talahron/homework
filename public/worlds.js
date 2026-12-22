@@ -378,14 +378,12 @@ function home(x,y,level,space,id){
 }
 
 // ---- Characters ---------------------------------------------------------------
-// Both friends keep one face from hatching to the last stage: large honey eyes,
-// a soft muzzle and rosy cheeks.
-const eye=(x,y,r,rim,look=0)=>E(x,y,n1(r*1.02),n1(r*1.2),rim)+E(x,y+r*.08,n1(r*.82),n1(r*1),'#e8953a')+E(x,y+r*.42,n1(r*.66),n1(r*.62),'#ffd36e')+E(x+look,y+r*.02,n1(r*.5),n1(r*.72),'#2b1a45')+C(x-r*.3+look*.5,y-r*.44,n1(r*.3),'#ffffff')+C(x+r*.3+look*.5,y+r*.42,n1(r*.14),'#ffffff');
-// The dragon's almond eye, as in the game. d points to the outer corner.
-const almond=(x,y,w,h,d,look=0)=>{const X=k=>n1(x+d*w*k),Y=k=>n1(y+h*k),lid='M'+X(-1)+' '+Y(.42)+'C'+X(-.7)+' '+Y(-1.1)+' '+X(.45)+' '+Y(-1.35)+' '+X(1)+' '+Y(-.3),line='#5a2352',c=x+look;
- return P(lid+'C'+X(.62)+' '+Y(1.02)+' '+X(-.4)+' '+Y(1.2)+' '+X(-1)+' '+Y(.42)+'Z','#fff8fd')+E(n1(c),Y(-.03),n1(h*.84),n1(h*.93),'#7a3a2c')+E(n1(c),Y(-.03),n1(h*.72),n1(h*.82),'#e08a35')+E(n1(c),Y(.34),n1(h*.56),n1(h*.44),'#ffd978')+E(n1(c),Y(-.03),n1(h*.36),n1(h*.52),'#34163f')+C(n1(c-h*.28),Y(-.38),n1(h*.22),'#ffffff')+C(n1(c+h*.3),Y(.3),n1(h*.1),'#ffffff')+
-  L(lid+'L'+X(1.4)+' '+Y(-.85),line,n1(h*.3))+L('M'+X(.68)+' '+Y(-.86)+'L'+X(1.02)+' '+Y(-1.5),line,n1(h*.2))+L('M'+X(-.8)+' '+Y(.62)+'C'+X(-.3)+' '+Y(1.12)+' '+X(.5)+' '+Y(1)+' '+X(.95)+' '+Y(-.1),'#a5508f',n1(h*.1))};
-const lash=(x,y,r,d,c)=>L('M'+n1(x-d*r*.95)+' '+n1(y-r*.72)+'Q'+n1(x-d*r*.1)+' '+n1(y-r*1.62)+' '+n1(x+d*r*1.02)+' '+n1(y-r*.55)+'M'+n1(x+d*r*.98)+' '+n1(y-r*.62)+'l'+n1(d*r*.42)+' '+n1(-r*.3)+'M'+n1(x+d*r*.72)+' '+n1(y-r*1.02)+'l'+n1(d*r*.34)+' '+n1(-r*.4),c,n1(r*.2));
+// Each friend keeps one face from hatching to the last stage.
+// Both friends have the game's almond eye. d points to the outer corner.
+const catEye={line:'#37307c',under:'#8583d2',ring:'#7a4a2a',honey:'#e7a23c',pupil:'#241a4a',slim:.33,tall:.6,thin:.74};
+const almond=(x,y,w,h,d,look=0,{line='#5a2352',under='#a5508f',ring='#7a3a2c',honey='#e08a35',pupil='#34163f',slim=.36,tall=.52,thin=1}={})=>{const X=k=>n1(x+d*w*k),Y=k=>n1(y+h*k),lid='M'+X(-1)+' '+Y(.42)+'C'+X(-.7)+' '+Y(-1.1)+' '+X(.45)+' '+Y(-1.35)+' '+X(1)+' '+Y(-.3),c=x+look;
+ return P(lid+'C'+X(.62)+' '+Y(1.02)+' '+X(-.4)+' '+Y(1.2)+' '+X(-1)+' '+Y(.42)+'Z','#fff8fd')+E(n1(c),Y(-.03),n1(h*.84),n1(h*.93),ring)+E(n1(c),Y(-.03),n1(h*.72),n1(h*.82),honey)+E(n1(c),Y(.34),n1(h*.56),n1(h*.44),'#ffd978')+E(n1(c),Y(-.03),n1(h*slim),n1(h*tall),pupil)+C(n1(c-h*.28),Y(-.38),n1(h*.22),'#ffffff')+C(n1(c+h*.3),Y(.3),n1(h*.1),'#ffffff')+
+  L(lid+'L'+X(1.4)+' '+Y(-.85),line,n1(h*.3*thin))+L('M'+X(.68)+' '+Y(-.86)+'L'+X(1.02)+' '+Y(-1.5),line,n1(h*.2*thin))+L('M'+X(-.8)+' '+Y(.62)+'C'+X(-.3)+' '+Y(1.12)+' '+X(.5)+' '+Y(1)+' '+X(.95)+' '+Y(-.1),under,n1(h*.1))};
 const gem=(x,y,r,a,b,c)=>P('M'+x+' '+n1(y-r*1.3)+'L'+n1(x+r)+' '+y+'L'+x+' '+n1(y+r*1.3)+'L'+n1(x-r)+' '+y+'Z',a)+P('M'+x+' '+n1(y-r*1.3)+'L'+x+' '+n1(y+r*.2)+'L'+n1(x-r)+' '+y+'Z',b)+P('M'+n1(x+r)+' '+y+'L'+x+' '+n1(y+r*1.3)+'L'+x+' '+n1(y+r*.2)+'Z',c);
 
 function magicEgg(x,y,space,crack,id){
@@ -466,60 +464,79 @@ function magicDragon(x,y,id,level=10){
  return G(x,y,level === 6 ? .77 : .88,q)
 }
 
-// Feathers: `n` blades from one shoulder, opening from angle a to b (degrees).
-const fan=(n,a,b,from,to,w,x=0,y=0)=>{let d='';for(let i=0;i<n;i++){const f=n>1?i/(n-1):0,t=(a+(b-a)*f)*PI/180,l=from+(to-from)*f,s=-sin(t),c=-cos(t),p=(u,v)=>n1(x+c*u*l-s*v)+' '+n1(y+s*u*l+c*v);d+='M'+x+' '+y+'Q'+p(.45,w)+' '+p(1,0)+'Q'+p(.6,-w)+' '+x+' '+y+'Z'}return d};
-const quills=(n,a,b,from,to,x=0,y=0)=>{let d='';for(let i=0;i<n;i++){const f=i/(n-1),t=(a+(b-a)*f)*PI/180,l=from+(to-from)*f;d+='M'+n1(x-cos(t)*l*.35)+' '+n1(y-sin(t)*l*.35)+'L'+n1(x-cos(t)*l*.86)+' '+n1(y-sin(t)*l*.86)}return d};
-// A cat's face around (0,0): shared by the kitten, the seated and the grown cat.
-function face(id,big){
- const r=big?10.4:9,ear=P('M-32 -8L-36 -52Q-18 -44 -7 -26Z',url('fur',id))+P('M-29 -14L-31.6 -42Q-19 -36 -12 -23Z',big?'#efb9d3':'#f7a6c6')+P('M-29 -14Q-24 -22 -18 -20L-22 -10Z','#ffffff','opacity=".5"');
- return ear+flip(ear)+P('M0 -32C-20 -32 -36 -18 -36 0C-36 8 -42 13 -40 15C-34 24 -18 30 0 30S34 24 40 15C42 13 36 8 36 0C36 -18 20 -32 0 -32Z',url('fur',id))+E(0,-24,14,5,'#ffffff','opacity=".25"')+
-  P('M0 -20Q-6 -26 -5 -34Q-1 -33 0 -37Q1 -33 5 -34Q6 -26 0 -20ZM-8 -25Q-13 -28 -12 -34Q-7 -33 -5 -28ZM8 -25Q13 -28 12 -34Q7 -33 5 -28Z','#ffffff')+
-  P('M-20 16Q-14 7 -4 9Q0 5 4 9Q14 7 20 16Q16 28 0 28Q-16 28 -20 16Z','#fff3fb')+E(-27,14,6,3.8,'#ff7fb0','opacity=".5"')+E(27,14,6,3.8,'#ff7fb0','opacity=".5"')+
-  eye(-16,-2,r,'#38346f',.8)+eye(16,-2,r,'#38346f',-.8)+lash(-16,-2,r,-1,'#38346f')+lash(16,-2,r,1,'#38346f')+L('M-25 -18Q-18 -23 -11 -19M25 -18Q18 -23 11 -19','#6a70c0',1.7)+
-  P('M-4 9.4Q0 7.6 4 9.4Q3 13 0 14.4Q-3 13 -4 9.4Z','#f0709f')+L('M0 14.4Q-3 20 -8 17.6M0 14.4Q3 20 8 17.6','#6a4f8f',1.6)+L('M-22 14L-40 9M-22 18L-41 18M-21 22L-38 27M22 14L40 9M22 18L41 18M21 22L38 27','#ffffff',1.2,'opacity=".9"')
+// A wing as in the game: an arm bent at the wrist, long flight feathers fanning
+// from it and two rows of coverts. It opens to the left; L is its size.
+function plumage(id,x,y,L_,turn=0){
+ const arm=t=>[x-L_*(.56*t*(1-t)+.82*t*t),y-L_*(1.06*t*(1-t)+.8*t*t)];
+ const row=(n,long,less,w,fill,line)=>{let q='';for(let i=n-1;i>=0;i--){const f=i/(n-1),[u,v]=arm(1-f*.86),a=1.02-f*1.42,l=(long-f*less)*L_,W=w*L_,c=-cos(a),k=-sin(a),at=(m,o)=>n1(u+c*m*l+k*o*W)+' '+n1(v+k*m*l-c*o*W);
+  q+=P('M'+at(0,0)+'C'+at(.4,1.1)+' '+at(.92,1.5)+' '+at(1,.35)+'C'+at(.96,-.7)+' '+at(.5,-1)+' '+at(0,0)+'Z',fill,'stroke="'+line+'" stroke-width=".8"')+(line==='#9aa0ec'&&i<6?L('M'+at(.42,.2)+'Q'+at(.7,.45)+' '+at(.92,.3),'#ffffff',n1(L_*.013),'opacity=".85"'):'')}return q};
+ return '<g transform="rotate('+turn+' '+x+' '+y+')">'+row(10,1.08,.36,.15,url('plume',id),'#9aa0ec')+row(8,.66,.2,.13,url('covert',id),'#a9b0f2')+row(7,.4,.12,.11,'#f3efff','#c3c6f8')+
+  L('M'+x+' '+y+'Q'+arm(.42).map(n1).join(' ')+' '+arm(.95).map(n1).join(' '),'#c9d2ff',n1(L_*.09))+L('M'+x+' '+(y-1)+'Q'+arm(.42).map(n1).join(' ')+' '+arm(.92).map(n1).join(' '),'#f1f2ff',n1(L_*.035))+'</g>'
 }
-const fur=id=>'<defs>'+rad('fur',id,['#dfe8ff',['#aab8f6',.5],'#7a7ed8'],.4,.22,.9)+lin('plume',id,['#fbd7f0',['#cfd2ff',.6],'#8f98ea'],0,0,.9,1)+'</defs>';
-const ruff=(x,y,s)=>G(x,y,s,P('M-19 -7Q-21 4 -13 9Q-12 14 -6 13Q-3 19 0 18Q3 19 6 13Q12 14 13 9Q21 4 19 -7Q0 3 -19 -7Z','#fff6fd')+L('M-9 1L-7 9M0 3V13M9 1L7 9','#f3c4e4',1.3));
-const brush=(d,tip)=>L(d,'#8f98ea',14)+L(d,'#b4c0fa',9)+tip;
-
+// The cat's face around (0,0): a small heart shape under tall ears, shared by
+// the kitten, the seated and the grown cat.
+function face(id,big){
+ const ear=P('M-26 -6C-31 -24 -33 -44 -30 -58C-18 -50 -8 -38 -5 -23Z',url('fur',id))+P('M-24.4 -13C-28 -28 -29 -40 -27.6 -50C-19 -43 -12 -34 -9 -23Z',big?'#efb9d3':'#f7a6c6')+P('M-22 -14Q-23 -26 -21.6 -35Q-17 -28 -15 -20ZM-18 -16Q-16 -25 -13.4 -30Q-11 -24 -11 -19Z','#fff6fc','opacity=".9"');
+ const lock=big?'':P('M-24 4Q-30 11 -38 12Q-31 16 -23 13ZM-20 11Q-25 18 -32 20.6Q-23 22 -15 17Z','#b9c5fb');
+ const whisker=L('M-9 13.6Q-22 9 -36 11M-9 15.4Q-22 14 -35 18.6M-8.6 17Q-19 19 -30 26','#ffffff',.9,'opacity=".9"');
+ return ear+flip(ear)+lock+flip(lock)+
+  P('M0 -27.4C-17 -27.4 -28.6 -17 -28.4 -2C-28.2 7.4 -22 12.6 -15.6 16.4C-11 22.6 -6 26 0 26S11 22.6 15.6 16.4C22 12.6 28.2 7.4 28.4 -2C28.6 -17 17 -27.4 0 -27.4Z',url('fur',id))+E(-8,-19,11,4.6,'#ffffff','transform="rotate(-16 -8 -19)" opacity=".28"')+
+  // Violet round the eyes, a slim blaze, a pearl muzzle and a breath of blush.
+  C(-14.4,-2.6,9.4,'#6f6bd0','opacity=".17"')+C(14.4,-2.6,9.4,'#6f6bd0','opacity=".17"')+P('M0 -14Q-2.6 -2 -5 7H5Q2.6 -2 0 -14Z','#fff3fb','opacity=".5"')+
+  P('M-11.6 14.4Q-9.6 8.6 -4 8.8Q0 6.4 4 8.8Q9.6 8.6 11.6 14.4Q8.6 24.8 0 25.4Q-8.6 24.8 -11.6 14.4Z','#fff3fb')+E(-19,9.4,5,3,'#ff7fb0','opacity=".42"')+E(19,9.4,5,3,'#ff7fb0','opacity=".42"')+
+  almond(-13,-1.4,10,8.8,-1,.7,catEye)+almond(13,-1.4,10,8.8,1,-.7,catEye)+L('M-20.6 -15.6Q-14.6 -20 -8 -17.4M20.6 -15.6Q14.6 -20 8 -17.4','#7577cf',1.2)+
+  P('M-3.2 9.4Q0 7.8 3.2 9.4Q2.6 12.2 0 13.4Q-2.6 12.2 -3.2 9.4Z','#ee6f9e')+L('M0 13.4V15.6M0 15.6Q-2.4 19 -6.8 16.8M0 15.6Q2.4 19 6.8 16.8','#6a4a92',1.2)+whisker+flip(whisker)+
+  // The forelock is swept up between the ears.
+  P('M-8 -25Q-14 -33 -10.6 -41Q-6 -37 -3 -27ZM8 -25Q14 -33 10.6 -41Q6 -37 3 -27Z','#e4e0ff')+P('M-1 -23C-8 -29 -7 -40 3.4 -46C2.6 -42 8 -38 6.4 -31Q5 -26 -1 -23Z','#ffffff')
+}
+const fur=id=>'<defs>'+rad('fur',id,['#dfe8ff',['#aab8f6',.5],'#7a7ed8'],.4,.22,.9)+lin('plume',id,['#fbd7f0',['#dcd8ff',.45],'#a3abf4'],0,0,.9,1)+lin('covert',id,['#f2f0ff','#b3bffa'],0,0,.9,1)+lin('brush',id,['#fff2fb',['#f9b4da',.45],['#d9a9e6',.75],'#a9b6f8'])+'</defs>';
+// The bib hangs in soft locks that gather to a point.
+const ruff=(x,y,s)=>G(x,y,s,P('M-12 -12Q-17 -5 -14 2Q-13 6 -10 6Q-10 12 -6 13Q-4 19 0 22Q4 19 6 13Q10 12 10 6Q13 6 14 2Q17 -5 12 -12Q0 -6 -12 -12Z','#fff8fe')+L('M-10 -4Q-9 1 -10 5M-5 -2Q-4 6 -6 12M5 -2Q4 6 6 12M10 -4Q9 1 10 5M0 2V10','#dcd3f6',1));
+// The tail: a dark edge, the coat and a pale upper light, then the brush.
+const tail=(d,w)=>L(d,'#7f86e0',w)+L(d,'#a9b6f8',n1(w*.7))+L(d,'#cdd6ff',n1(w*.2),'opacity=".7"');
+const brush=(id,x,y,s,tip='#ffffff')=>G(x,y,s,P('M-3.6 14C-10 7 -15 -4 -11 -17C-7 -29 7 -37 25 -32Q19 -29 20 -24Q15 -24 17 -17C18 -5 11 8 3.8 14Z',url('brush',id))+P('M-1 8C-9 -4 -7 -20 9 -29C2 -17 2 -4 2 9ZM5 7C5 -6 8 -17 16 -25C14 -12 12 -2 5 7Z',tip,'opacity=".55"'));
+const toes=(xs,y)=>L(xs.map(x=>'M'+x+' '+y+'v-2.6').join(''),'#7a7ed8',1.1);
+// Seated upright on slim forelegs, for the kitten and the seated cat.
+function seated(id,chest){
+ const haunch=P('M-9 -6C-23 -4 -30 11 -26 22Q-22 28.6 -4 28Z',url('fur',id))+E(-19.6,25.6,8.6,4,'#dfe2ff')+L('M-22 2Q-27 11 -24.6 20','#ffffff',1.6,'opacity=".3"');
+ const leg=P('M-11.4 -16C-13 2 -9.4 10 -10.6 20Q-14.4 28 -7 28.4Q-.8 28.4 -1.2 21Q-2 4 -.4 -14Z',url('fur',id))+P('M-10.4 14Q-6 11.6 -1.3 14Q-1 18 -1.2 21Q-.8 28.4 -7 28.4Q-14.4 28 -10.6 20Q-10.2 17 -10.4 14Z','#fbf9ff');
+ return haunch+flip(haunch)+P('M-7.6 -46C-7 -32 -15 -24 -14.6 -10C-14.4 4 -9 14 0 16S14.4 4 14.6 -10C15 -24 7 -32 7.6 -46Z',url('fur',id))+leg+flip(leg)+L('M0 -8V19','#8f98ea',.8,'opacity=".7"')+toes([-8.6,-5.2,5.2,8.6],27.6)+ruff(0,-20,chest)
+}
 function babyCat(x,y,id){
- const wing=P(fan(6,64,-14,60,40,8,-13,-14),'#9aa2ee')+P(fan(6,60,-10,56,37,6,-13,-14),url('plume',id))+P(fan(4,52,0,36,26,5.4,-12,-13),'#f1e9ff')+L(quills(6,60,-10,56,37,-13,-14),'#ffffff',1.1,'opacity=".8"');
- let q=fur(id)+E(0,25,52,9.5,url('shade',id))+
-  L('M12 14C36 22 58 10 55 -10C53 -20 45 -21 42 -15','#8f98ea',12)+L('M12 13C35 20 55 9 53 -9C52 -18 46 -18 43 -14','#b4c0fa',7.6)+P('M59 -13C62 -28 48 -34 39 -27Q42 -25 41 -21Q34 -20 35 -10Q41 -15 47 -11Q52 -5 57 -3Q60 -8 59 -13Z','#eed9ef')+P('M56 -14C57 -24 49 -29 43 -26Q48 -22 47 -15Q52 -12 56 -14Z','#f7a8d4')+
-  wing+flip(wing)+
-  P('M-13 -28C-18 -14 -25 -2 -24 12C-23 23 -12 26 0 26S23 23 24 12C25 -2 18 -14 13 -28Z',url('fur',id))+P('M-8 -24Q-12 -6 -8 12Q-4 22 0 23Q4 22 8 12Q12 -6 8 -24Q0 -16 -8 -24Z','#f6e8f2');
- const leg=P('M-15 -10C-18 2 -16 12 -17 19Q-20 26 -11 26.6Q-3 26.6 -3.4 20Q-3 6 -4 -6Z',url('fur',id))+E(-10.6,22.6,7.4,4.4,'#ffffff')+L('M-13.4 25v-2.4M-9.4 25.4v-2.4','#8f98ea',1.1);
- return G(x,y,1,q+leg+flip(leg)+ruff(0,-20,.72)+'<g transform="translate(0 -46) scale(.92)">'+face(id,true)+'</g>'+E(0,-48,0,0,'#e7be76'));
+ const wing=plumage(id,-7,-14,31,4);
+ return G(x,y,1,fur(id)+E(0,26,48,8.6,url('shade',id))+wing+flip(wing)+tail('M12 21C38 27 56 14 51 -6C48 -18 48 -24 51 -32',7.4)+brush(id,51,-38,.72,'#eed9ef')+
+  seated(id,.86)+'<g transform="translate(0 -54) scale(.96)">'+face(id,true)+'</g>'+E(0,-56,0,0,'#e7be76')+E(0,-20,0,0,'#f6e8f2'));
 }
 function cat(x,y,s,late,id){
  // Seated, with short feathers first and broad fans once they have grown.
- const wing=P(fan(8,74,-22,136,66,15,-20,-18),'#8f98ea')+P(fan(8,71,-18,129,61,11.4,-20,-18),url('plume',id))+P(fan(6,64,-8,84,44,10,-19,-17),'#c9ccff')+P(fan(5,58,-2,58,34,8.4,-18,-16),'#f1e9ff')+L(quills(8,71,-18,129,61,-20,-18),'#ffffff',1.7,'opacity=".85"');
- let p=fur(id)+E(4,31,76,13.5,url('shade',id));
+ const wing=plumage(id,-12,-22,late?68:71);
+ let p=fur(id)+E(4,33,72,12.4,url('shade',id));
  if(late)p+=C(0,-56,118,url('halo',id));
  p+=late?wing+flip(wing):G(0,-19,.61,wing+flip(wing));
- p+=L('M20 14C62 26 96 12 92 -14C90 -28 78 -30 74 -22','#8f98ea',17)+L('M20 12C60 23 92 10 89 -14C87 -25 79 -26 75 -20','#b4c0fa',11)+P('M99 -18C102 -40 82 -48 69 -38Q74 -34 72 -28Q62 -27 64 -12Q72 -20 80 -14Q88 -4 95 -2Q99 -10 99 -18Z','#f58fc4')+P('M95 -19C96 -34 84 -41 74 -36Q82 -31 81 -21Q88 -15 95 -19Z','#ffd3ec')+
-  P('M-20 -32C-26 -16 -38 -2 -36 14C-34 30 -18 32 0 32S34 30 36 14C38 -2 26 -16 20 -32Z',url('fur',id))+P('M-11 -26Q-17 -4 -12 14Q-6 28 0 28Q6 28 12 14Q17 -4 11 -26Q0 -16 -11 -26Z','#fff0fa','opacity=".92"');
- const paw=E(-14,27,13,7.4,'#8f98ea')+E(-14.4,25.4,12,6.4,'#f6f3ff')+L('M-19 28.6v-3.4M-14 29.4v-3.4M-9 28.6v-3.4','#7a7ed8',1.4);
- p+=paw+flip(paw)+ruff(0,-24,1)+'<g transform="translate(0 -60) scale(1.12)">'+face(id)+'</g>';
- if(late)p+=L('M-21 -27Q0 -13 21 -27','#7d6eaf',5)+L('M-14 -23.4h.1M-7 -20.8h.1M7 -20.8h.1M14 -23.4h.1','#ffe39a',2.4)+gem(0,-11,8,'#ffc24f','#fff0b0','#d98a34')+gem(0,-84,5.6,'#ffc24f','#fff0b0','#d98a34')+sparkle(-58,-104,.9,'#fff3c3')+sparkle(74,-104,.95,'#fff3c3')+sparkle(112,-48,.8,'#fff6d9');
+ p+=tail('M16 26C58 34 86 16 78 -12C73 -30 72 -38 77 -50',10.6)+brush(id,77,-59,1.08)+G(0,-2,1.24,seated(id,1));
+ if(late)p+=L('M-10.4 -46Q0 -39.6 10.4 -46','#7d6eaf',4.4)+L('M-7.4 -44h.1M-3 -42.8h.1M3 -42.8h.1M7.4 -44h.1','#ffe39a',1.9);
+ p+='<g transform="translate(0 -74) scale(1.08)">'+face(id)+'</g>';
+ if(late)p+=gem(0,-34,5.8,'#ffc24f','#fff0b0','#d98a34')+gem(0,-94,4.4,'#ffc24f','#fff0b0','#d98a34')+sparkle(-58,-114,.9,'#fff3c3')+sparkle(58,-122,.95,'#fff3c3')+sparkle(108,-58,.8,'#fff6d9');
  return G(x,y,s,p)
 }
 function matureCat(x,y,id,level=10){
- // Standing side-on with both fans raised behind the shoulders.
- let q=fur(id)+E(8,15,113,16.2,url('shade',id))+(level >= 10 ? C(6,-66,124,url('halo',id)) : '');
- const left=P(fan(9,72,-10,138,78,15,-22,-38),'#8f98ea')+P(fan(9,69,-7,131,72,11.4,-22,-38),url('plume',id))+P(fan(6,60,0,88,56,10,-20,-38),'#c9ccff')+P(fan(5,54,6,60,42,8.6,-19,-38),'#f1e9ff')+L(quills(9,69,-7,131,72,-22,-38),'#ffffff',1.8,'opacity=".85"');
- const right='<g transform="translate(34 0) scale(-1 1)">'+P(fan(8,76,14,134,76,15,-10,-38),'#8f98ea')+P(fan(8,73,17,127,70,11.4,-10,-38),url('plume',id))+P(fan(6,66,22,86,54,10,-10,-38),'#c9ccff')+P(fan(5,60,26,58,40,8.6,-10,-38),'#f1e9ff')+L(quills(8,73,17,127,70,-10,-38),'#ffffff',1.8,'opacity=".85"')+'</g>';
+ // Standing side-on on slender legs, both wings raised behind the shoulders.
+ let q=fur(id)+E(6,15,104,14.6,url('shade',id))+(level >= 10 ? C(6,-66,124,url('halo',id)) : '');
+ const left=plumage(id,-26,-50,70,4),right='<g transform="translate(6 0) scale(-1 1)">'+plumage(id,-14,-50,68,14)+'</g>';
  q+=level >= 7 ? left+right : '<g transform="translate(0 -10) scale(.72)">'+left+right+'</g>';
- q+=L('M52 -28C88 -14 118 -26 114 -52C112 -66 100 -68 96 -60','#8f98ea',17)+L('M52 -30C86 -17 113 -28 110 -52C108 -63 101 -64 97 -58','#b4c0fa',11)+P('M121 -56C124 -78 104 -86 91 -76Q96 -72 94 -66Q84 -65 86 -50Q94 -58 102 -52Q110 -42 117 -40Q121 -48 121 -56Z','#f58fc4')+P('M117 -57C118 -72 106 -79 96 -74Q104 -69 103 -59Q110 -53 117 -57Z','#ffd3ec')+
-  // Far legs, body, then the near legs.
-  P('M-26 -20L-24 6Q-30 13 -20 14H-6Q-4 4 -8 -18ZM40 -22L44 6Q38 13 48 14H60Q64 4 58 -20Z','#7a7ed8')+
-  P('M-46 -48C-30 -62 6 -56 34 -58C62 -58 72 -40 66 -20C60 -2 34 -2 8 -4C-20 -2 -44 -4 -50 -20Q-54 -36 -46 -48Z',url('fur',id))+P('M-10 -54Q20 -58 44 -54Q20 -50 -10 -54Z','#ffffff','opacity=".35"')+
-  P('M-50 -30C-52 -14 -46 -4 -50 5Q-56 14 -44 14.6H-30Q-24 8 -27 0C-22 -12 -24 -24 -28 -34ZM24 -34C12 -20 22 -6 20 4Q14 14 26 14.6H42Q48 8 46 0C62 -10 60 -32 48 -40Q34 -44 24 -34Z',url('fur',id))+
-  E(-40,10,12,5.4,'#f6f3ff')+E(32,10,12.6,5.4,'#f6f3ff')+E(-15,11,8,3.6,'#d5d6fa')+E(53,11,8,3.6,'#d5d6fa')+L('M-45 13.4v-3M-40 14v-3M-35 13.4v-3M27 13.4v-3M32 14v-3M37 13.4v-3','#7a7ed8',1.4);
- if(level >= 8) q+=L('M-8 -55q-4 12 4 22M8 -57q-4 14 5 25M24 -57q-3 12 4 20M52 -52q-6 8 -1 18','#e4d5f3',4);
- q+=ruff(-38,-40,1.06)+'<g transform="translate(-38 -72) scale(1.1)">'+face(id)+'</g>';
- if(level >= 9) q+=L('M-59 -39Q-38 -26 -17 -39','#8173b5',5.4)+L('M-52 -35h.1M-45 -32.6h.1M-31 -32.6h.1M-24 -35h.1','#ffe39a',2.5)+gem(-38,-23,8,'#ffc24f','#fff0b0','#d98a34');
- if(level >= 10) q+=gem(-38,-96,6.2,'#f8d58d','#fff3c0','#e2a04a')+sparkle(118,-104,.95,'#ffe9a0')+sparkle(-104,-136,.8,'#ffe9a0')+sparkle(28,-140,.7,'#ffe9a0');
+ q+=tail('M56 -42C88 -24 110 -36 106 -62C104 -78 102 -84 106 -96',11)+brush(id,106,-104,1.12)+
+  // Far legs in the shade, then neck, body and haunch as one line.
+  P('M-34 -34C-30 -18 -31 -8 -33 4Q-39 9 -37 14H-22Q-18 9 -21 3C-20 -10 -14 -20 -14 -34ZM42 -34C46 -20 50 -10 48 3Q43 9 45 14H60Q63 9 60 2C60 -10 64 -20 62 -36Z','#7f84de')+P('M-34 5Q-39 9 -37 14H-22Q-18 9 -21 3ZM48 4Q43 9 45 14H60Q63 9 60 2Z','#cfd3fb')+
+  P('M-51 -92C-52 -76 -62 -58 -58 -42C-54 -26 -38 -22 -20 -26C2 -31 20 -31 32 -24C46 -17 64 -22 66 -40C67 -56 54 -64 38 -61.6C20 -59 4 -57 -10 -59C-24 -62 -31 -76 -31 -92Z',url('fur',id))+P('M-14 -57Q14 -53 44 -60Q22 -49 -6 -52Z','#ffffff','opacity=".32"')+P('M-46 -26Q-20 -20 0 -29Q18 -32 32 -24Q12 -26 -4 -24Q-26 -18 -46 -26Z','#7a7ed8','opacity=".3"')+
+  P('M-57 -44C-56 -24 -50 -12 -53 2Q-60 8 -58 14H-41Q-36 9 -39.6 2C-38 -12 -33 -22 -31 -36ZM30 -46C20 -30 32 -18 35 -8Q38 -2 34 3Q28 9 30 14H48Q52 9 49 2C48 -10 64 -20 66 -38C62 -56 38 -60 30 -46Z',url('fur',id))+
+  P('M-53 -3Q-46 -5.4 -40.2 -3L-39.6 2Q-36 9 -41 14H-58Q-60 8 -53 2ZM36 -2Q42 -5 48.4 -3L49 2Q52 9 48 14H30Q28 9 34 3Q36.4 .6 36 -2Z','#fbf9ff')+toes([-53,-48.4,35,39.6],13.6)+L('M34 -48Q26 -34 34 -22','#ffffff',1.8,'opacity=".3"');
+ // Stripes follow the curve of the flank, tapered at both ends.
+ if(level >= 8) q+=P([-13,2,17,56].map(u=>'M'+u+' -57Q'+(u-3)+' -46 '+(u+5)+' -36Q'+(u+3)+' -47 '+u+' -57Z').join(''),'#e4d5f3','stroke="#e4d5f3" stroke-width="1.4"');
+ q+=ruff(-42,-50,1.3);
+ if(level >= 9) q+=L('M-53 -73.4Q-41 -66.6 -29 -73.4','#8173b5',4.8)+L('M-49.6 -71.2h.1M-45 -69.8h.1M-37 -69.8h.1M-32.4 -71.2h.1','#ffe39a',2);
+ q+='<g transform="translate(-41 -98) scale(1.08)">'+face(id)+'</g>';
+ if(level >= 9) q+=gem(-41,-60.4,6,'#ffc24f','#fff0b0','#d98a34');
+ if(level >= 10) q+=gem(-41,-118,4.8,'#f8d58d','#fff3c0','#e2a04a')+sparkle(126,-138,.95,'#ffe9a0')+sparkle(-112,-146,.8,'#ffe9a0')+sparkle(28,-152,.7,'#ffe9a0');
  return G(x,y,.88,q)
 }
 function creature(space,level,id){
