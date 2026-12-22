@@ -52,17 +52,22 @@ async function api(path, body) {
 // commands with the server instead of replaying them: one the server already
 // has was saved; one from an earlier day is dropped, never sent again.
 const PENDING_KEY='parent-commands';
-let memoryPending={};
+let memoryPending={}, durable=true;
 const inFlight=new Set();
+// Once a write to storage fails (disabled, full or private mode), the page
+// keeps pending commands in memory only: still safe within this page view,
+// but not across a reload, and the parent is told so.
 function readPending() {
+  if(!durable)return {...memoryPending};
   try {
     const stored=JSON.parse(localStorage.getItem(PENDING_KEY));
     return stored && typeof stored==='object' && !Array.isArray(stored) ? stored : {};
-  } catch { return {...memoryPending}; }
+  } catch { durable=false; return {...memoryPending}; }
 }
 function writePending(all) {
-  memoryPending=all;
-  try { localStorage.setItem(PENDING_KEY,JSON.stringify(all)); } catch { /* storage may be disabled */ }
+  memoryPending={...all};
+  if(!durable)return;
+  try { localStorage.setItem(PENDING_KEY,JSON.stringify(all)); } catch { durable=false; }
 }
 const newCommandId=()=>crypto.randomUUID?.() ??
   Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
@@ -117,6 +122,8 @@ function reconcile(data) {
     else waiting++;
   }
   writePending(all);
+  if(!durable && Object.keys(all).length)
+    return 'הדפדפן לא שומר פעולות שלא אושרו. אם טוענים את הדף מחדש, בדקו את הטבלה לפני לחיצה נוספת.';
   if(waiting)return 'פעולה קודמת עדיין לא אושרה. לחיצה נוספת תנסה שוב את אותה פעולה.';
   if(dropped)return 'פעולה קודמת מיום אחר לא אושרה ולא נשלחה שוב. בדקו את הטבלה ונסו שוב אם צריך.';
   if(saved)return 'פעולה קודמת נשמרה, גם אם לא התקבל עליה אישור. הטבלה מעודכנת.';

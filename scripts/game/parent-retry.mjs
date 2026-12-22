@@ -175,6 +175,38 @@ try {
   }
   assert.equal(manual('advanced', 'math'), 2);
   console.log('Two deliberate awards: passed');
+
+  // 7. Storage that reads but refuses writes (quota exceeded): the command
+  // stays in memory, the retry asks first and nothing is awarded twice.
+  // (Reproduced by Dot: before the fix the count went 1 → 2 with two IDs.)
+  const full = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  full.on('pageerror', (e) => errors.push(e.message));
+  const asked = [];
+  full.on('dialog', async (d) => {
+    asked.push(d.message());
+    await d.dismiss();
+  });
+  await full.addInitScript(() => {
+    const setItem = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (key === 'parent-commands') throw new DOMException('full', 'QuotaExceededError');
+      return setItem.call(this, key, value);
+    };
+  });
+  await open(full);
+  const ids = [];
+  full.on('request', (req) => req.url().endsWith('/manual-progress') && ids.push(req.postDataJSON().commandId));
+  await loseReply(full, 'parent/manual-progress');
+  await press(full, plus(full, 'beginner', 'reading'));
+  assert.equal(manual('beginner', 'reading'), 1);
+  assert.match(await message(full), /לא שומר/);
+  await plus(full, 'beginner', 'reading').click();
+  await full.waitForTimeout(300);
+  assert.equal(asked.length, 1, 'the retry asks before a second award');
+  assert.equal(manual('beginner', 'reading'), 1);
+  assert.equal(ids.length, 1);
+  await full.close();
+  console.log('Storage refusing writes: command kept in memory, no second award: passed');
   assert.deepEqual(errors, []);
   console.log('Parent retry checks passed');
 } catch (error) {
