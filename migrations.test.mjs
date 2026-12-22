@@ -167,8 +167,8 @@ for (const [label, totals] of [
     assert.deepEqual(dashboard.progress, totals);
     assert.deepEqual(await allProgress(db), totals);
     assert.deepEqual(await auditProgress(db), []);
-    // Raw totals above ten are kept; the table shows the visual cap and the extra.
-    assert.equal(dashboard.worldMax, 10);
+    // Raw totals above the cap are kept; the table shows the visual cap and the extra.
+    assert.equal(dashboard.worldMax, 20);
     // Pending work, rejection state and the old day's submission survive.
     assert.deepEqual(
       dashboard.reviews.map((r) => [r.student, r.day, r.version]),
@@ -180,7 +180,7 @@ for (const [label, totals] of [
     assert.deepEqual(child.answers, stored.math.map((q) => q.answer));
     const visit = await json(db, 'advanced', 'world?game=1');
     assert.deepEqual(visit.progress, totals.advanced);
-    assert.deepEqual(visit.visit, Object.fromEntries(Object.entries(totals.beginner).map(([k, v]) => [k, Math.min(10, v)])));
+    assert.deepEqual(visit.visit, Object.fromEntries(Object.entries(totals.beginner).map(([k, v]) => [k, Math.min(20, v)])));
     assert.deepEqual(visit.gifts.map((g) => [g.id, g.version]), [['advanced.crystals', 2], ['beginner.rose', 3]]);
     // Repeating initialization on a new isolate changes nothing.
     const stable = dump(sql);

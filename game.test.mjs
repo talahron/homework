@@ -9,6 +9,7 @@ import worker, { handleApi } from './app.mjs';
 import * as entry from './worker.mjs';
 import { approvalSchema } from './world.mjs';
 import { renderWorld } from './public/worlds.js';
+import { VISUAL_STAGE_CAP } from './public/progression.js';
 import { catalog, inventory, children, levels, subjects, flowerColor } from './public/game/catalog.js';
 import { decode, readWorld } from './public/game/progress.js';
 import { matrix } from './scripts/game/matrix.mjs';
@@ -29,8 +30,8 @@ test('catalog, generated matrix and deployment limits', () => {
     assert.deepEqual([...inventory(child, zero)], ['sky', 'island', child === 'beginner' ? 'orbit' : 'peaks', 'egg']);
     for (const subject of subjects) {
       const stages = new Set();
-      for (let n = 0; n <= 10; n++) stages.add([...inventory(child, { [subject]: n })].join('|'));
-      assert.equal(stages.size, 11);
+      for (let n = 0; n <= VISUAL_STAGE_CAP; n++) stages.add([...inventory(child, { [subject]: n })].join('|'));
+      assert.equal(stages.size, 21);
     }
   }
   const paths = readdirSync('./public', { recursive: true });
@@ -244,14 +245,23 @@ test('visual cap is independent of raw history and guest view only returns visua
   const { send, live, sql } = family();
   await send('beginner', 'today');
   const insert = sql.prepare('INSERT INTO world_approvals VALUES (?,?,?)');
-  for (let i = 1; i <= 14; i++) insert.run('beginner', '2026-11-' + String(i).padStart(2, '0'), 'english');
-  const raw = await (await send('beginner', 'world?game=1')).json();
-  assert.equal(raw.progress.english, 14);
-  assert.equal(decode(raw).islands.beginner.english, 10);
-  assert.equal(raw.progress.english, 14);
-  assert.equal((await live('advanced')).islands.beginner.english, 10);
-  assert.equal((await (await send('beginner', 'world')).json()).progress.english, 14);
-  assert.deepEqual(levels({ math: NaN, english: -1, reading: 11.22 }), { ...zero, reading: 10 });
+  const grow = (from, to) => {
+    for (let i = from; i <= to; i++) insert.run('beginner', '2026-11-' + String(i).padStart(2, '0'), 'english');
+  };
+  for (const [from, n, seen] of [
+    [1, 14, 14],
+    [15, 20, 20],
+    [21, 27, 20],
+  ]) {
+    grow(from, n);
+    const raw = await (await send('beginner', 'world?game=1')).json();
+    assert.equal(raw.progress.english, n);
+    assert.equal(decode(raw).islands.beginner.english, seen);
+    assert.equal(raw.progress.english, n);
+    assert.equal((await live('advanced')).islands.beginner.english, seen);
+    assert.equal((await (await send('beginner', 'world')).json()).progress.english, n);
+  }
+  assert.deepEqual(levels({ math: NaN, english: -1, reading: 11.22 }), { ...zero, reading: 11 });
   sql.close();
 });
 test('API errors and incomplete responses cannot become an empty world', async () => {

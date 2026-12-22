@@ -697,8 +697,12 @@ test('manual parent awards grow the same counters without creating or reviewing 
   assert.equal(repeated.grew,false);
   for(let i=0;i<7;i++)await json('parent','parent/manual-progress',body);
   assert.equal((await json('beginner','world?game=1')).progress.math,12);
-  assert.equal((await json('advanced','world?game=1')).visit.math,10);
-  assert.equal((await json('parent','parent',undefined,after)).progress.beginner.math,12);
+  assert.equal((await json('advanced','world?game=1')).visit.math,12);
+  // Raw awards are never capped. Only what the sister sees is.
+  for(let i=0;i<9;i++)await json('parent','parent/manual-progress',body);
+  assert.equal((await json('beginner','world?game=1')).progress.math,21);
+  assert.equal((await json('advanced','world?game=1')).visit.math,20);
+  assert.equal((await json('parent','parent',undefined,after)).progress.beginner.math,21);
   assert.equal(sqlite.prepare('SELECT COUNT(*) n FROM world_manual_progress').get().n,3);
   sqlite.close();
 });
