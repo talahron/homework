@@ -4,17 +4,23 @@ import { buildHome } from './home.js';
 import { buildGarden } from './garden.js';
 import { backdrop, clouds, haze, puff, skyTexture } from './scenery.js';
 import { batch, blade, blend, clamp, dice, group, halo, leaf, oval, pi, prism, rock, share, solid, tau, tube } from './shape.js';
-import { clearGround } from './places.js';
-import { rx, rz, origin } from './route.js';
+import { buildGrove } from './grove.js';
+import { clearGround, groveSites, landShape } from './places.js';
+import { rx, rz, origin, wideZ, walkZ } from './route.js';
 
 // The turf reaches a little past the walkable ellipse with an uneven lip. It
 // is narrow at both ends, where the bridge lands.
 const wobble = (a) =>
   0.016 * Math.sin(3 * a + 1) + 0.013 * Math.sin(7 * a + 2.2) + 0.009 * Math.sin(13 * a) + 0.005 * Math.sin(29 * a);
-export function rim(a) {
-  const dock = Math.abs(Math.sin(a)) < 0.2 ? 1 - Math.abs(Math.sin(a)) / 0.2 : 0;
-  const k = 1 + (1 - dock) * (0.018 + wobble(a));
-  return [Math.cos(a) * (rx + 0.32 * (1 - dock)) * k, Math.sin(a) * (rz + 0.4) * k];
+// Math 12 deepens the same outline; both docks keep their width and place.
+const deeper = wideZ / walkZ;
+function rimOf(wide) {
+  const deep = wide ? deeper : 1;
+  return (a) => {
+    const dock = Math.abs(Math.sin(a)) < 0.2 ? 1 - Math.abs(Math.sin(a)) / 0.2 : 0;
+    const k = 1 + (1 - dock) * (0.018 + wobble(a));
+    return [Math.cos(a) * (rx + 0.32 * (1 - dock)) * k, Math.sin(a) * (rz * deep + 0.4) * k];
+  };
 }
 
 // Paint light, mown bands and speckling into the ground itself. The zero level
@@ -27,19 +33,23 @@ const ground = {
   advanced: { light: '#d6efac', mid: '#9ad79c', edge: '#62b892', deep: '#3f9184', blades: ['#f1f7b4', '#c5eba2', '#5fb584', '#4aa283'] },
   beginner: { light: '#d3bcf6', mid: '#a98ae2', edge: '#7d62c6', deep: '#54409f', blades: ['#f0d2ff', '#c9a9f7', '#8266cf', '#77d4ea'] },
 };
-function meadowTexture(space) {
+function meadowTexture(space, wide) {
+  // The deeper ground is painted on a taller sheet at the same scale, so every
+  // crater stays under the same spot.
+  const deep = wide ? deeper : 1,
+    tall = 720 * deep;
   const c = document.createElement('canvas');
   c.width = 1024;
-  c.height = 576;
+  c.height = 576 * deep;
   const ctx = c.getContext('2d'),
     tones = ground[space ? 'beginner' : 'advanced'],
     random = dice(77);
   const X = (x) => (x / extent[0] / 2 + 0.5) * 1280,
-    Z = (z) => (z / extent[1] / 2 + 0.5) * 720;
+    Z = (z) => (z / (extent[1] * deep) / 2 + 0.5) * tall;
   haze(ctx, (ctx) => {
     ctx.scale(0.8, 0.8);
     ctx.fillStyle = tones.mid;
-    ctx.fillRect(0, 0, 1280, 720);
+    ctx.fillRect(0, 0, 1280, tall);
     // Sunlight falls across the middle, cool shade gathers at the edge.
     const g = ctx.createRadialGradient(0, 0, 0.1, 0, 0, 1);
     g.addColorStop(0, tones.light);
@@ -47,22 +57,22 @@ function meadowTexture(space) {
     g.addColorStop(0.8, tones.edge);
     g.addColorStop(1, tones.deep);
     ctx.save();
-    ctx.translate(600, 330);
-    ctx.scale(680, 400);
+    ctx.translate(600, 330 * deep);
+    ctx.scale(680, 400 * deep);
     ctx.fillStyle = g;
     ctx.fillRect(-1.2, -1.2, 2.4, 2.4);
     ctx.restore();
-    for (let i = 0; i < 64; i++) {
+    for (let i = 0; i < 64 * deep; i++) {
       const x = random() * 1280,
-        y = random() * 720;
+        y = random() * tall;
       puff(ctx, x, y, 40 + random() * 100, i % 3 ? tones.light : tones.edge, 0.24, 0.42, random() * 0.6 - 0.3);
     }
   });
-  // Everything below is laid out on a 1280 x 720 sheet.
+  // Everything below is laid out on a 1280 x 720 sheet (1080 when wide).
   ctx.scale(0.8, 0.8);
   if (space) {
     // Shallow craters with a lit lower lip, and patches of star dust.
-    for (const [x, z, r] of [[-3, -8.2, 1.5], [6.4, -4.3, 0.9], [-17, 3.1, 1.1], [1.9, 5, 0.75], [-9.6, 8.6, 1.2], [18.4, -0.9, 0.85], [-5.6, 4.6, 0.6], [9.3, 9.6, 1], [-1.5, -3.4, 0.55], [-17.6, -4.2, 0.8]]) {
+    for (const [x, z, r] of [[-3, -8.2, 1.5], [6.4, -4.3, 0.9], [-17, 3.1, 1.1], [1.9, 5, 0.75], [-9.6, 8.6, 1.2], [18.4, -0.9, 0.85], [-5.6, 4.6, 0.6], [9.3, 9.6, 1], [-1.5, -3.4, 0.55], [-17.6, -4.2, 0.8], ...(wide ? [[-13.6, -12.6, 1.3], [8.4, -15.8, 0.9], [-5.4, 15.4, 1.1], [6.2, 14.9, 1.3]] : [])]) {
       const w = (r / extent[0]) * 640,
         px = X(x),
         py = Z(z);
@@ -77,16 +87,16 @@ function meadowTexture(space) {
       }
       ctx.globalAlpha = 1;
     }
-    for (let i = 0; i < 12; i++) puff(ctx, random() * 1280, random() * 720, 60 + random() * 60, i % 2 ? '#8fe3f4' : '#ff9fd8', 0.2, 0.5);
+    for (let i = 0; i < 12; i++) puff(ctx, random() * 1280, random() * tall, 60 + random() * 60, i % 2 ? '#8fe3f4' : '#ff9fd8', 0.2, 0.5);
   }
   // Short brushed blades in loose clumps, one stroke per colour.
   ctx.lineCap = 'round';
   ctx.globalAlpha = 0.3;
   ctx.lineWidth = 2.4;
   const strokes = tones.blades.map(() => new Path2D());
-  for (let i = 0; i < 480; i++) {
+  for (let i = 0; i < 480 * deep; i++) {
     const x = random() * 1280,
-      y = random() * 720,
+      y = random() * tall,
       path = strokes[i % 4];
     for (let k = 0; k < 6; k++) {
       const dx = (random() - 0.5) * 40,
@@ -106,9 +116,11 @@ function meadowTexture(space) {
   map.anisotropy = 4;
   return map;
 }
-function meadow(world, space) {
-  const map = meadows.get(space) ?? meadowTexture(space);
-  meadows.set(space, map);
+function meadow(world, space, wide, rim) {
+  const key = space + '/' + wide,
+    map = meadows.get(key) ?? meadowTexture(space, wide),
+    depth = extent[1] * (wide ? deeper : 1);
+  meadows.set(key, map);
   const n = 128,
     pos = [0, 0.004, 0],
     uv = [0.5, 0.5],
@@ -116,7 +128,7 @@ function meadow(world, space) {
   for (let i = 0; i < n; i++) {
     const [x, z] = rim((i / n) * tau);
     pos.push(x, 0.004, z);
-    uv.push(x / extent[0] / 2 + 0.5, 0.5 - z / extent[1] / 2);
+    uv.push(x / extent[0] / 2 + 0.5, 0.5 - z / depth / 2);
     index.push(0, ((i + 1) % n) + 1, i + 1);
   }
   const geo = new T.BufferGeometry();
@@ -127,7 +139,7 @@ function meadow(world, space) {
   return map;
 }
 // The cliff: faceted columns that step inwards on ledges and end in a point.
-function cliff(world, n, seed, bands) {
+function cliff(world, n, seed, bands, rim) {
   const levels = [[-0.05, 0.975], [-0.9, 0.97], [-1.05, 1], [-2.5, 0.965], [-2.7, 0.9], [-4.4, 0.8], [-4.7, 0.73], [-6.6, 0.55], [-7.1, 0.47], [-10, 0.22], [-13.8, 0.012]];
   const random = dice(seed),
     columns = Array.from({ length: n }, (_, i) => ({
@@ -170,10 +182,61 @@ function cliff(world, n, seed, bands) {
   geo.userData.tones = tones;
   return solid(world, geo, { c: '#ffffff', plain: true });
 }
-function platform(world, space) {
+// A small round terrace beside the old rim, with its own turf and roots. Its
+// top lies a touch below the meadow, which covers the seam.
+function terrace(world, x, z, r, order, tones, bands) {
+  const n = 26,
+    pos = [],
+    skin = [],
+    index = [];
+  const levels = [[0.62, 0, 0], [0.93, 0, 0.35], [1.03, -0.03, 0.8], [1.045, -0.16, 1], [1.02, -0.5, 1.2], [0.9, -0.56, 2], [0.8, -1.2, 2.6], [0.52, -2.05, 3.6], [0.2, -3.05, 4.4], [0.02, -3.7, 5]];
+  const top = -0.012 - order * 0.006;
+  const tone = (f) => (f <= 0.35 ? blend(tones.mid, tones.light, 0.25 - f * 0.5) : f <= 1.2 ? blend(tones.edge, tones.deep, (f - 0.35) / 0.85) : blend(bands[Math.min(4, Math.floor(f) - 1)], bands[Math.min(5, Math.floor(f))], f % 1));
+  pos.push(x, top, z);
+  skin.push(...blend(tones.mid, tones.light, 0.45));
+  levels.forEach(([f, y, shade], k) => {
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * tau,
+        w = 1 + 0.035 * Math.sin(a * 3 + x) + 0.02 * Math.sin(a * 7 + z) + (k > 4 ? 0.06 * Math.sin(a * 5 + k + x) : 0);
+      const hang = k === 4 ? 0.16 * Math.sin(i * 1.9) : 0;
+      pos.push(x + Math.cos(a) * r * f * w, top + y * (k > 4 ? 0.7 + r * 0.16 : 1) + hang, z + Math.sin(a) * r * f * w);
+      skin.push(...tone(shade).map((c) => c + (k > 4 ? 0.035 * Math.sin(i * 2.7 + k) : 0)));
+      const j = (i + 1) % n;
+      if (!k) index.push(0, 1 + j, 1 + i);
+      else {
+        const u = 1 + (k - 1) * n,
+          v = 1 + k * n;
+        index.push(u + i, u + j, v + j, u + i, v + j, v + i);
+      }
+    }
+  });
+  const geo = new T.BufferGeometry();
+  geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
+  geo.setIndex(index);
+  geo.computeVertexNormals();
+  geo.userData.tones = skin;
+  solid(world, geo, { c: '#ffffff', plain: true });
+}
+// The new ground has its own quiet landmarks near the rim, away from every
+// garden site. They are scenery of the land itself, like its stones.
+const outcrops = [[-15.4, -11.2, 1.15], [-10.2, -14.6, 0.8], [-6.6, 16.1, 0.7], [-16.2, 10.6, 1], [9.3, -15.9, 0.7], [5.4, 16.4, 0.95], [8.8, 13.9, 0.55], [-13.2, -13, 0.6]];
+function landmarks(world, space, tones, bands) {
+  for (const [i, [x, z, s]] of outcrops.entries()) {
+    rock(world, [bands[3], bands[0]], x, s * 0.42, z, s * 1.05, s * 0.86, s * 0.8, i + 3);
+    rock(world, [bands[2], bands[0]], x + s * 0.95, s * 0.2, z + s * 0.25, s * 0.6, s * 0.46, s * 0.5, i + 9);
+    if (space)
+      for (const [dx, h, r] of [[-0.55, 1.5, 0.2], [-0.95, 0.9, 0.15], [0.25, 1.15, 0.16]])
+        prism(world, { c: [blend(i % 2 ? '#ff9ede' : '#6fe3f7', '#5b3fae', 0.45), blend(i % 2 ? '#ff9ede' : '#6fe3f7', '#ffffff', 0.45)], glow: 0.5, shine: 0.4 }, [x + dx * s, 0, z + 0.35 * s], [x + dx * s * 1.5, h * s, z + 0.4 * s], r * s, 5);
+    else {
+      oval(world, [tones.deep, tones.mid], x - s * 0.1, s * 1.05, z, s * 0.78, s * 0.3, s * 0.6, 12);
+      for (const [dx, dz, r] of [[-1.05, 0.3, 0.5], [-0.7, 0.62, 0.38], [0.5, 0.75, 0.34]]) oval(world, { c: [tones.deep, tones.light], sway: 0.02 }, x + dx * s, r * s * 0.62, z + dz * s, r * s, r * s * 0.86, r * s * 0.8, 10);
+    }
+  }
+}
+function platform(world, space, shape, rim) {
   const random = dice(space ? 31 : 17),
     tones = ground[space ? 'beginner' : 'advanced'];
-  const map = meadow(world, space);
+  const map = meadow(world, space, shape.wide, rim);
   // Turf rolls over the edge in scallops.
   const n = 168,
     pos = [],
@@ -212,13 +275,17 @@ function platform(world, space) {
   const bands = space
     ? ['#d3b5f5', '#b592e8', '#9270d2', '#7253b8', '#573d9d', '#43327f']
     : ['#ecd3c2', '#cdb5c6', '#aaa0cc', '#8a8ac0', '#6d78b0', '#58659f'];
-  cliff(world, 72, space ? 5 : 3, bands);
+  cliff(world, 72, space ? 5 : 3, bands, rim);
+  shape.shelves.forEach(([x, z, r], i) => terrace(world, x, z, r + 0.32, i, tones, bands));
+  if (shape.wide) landmarks(world, space, tones, bands);
+  const joined = (x, z) => shape.shelves.some(([u, v, r]) => Math.hypot(x - u, z - v) < r + 0.5);
   // Stones along the lip, outside the walkable ellipse and off the landings.
   for (let i = 0; i < 46; i++) {
     const a = random() * tau;
     if (Math.abs(Math.sin(a)) < 0.27 || (a > 0.72 && a < 1.12)) continue;
     const [x, z] = rim(a),
       s = 0.16 + random() ** 2 * 0.42;
+    if (joined(x, z)) continue;
     rock(world, space ? ['#8f79d2', '#e0cdfa'] : ['#8f8fb8', '#ece1dc'], x * 0.993, s * 0.18 - 0.05, z * 0.993, s * 1.25, s * 0.8, s, i);
   }
   // Loose blocks break from the cliff and float beside it.
@@ -277,7 +344,7 @@ function platform(world, space) {
       }
     }
   }
-  tufts(world, space, random);
+  tufts(world, space, random, rim, shape);
   const c = space ? ['#c79fe6', '#8f86e0', '#e6a6d4', '#7f79d0'] : ['#ffffff', '#ffe9e4', '#e3e6ff', '#fff4ea'];
   clouds(
     world,
@@ -313,12 +380,15 @@ function offPath(x, z) {
     }
   return true;
 }
-function tufts(world, space, random) {
+function tufts(world, space, random, rim, { wide }) {
   const pair = space
     ? [['#9a7fe0', '#f0d8ff'], ['#8f7fe0', '#b5f0ff'], ['#a583e2', '#ffc9ec']]
     : [['#69bd8b', '#dcf5a8'], ['#74c68f', '#f6fbbb'], ['#5fb78c', '#b9ea9f']];
   let made = 0;
-  for (let i = 0; made < 330 && i < 1500; i++) {
+  // The wider ground keeps its walkways and new garden plots free of grass.
+  const plots = wide ? Object.values(groveSites) : [];
+  const open = (x, z) => !plots.some(([u, v, r]) => Math.hypot(x - u, (z - v) * (r > 2.6 ? 1.5 : 1)) < r + 0.15);
+  for (let i = 0; made < (wide ? 450 : 330) && i < (wide ? 2400 : 1500); i++) {
     const a = random() * tau,
       near = i % 4 === 0,
       f = near ? 0.955 + random() * 0.05 : Math.sqrt(random()) * 0.95;
@@ -327,6 +397,7 @@ function tufts(world, space, random) {
       z = ez * f;
     if (Math.abs(z) < 2.1 && Math.abs(x) > 19) continue;
     if (!near && (!clearGround(x, z) || !offPath(x, z))) continue;
+    if (!open(x, z)) continue;
     made++;
     const n = 3 + Math.floor(random() * 3),
       tall = (near ? 0.42 : 0.3) + random() * 0.24;
@@ -338,14 +409,14 @@ function tufts(world, space, random) {
     }
   }
   // Pebbles, some with a pale face to the light.
-  for (let i = 0; i < 40; i++) {
+  for (let i = 0; i < (wide ? 56 : 40); i++) {
     const a = random() * tau,
       f = Math.sqrt(random()) * 0.94,
       [ex, ez] = rim(a),
       x = ex * f,
       z = ez * f,
       s = 0.06 + random() * 0.09;
-    if (!clearGround(x, z) || !offPath(x, z)) continue;
+    if (!clearGround(x, z) || !offPath(x, z) || !open(x, z)) continue;
     rock(world, space ? ['#8f77d6', '#efe0ff'] : ['#9a99b4', '#f6efe6'], x, s * 0.3, z, s * 1.4, s * 0.7, s, i, 0);
   }
 }
@@ -392,7 +463,7 @@ export function buildSky(scene, camera) {
 }
 
 // Pollen in the sun, or star dust over the moon meadow.
-function motes(world, space) {
+function motes(world, space, rim) {
   const random = dice(space ? 8 : 3);
   for (let i = 0; i < 34; i++) {
     const a = random() * tau,
@@ -417,12 +488,16 @@ export function buildIsland(scene, student, progress) {
   const world = group(scene),
     spots = [],
     animations = [];
-  const ctx = { world, space, theme: student, has: (id) => ids.has(id), spots, animations };
-  const grass = platform(world, space);
-  motes(world, space);
+  const has = (id) => ids.has(id),
+    shape = landShape(has),
+    rim = rimOf(shape.wide);
+  const ctx = { world, space, theme: student, has, spots, animations, shape, rim };
+  const grass = platform(world, space, shape, rim);
+  motes(world, space, rim);
   const house = buildHome(ctx);
   buildGarden(ctx);
+  const { rises } = buildGrove(ctx);
   batch(world, student, { ground: true });
   world.position.x = origin[student];
-  return { world, house, spots, animations, grass, ids, x: origin[student] };
+  return { world, space, house, spots, animations, grass, ids, shape, rises, x: origin[student] };
 }
