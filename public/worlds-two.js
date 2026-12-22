@@ -110,7 +110,7 @@ function scene(kit, student, given) {
 
   q += (english >= 4 ? item('path', road(space)) : '') + (r >= 11 ? item('trail', g.trail(space, id, english >= 4)) : '');
   q += layer('garden-back', back) + layer('home', home(english, space, id)) + layer('character', character) + layer('garden', front) + layer('character-two', companion + play);
-  return '<svg class="world-scene" viewBox="' + box.join(' ') + '" xmlns="http://www.w3.org/2000/svg" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="' + (space ? 'עולם החלל של החתול המכונף וארנבת הירח' : 'ממלכת ההרים של הדרקונית הסגולה ועוף החול') + '">' + q + '</svg>';
+  return '<svg class="world-scene" viewBox="' + box.join(' ') + '" xmlns="http://www.w3.org/2000/svg" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="' + (space ? 'עולם החלל של החתול המכונף' : 'ממלכת ההרים של הדרקונית הסגולה') + (math >= 11 ? (space ? ' וארנבת הירח' : ' והפניקסית') : '') + '">' + q + '</svg>';
 }
 
 /** The picture of one world. Stages 0-10 come unchanged from worlds.js. */

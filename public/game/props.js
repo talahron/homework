@@ -1,5 +1,5 @@
-import { crescent, heart, starShape } from './grove.js';
-import { batch, blend, box, cone, diamond, group, lathe, leaf, lit, oval, pi, prism, relief, ring, slab, sweep, tau, tube } from './shape.js';
+import { heart, starShape } from './grove.js';
+import { batch, blend, box, cone, group, lathe, leaf, lit, oval, pi, relief, ring, slab, sweep, tau, tube } from './shape.js';
 
 // Small things that companions hold, eat or wear. Everything is modelled at
 // the size of an indoor companion and baked into one mesh per group.

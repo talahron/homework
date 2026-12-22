@@ -1,6 +1,5 @@
 import { batch, box, clamp, cone, diamond, flat, group, oval, pi, ring, tube, vec } from './shape.js';
 import { flower } from './garden.js';
-import { calm } from './anatomy.js';
 import { ease } from './gestures.js';
 import { routines } from './routines.js';
 
@@ -161,6 +160,8 @@ function ripples(g) {
 }
 
 const makers = { pick: bouquet, read: story, drink: juice, sleep: dreams, swim: ripples, water: watering };
+// A bed that has moved to a new room is not the bed she is lying in.
+export const samePlace = (a, b) => (a.floor ?? 0) === (b.floor ?? 0) && Math.hypot(a.x - b.x, a.z - b.z) < 0.3;
 // The remainder of a turn, so that nobody unwinds when a dance ends.
 const wrap = (a) => a - 2 * pi * Math.round(a / (2 * pi));
 
@@ -341,11 +342,11 @@ export function activities(scene, pet, reduced, { space = false, camera, play = 
   }
   // After an island is rebuilt, keep an ongoing activity on the equivalent
   // new spot (same stable ID) without restarting it, or end it if the object
-  // no longer exists.
+  // no longer exists or now stands somewhere else.
   function retarget(land, t) {
     if (!active || !active.spot.id || active.spot.moving) return;
     const spot = land.spots.find((s) => s.id === active.spot.id);
-    if (!spot || !land.ids.has(spot.id)) return stop(t);
+    if (!spot || !land.ids.has(spot.id) || !samePlace(spot, active.spot)) return stop(t);
     active.spot = spot;
     active.point = vec(land.x + spot.x, spot.y, spot.z);
   }

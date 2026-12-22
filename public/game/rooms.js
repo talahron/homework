@@ -1,7 +1,7 @@
 import { crescent, heart, starShape } from './grove.js';
 import { glide, running } from './effects.js';
 import { flower, head } from './garden.js';
-import { blend, box, clamp, cone, diamond, dice, flat, glow, group, halo, lathe, leaf, lit, oval, pi, prism, relief, ring, shades, slab, solid, sweep, tau, tube } from './shape.js';
+import { blend, box, clamp, cone, diamond, dice, glow, group, halo, lathe, leaf, lit, oval, pi, prism, relief, ring, shades, slab, solid, sweep, tau, tube } from './shape.js';
 import { BufferGeometry, Float32BufferAttribute } from './three.js';
 
 // The home of stages 11–20. It only grows upwards, inside the plot that was

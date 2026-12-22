@@ -409,8 +409,7 @@ export function buildGrove({ world, space, has, spots, animations, theme }) {
         relief(g, lit(look.light[i % 3], 0.8), x * 1.07, y + 0.12, 0.04, starShape(k), 0.05, 0.012, 1);
       }
       for (const d of [-1, 1]) lathe(g, look.stone, [[0.42, 0], [0.38, 0.14], [0.22, 0.24], [0.16, 0.36]], 9, d * 1.95, 0, 0);
-      const boat = relief(seat, { c: ['#d5b45c', '#fff8d8'], glow: 0.32, shine: 0.3 }, 0, -2.42, -0.3, crescent(1.12, 0.36), 0.6, 0.1, 1);
-      boat.userData.tint.shine = 0.3;
+      relief(seat, { c: ['#d5b45c', '#fff8d8'], glow: 0.32, shine: 0.3 }, 0, -2.42, -0.3, crescent(1.12, 0.36), 0.6, 0.1, 1);
       oval(seat, { c: ['#7a63cf', '#cbb6ff'], glow: 0.15 }, 0, -3.06, 0.02, 0.62, 0.12, 0.34, 12);
       for (const d of [-1, 1]) tube(seat, look.rope, 0.025, [[d * 0.2, 0, 0], [d * 0.72, -1.25, 0], [d * 1.05, -2.42, 0]], 5, 4);
       halo(seat, '#ffeeb0', 0, -2.7, 0.3, 2.6, 0.3);
@@ -599,7 +598,7 @@ export function buildGrove({ world, space, has, spots, animations, theme }) {
           const [x, y, z] = pts[k];
           diamond(g, lit(look.light[(i + k) % 3], 0.95), x * 1.03, y + 0.05, z * 1.03, 0.09, 0.13, 0.09);
         }
-const b = a + pi / 8,
+        const b = a + pi / 8,
           x = Math.cos(b),
           z = Math.sin(b);
         leaf(g, { c: ['#7a69dc', '#e6dcff'], glow: 0.22 }, [x * 2.06, high + 0.06, z * 2.06], [x * 0.22, high + 1.58, z * 0.22], 0.36, { steps: 5, face: [x, 0.7, z], bow: [x * 0.86, 0.4, z * 0.86], shape: 0.9 });

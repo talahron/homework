@@ -3,7 +3,7 @@ import * as T from './three.js';
 import { children, other } from './catalog.js';
 import { buildIsland, buildSky } from './island.js';
 import { buildBridge } from './bridge.js';
-import { activities as createActivities, choice } from './activities.js';
+import { activities as createActivities, choice, samePlace } from './activities.js';
 import { aside, callNames, companion, createSecond, eggSpot, friendSpot, gap, hatched, hostess, pairs, tend, visitors, waiting, wear } from './companions.js';
 import { motion, wake } from './effects.js';
 import { ease as smooth, signature } from './gestures.js';
@@ -148,6 +148,7 @@ export function createGame(sendGift) {
     const island = buildIsland(scene, id, data.islands[id]);
     islands[id] = island;
     island.gate = island.spots.find((s) => s.id === 'gate');
+    island.beds = island.spots.filter((s) => s.kind === 'sleep');
     if (id !== data.player) residents = visitors(island, id, data.islands[id]);
     else if (island.ids.has('secondEgg')) island.spots.push(eggSpot());
   }
@@ -1083,7 +1084,11 @@ export function createGame(sendGift) {
       const score = dist(meeting, here) - meeting.radius - (inside ? 0 : 1.4);
       if (score < best) nearest = meeting;
     }
+    // Whoever lies in a bed is under its blanket.
+    const dreamer = active === 'sleep' ? activities.running.spot : null,
+      napper = friend()?.rest?.kind === 'sleep' ? friend().rest.spot : null;
     for (const island of Object.values(islands)) {
+      for (const s of island.beds) s.sleeper = s === dreamer || s === napper;
       if (!island.world.visible) continue;
       const player = { x: p.x - island.x, z: p.z };
       for (const animate of island.animations) animate(t, player);
@@ -1198,14 +1203,19 @@ export function createGame(sendGift) {
     }
     if (bridge && !old.gate !== !fresh.gate) raise();
     if (area === id) land = fresh;
-    for (const who of crew)
-      if (who.rest?.spot && side(who.p.x) === id) who.rest.spot = fresh.spots.find((s) => s.id === who.rest.spot.id) ?? null;
+    for (const who of crew) {
+      if (side(who.p.x) !== id) continue;
+      who.p.floor = Math.min(who.p.floor, (fresh.house?.plan.length ?? 1) - 1);
+      if (!who.rest?.spot) continue;
+      const spot = fresh.spots.find((s) => s.id === who.rest.spot.id);
+      if (spot && samePlace(spot, who.rest.spot)) who.rest.spot = spot;
+      else who.rest = null;
+    }
     if (engaged === id) activities.retarget(fresh, t);
     if (skyView && area === id) skyView = fresh.spots.find((s) => s.id === skyView.id) ?? null;
     const end = target?.at(-1);
     if (end?.spot && end.spot !== meeting && area === id) end.spot = fresh.spots.find((s) => s.id === end.spot.id);
     if (end?.upstairs && area === id) end.upstairs = fresh.spots.find((s) => s.id === end.upstairs.id);
-    if (area === id && p.floor && !fresh.ids.has('upper')) p.floor = 0;
     nearest = null;
   }
   function apply(next) {
