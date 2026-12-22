@@ -1,5 +1,5 @@
-import {renderWorld} from './worlds.js?v=4';
-import {baseStages} from './progression.js?v=1';
+import {renderWorld} from './worlds.js?v=5';
+import {CHAPTER_ONE_STAGES,visualStages} from './progression.js?v=2';
 // The offline English clips (~330 KB) are only needed on a child page with
 // English cards, and only when no local English voice is available. Load them
 // in the background after the page is drawn instead of before it.
@@ -284,6 +284,10 @@ function readingSection(form, reading, draftKey) {
   speak.onclick=()=>{reveal();speakQuestion(reading,status,clip,clipReady);};
   return {input,reveal};
 }
+// Stages 11-20 have artwork of their own. Only a world that has grown into it
+// downloads it, so the page of a younger world stays as light as before.
+const grown=stages=>Math.max(...Object.values(stages))>CHAPTER_ONE_STAGES;
+const drawGrownWorld=(student,stages)=>import('./worlds-two.js?v=1').then(art=>art.renderWorld(student,stages));
 const subjectNames={math:'חשבון',english:'אנגלית',reading:'שפה'};
 const worldParts={math:'character',english:'home',reading:'garden'};
 function worldSection(work,onRevision) {
@@ -299,19 +303,36 @@ function worldSection(work,onRevision) {
   const seenKey='world-seen:'+work.student;
   let previous;
   try {previous=JSON.parse(localStorage.getItem(seenKey));} catch {}
-  const update=progress=>{
-    // Chapter One art only ever receives the base stage (0–10).
-    const stages=baseStages(progress);
-    if(current && Object.keys(stages).every(k=>current[k]===stages[k])) return;
-    art.innerHTML=renderWorld(work.student,stages);
-    const before=current??previous;
+  const show=(picture,stages,before)=>{
+    art.innerHTML=picture;
+    art.classList.toggle('grown',grown(stages));
     if(before) for(const key of Object.keys(stages)) {
       if(stages[key]>Number(before[key]??0)) {
         art.querySelectorAll('[data-world-part^="'+worldParts[key]+'"]').forEach(layer=>layer.classList.add('world-reward'));
       }
     }
-    current=stages;
     try {localStorage.setItem(seenKey,JSON.stringify(stages));} catch {}
+  };
+  const update=progress=>{
+    const stages=visualStages(progress);
+    if(current && Object.keys(stages).every(k=>current[k]===stages[k])) return;
+    const before=current??previous;
+    current=stages;
+    if(!grown(stages)) {show(renderWorld(work.student,stages),stages,before);return;}
+    // The frame of the picture (a third storey makes it taller) is kept free, so
+    // that the page does not jump when it arrives.
+    if(!art.firstChild) art.style.aspectRatio=stages.english>=15?'684/556':'684/458';
+    drawGrownWorld(work.student,stages).then(picture=>{
+      if(current!==stages) return;
+      art.style.aspectRatio='';
+      show(picture,stages,before);
+    }).catch(()=>{
+      // Without a connection: the first chapter's picture, and a new try at the next check.
+      if(current!==stages) return;
+      current=null;
+      art.style.aspectRatio='';
+      if(!art.firstChild) art.innerHTML=renderWorld(work.student,stages);
+    });
   };
   update(work.progress);
   let checking=false;

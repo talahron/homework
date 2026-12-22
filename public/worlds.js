@@ -91,15 +91,16 @@ function peak(x,y,w,base,c,snow,turn){
 const cloud=(id,x,y,w,o)=>'<g opacity="'+o+'">'+[[-.36,.02,.2],[-.16,-.06,.28],[.08,-.09,.3],[.3,0,.24],[0,.03,.34]].map(([dx,dy,r])=>E(x+dx*w,y+dy*w,n1(r*w),n1(r*w*.62),url('puff',id))).join('')+'</g>';
 // The scenery never depends on progress, so it is composed once per world.
 const land={};
-function backdrop(space,roll){
+// `spot` moves the ringed planet, for a wider picture.
+function backdrop(space,roll,[px,py]=[98,55]){
  const id='~';
  let s='';
  if(space){
   s+='<g opacity=".8">'+[[120,190,210,58],[260,130,190,60],[400,96,200,56],[540,40,190,60],[600,190,200,70]].map(([x,y,a,b])=>E(x,y,a,b,url('mist',id),'transform="rotate(-24 '+x+' '+y+')"')).join('')+'</g>'+starfield(id,space,false);
   // The rose planet inside its rings, and the small aqua one.
   const ring=(from,sweep)=>[[60,3,'#ffd9ef',.6],[54,6.5,'#ffe7cf',.95],[46.5,3.4,'#f5b9b0',.85]].map(([r,w,c,o])=>L('M'+(-r)+' 0A'+r+' '+n1(r*.27)+' 0 0 '+sweep+' '+r+' 0',c,w,'opacity="'+o+'" stroke-linecap="butt"')).join('');
-  s+=C(98,55,62,url('mist',id),'opacity=".55"')+'<g transform="translate(98 55) rotate(-16)">'+ring(0,1)+'</g>'+C(98,55,33,url('rose',id))+
-   '<g transform="translate(98 55) rotate(-16)">'+L('M-28 -13Q-8 -8 27 -14','#fff0ea',4,'opacity=".45"')+L('M-32 -3Q0 4 32 -3','#d8709f',5,'opacity=".32"')+L('M-29 12Q0 18 28 11','#ffd9e0',3,'opacity=".4"')+E(-9,5.5,7,2.7,'#fff2e4','opacity=".65"')+ring(0,0)+'</g>'+
+  s+=C(px,py,62,url('mist',id),'opacity=".55"')+'<g transform="translate('+px+' '+py+') rotate(-16)">'+ring(0,1)+'</g>'+C(px,py,33,url('rose',id))+
+   '<g transform="translate('+px+' '+py+') rotate(-16)">'+L('M-28 -13Q-8 -8 27 -14','#fff0ea',4,'opacity=".45"')+L('M-32 -3Q0 4 32 -3','#d8709f',5,'opacity=".32"')+L('M-29 12Q0 18 28 11','#ffd9e0',3,'opacity=".4"')+E(-9,5.5,7,2.7,'#fff2e4','opacity=".65"')+ring(0,0)+'</g>'+
    C(549,65,42,url('iceA',id),'opacity=".5"')+C(549,65,20,url('aqua',id))+[[543,59,4],[556,66,3],[546,73,3.4],[557,55,1.8],[538,69,1.8]].map(([x,y,r])=>C(x,y,r,'#3f86b0','opacity=".42"')+E(x+.6,y+1,r*.8,r*.66,'#f2ffff','opacity=".32"')).join('');
   // Rolling dunes with craters and distant spires.
   for(const [x,yy,h] of [[24,211,17],[31,210,23],[372,208,20],[380,209,27],[388,210,16],[600,214,22],[608,214,15]]){const y=yy+13;s+=P('M'+(x-3)+' '+y+'l-.6 -'+n1(h*.62)+'l3.2 -'+n1(h*.38)+'l3.4 '+n1(h*.34)+'l.2 '+n1(h*.66)+'Z','#bdf3fb')+P('M'+n1(x-.4)+' '+(y-h)+'l3.4 '+n1(h*.34)+'l.2 '+n1(h*.66)+'h-3Z','#6d61cc','opacity=".6"')}
