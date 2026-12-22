@@ -32,9 +32,9 @@ ID | Child | Stage | Appearance and replacements | Action
 `lynx` | יובל | 6–10 | Standing, arched neck, long ivory-bellied body, four legs, angular ears and almond eyes, whiskers, curled pink-tipped tail. .88 scale. | —
 `foldedFans` | יובל | 6 | Two mature feathered wings scaled .72. | —
 `dragon` | שקד | 6–10 | Replaces baby including gem. Pink #f3c3df–d67fb7–995581, curved neck and snout, ivory pink belly, gold almond eyes, lashes, swept champagne horns, pink petal ears, four slim clawed legs, curled tail with veined leaf plume. | —
-`budWing` | שקד | 6 | One small rose membrane #ffe2ef–e0a4ce–b66aaf. Body .77 scale. | —
+`budWing` | שקד | 6 | One small rose scalloped membrane with a rounded mauve edge and visible wing ribs. Body .77 scale. | —
 `fans` | יובל | 7–10 | Two full pointed three-lobe feather wings with pearl veins. | fly
-`sails` | שקד | 7–10 | Two broad scalloped swept wings, pale ribs and leading highlight. Body .88 scale. | fly
+`sails` | שקד | 7–10 | Two balanced scalloped rose sails with raised mauve edges, three curved ribs and pale pink membranes. Body .88 scale. | fly
 `stripes` | יובל | 8–10 | Three curved flank stripes #e4d5f3. | —
 `mane` | שקד | 8–10 | Scalloped neck crest #e8a4cd. | —
 `collar` | יובל | 9–10 | Violet collar #8173b5 and gold pendant #f6d692. | —

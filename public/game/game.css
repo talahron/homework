@@ -41,7 +41,6 @@ main {
 }
 header,
 nav,
-.location,
 button,
 #actions,
 #joystick {
@@ -54,15 +53,13 @@ header {
   top: max(var(--pad), env(safe-area-inset-top));
   left: max(var(--pad), env(safe-area-inset-left));
   right: max(var(--pad), env(safe-area-inset-right));
-  justify-content: space-between;
-  gap: 8px;
+  justify-content: flex-end;
 }
 nav {
   gap: 9px;
   direction: rtl;
 }
 button,
-.location,
 #toast,
 #hint,
 .panel {
@@ -74,8 +71,7 @@ button,
     inset 0 1px 1px #fff2;
   backdrop-filter: blur(12px);
 }
-button,
-.location {
+button {
   min-height: 46px;
   min-width: 46px;
   font: inherit;
@@ -111,15 +107,6 @@ button:has(> svg:only-child),
 #camera,
 #audio {
   padding: 0;
-}
-.location {
-  font-size: 18px;
-  padding: 0 17px 0 19px;
-  background: #1619348a;
-}
-.location i {
-  display: flex;
-  color: #ffe4a2;
 }
 svg.icon {
   width: 23px;
@@ -336,8 +323,7 @@ svg.icon {
   :root {
     --pad: 12px;
   }
-  button,
-  .location {
+  button {
     min-width: 41px;
     min-height: 42px;
     font-size: 14px;
@@ -375,9 +361,6 @@ svg.icon {
   }
 }
 @media (max-width: 400px) {
-  .location {
-    padding: 0 9px;
-  }
   #actions button:not(#action) {
     width: 53px;
     height: 53px;
@@ -392,10 +375,6 @@ svg.icon {
   }
 }
 @media (max-width: 355px) {
-  .location i {
-    display: none;
-  }
-  .location,
   #travel {
     padding: 0 7px;
     font-size: 13px;

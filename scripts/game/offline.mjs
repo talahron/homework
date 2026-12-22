@@ -76,8 +76,9 @@ try {
   const fits = () =>
     phone.evaluate(
       () =>
-        document.querySelector('.location').getBoundingClientRect().left >=
-        document.querySelector('nav').getBoundingClientRect().right,
+        !document.querySelector('.location') &&
+        document.querySelector('nav').getBoundingClientRect().left >= 0 &&
+        document.querySelector('nav').getBoundingClientRect().right <= innerWidth,
     );
   assert(await fits());
   await phone.tap('#review');

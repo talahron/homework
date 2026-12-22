@@ -207,6 +207,33 @@ try {
   assert.equal(ids.length, 1);
   await full.close();
   console.log('Storage refusing writes: command kept in memory, no second award: passed');
+  // 8. Save settings in the real parent form and issue a new set on the
+  // same date. The currently open child view adopts it on the next poll.
+  const childPage = await browser.newPage({ viewport: { width: 360, height: 740 } });
+  childPage.on('pageerror', (e) => errors.push(e.message));
+  await childPage.goto(origin + '/#key=' + tokens.beginner);
+  await childPage.waitForSelector('input[aria-label="תשובה לתרגיל 1"]');
+  const originalCount = await childPage.locator('input[type=number]').count();
+  const settings = page.locator('details').filter({ has: page.getByText('הגדרות תרגול: יובל', { exact: true }) });
+  await settings.locator('summary').click();
+  await settings.getByLabel('מספר תרגילים', { exact: true }).fill('7');
+  await settings.getByLabel('מספר תמונות באנגלית', { exact: true }).fill('6');
+  await settings.locator('label').filter({ hasText: /^רמת הבנת הנקרא/ }).locator('select').selectOption('hard');
+  const saveSettings = page.waitForResponse((r) => r.url().endsWith('/api/parent/practice'));
+  await settings.getByRole('button', { name: 'שמירת הגדרות' }).click();
+  assert((await saveSettings).ok());
+  await settings.getByText('נשמר. לחצו על סט חדש כדי להחיל עכשיו, או המתינו למחר.', { exact: true }).waitFor();
+  assert.equal(await childPage.locator('input[type=number]').count(), originalCount);
+  answer = true;
+  const issueSet = page.waitForResponse((r) => r.url().endsWith('/api/new-set'));
+  await page.getByRole('button', { name: 'סט חדש ליובל' }).click();
+  assert((await issueSet).ok());
+  await childPage.bringToFront();
+  // The child stays open: a normal online/visibility refresh is not needed.
+  await childPage.waitForFunction(() => document.querySelectorAll('input[type=number]').length === 7, undefined, { timeout: 35000 });
+  assert.equal(await childPage.locator('.english-picture-button').count(), 6);
+  await childPage.close();
+  console.log('Saved parent settings take effect after issuing a new set on the same day: passed');
   assert.deepEqual(errors, []);
   console.log('Parent retry checks passed');
 } catch (error) {

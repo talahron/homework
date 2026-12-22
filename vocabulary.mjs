@@ -40,18 +40,37 @@ export function englishWords(day, count = DEFAULT_ENGLISH_WORDS, states = [], av
   const due=states.filter(s=>state.has(s.word_index) && s.last_seen<day && s.next_due<=day).sort(byDate);
   const unseen=vocabulary.map((_,word_index)=>({word_index})).filter(s=>!state.has(s.word_index));
   const upcoming=states.filter(s=>state.has(s.word_index) && s.last_seen<day && s.next_due>day).sort(byDate);
-  // Oldest overdue words have priority, regardless of how many cards the
-  // parent wants today. Any extra slots introduce previously unseen words.
-  // If the complete bank is known, use the nearest upcoming reviews.
-  // A deliberate parent refresh is different from reopening the same page:
-  // prefer the remaining due words, then new words, avoiding the prior set.
-  // Unpracticed words that were skipped remain due in the regular queue.
+  // Keep already practised cards on the ordinary daily set. A parent reset
+  // may choose a different set; avoid every card from the previous set first.
+  // Reserve roughly half the slots for new words, so a large review backlog
+  // cannot completely block vocabulary growth.
   const excluded=new Set(avoid);
-  const queue=excluded.size ? [...due,...unseen,...upcoming,...seenToday]
-    : [...seenToday,...due,...unseen,...upcoming];
-  const selected=[...queue.filter(s=>!excluded.has(s.word_index)),
-    ...queue.filter(s=>excluded.has(s.word_index))].slice(0,wanted)
-    .sort((a,b)=>a.word_index-b.word_index);
+  const introducedOn=s=>s.repetitions===1;
+  const lastDay=states.reduce((latest,s)=>s.last_seen>latest ? s.last_seen : latest,'');
+  const lastIntroduced=states.some(s=>s.last_seen===lastDay && introducedOn(s));
+  // One card cannot be split. After an introduction, prefer a due review;
+  // after a review, prefer an introduction when the bank still has new words.
+  const reviewTarget=wanted===1 ? Number(lastIntroduced) : Math.floor(wanted/2);
+  const selected=[], used=new Set();
+  const take=(pool,limit=Infinity)=>{
+    for(const s of pool) {
+      if(selected.length>=wanted || limit<=0)break;
+      if(used.has(s.word_index))continue;
+      selected.push(s);used.add(s.word_index);limit--;
+    }
+  };
+  if(!excluded.size)take(seenToday);
+  const seenReview=selected.filter(s=>!introducedOn(s)).length;
+  const seenNew=selected.length-seenReview;
+  const eligible=pool=>pool.filter(s=>!excluded.has(s.word_index));
+  const dueFirst=eligible(due), newFirst=eligible(unseen);
+  take(dueFirst,Math.max(0,reviewTarget-seenReview));
+  take(newFirst,Math.max(0,wanted-reviewTarget-seenNew));
+  // If either category is short, fill its unused slots from the other.
+  // Not-yet-due items are a fallback only after new/due choices.
+  take(dueFirst);take(newFirst);take(eligible(upcoming));take(eligible(seenToday));
+  take(due);take(unseen);take(upcoming);take(seenToday);
+  selected.sort((a,b)=>a.word_index-b.word_index);
   return selected.map(({word_index:index})=>{
     const [word,hebrew]=vocabulary[index];
     const previous=state.get(index);

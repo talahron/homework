@@ -8,9 +8,16 @@ const loadEnglishAudio=()=>englishLoad??=import('./english-audio.js')
   .then(module=>{englishClips=module.audioClips;return englishClips;})
   .catch(()=>{englishLoad=null;return null;});
 const readingAudioModules = {
-  easy:()=>import('./reading-audio-easy.js'),
-  medium:()=>import('./reading-audio-medium.js'),
-  hard:()=>import('./reading-audio-hard.js'),
+  legacy:{
+    easy:()=>import('./reading-audio-easy.js'),
+    medium:()=>import('./reading-audio-medium.js'),
+    hard:()=>import('./reading-audio-hard.js'),
+  },
+  adventure:{
+    easy:()=>import('./reading-audio-adventure-easy.js'),
+    medium:()=>import('./reading-audio-adventure-medium.js'),
+    hard:()=>import('./reading-audio-adventure-hard.js'),
+  },
 };
 const root = document.querySelector('#screen');
 const token = new URLSearchParams(location.hash.slice(1)).get('key');
@@ -144,9 +151,9 @@ let utterance;
 let speechSerial=0;
 const RECORDING_RATE=0.75;
 const DEVICE_VOICE_RATE=0.65;
-function slowRecording(clip) {
+function slowRecording(clip,rate=RECORDING_RATE) {
   const audio=new Audio('data:audio/mpeg;base64,'+clip);
-  audio.playbackRate=RECORDING_RATE;
+  audio.playbackRate=rate;
   audio.preservesPitch=true;
   return audio;
 }
@@ -208,7 +215,7 @@ function englishSection(form, words, practiced, onPractice) {
 }
 // Prefer a pre-rendered Hebrew question, with device voice as fallback.
 // Never access the microphone.
-function speakQuestion(reading, status, clip) {
+function speakQuestion(reading, status, clip, clipReady) {
   const serial=++speechSerial;
   if (playingAudio) { playingAudio.pause(); playingAudio=null; }
   const synth=window.speechSynthesis;
@@ -223,14 +230,21 @@ function speakQuestion(reading, status, clip) {
     utterance=new SpeechSynthesisUtterance(reading.question);
     utterance.voice=voice;
     utterance.lang=voice.lang;
-    utterance.rate=DEVICE_VOICE_RATE;
+    utterance.rate=0.6;
     utterance.onerror=fail;
     synth.speak(utterance);
   };
-  // Prefer a bundled clip: no external request, no device language setup.
-  if (!clip) { fallback(); return; }
-  playingAudio=slowRecording(clip);
-  playingAudio.play().catch(fallback);
+  // Prefer the prepared recording even if the first tap occurs while its
+  // static module is still loading, rather than immediately resorting to the
+  // device voice. Ignore a result superseded by another speaking action.
+  const play=recording=>{
+    if(serial!==speechSerial) return;
+    if(!recording) { fallback(); return; }
+    playingAudio=slowRecording(recording,reading.id.startsWith('adventure-')?0.8:0.72);
+    playingAudio.play().catch(fallback);
+  };
+  if(clip) play(clip); else clipReady.then(play);
+
 }
 function readingSection(form, reading, draftKey) {
   add('h2','שפה',form);
@@ -264,8 +278,10 @@ function readingSection(form, reading, draftKey) {
   else { question.hidden=true; row.hidden=true; }
   input.addEventListener('input',()=>{input.setCustomValidity('');writeDraft(draftKey,input.value);});
   let clip;
-  readingAudioModules[reading.level]?.().then(module=>{clip=module.readingAudio[reading.id];}).catch(()=>{});
-  speak.onclick=()=>{reveal();speakQuestion(reading,status,clip);};
+  const audioBank=reading.id.startsWith('adventure-')?'adventure':'legacy';
+  const clipReady=(readingAudioModules[audioBank][reading.level]?.() ?? Promise.resolve(null))
+    .then(module=>clip=module?.readingAudio[reading.id]).catch(()=>null);
+  speak.onclick=()=>{reveal();speakQuestion(reading,status,clip,clipReady);};
   return {input,reveal};
 }
 const subjectNames={math:'חשבון',english:'אנגלית',reading:'שפה'};
@@ -492,7 +508,7 @@ function practiceForm(container, catalog, initial) {
   status.setAttribute('role','status');
   let dirty=false;
   const update = (date, current) => {
-    from.textContent = 'השינויים יחולו מהסט של '+formatDay(date)+'. הסט של היום לא משתנה.';
+    from.textContent = 'השינויים יחולו בסט חדש או החל מ־'+formatDay(date)+'. הסט הקיים נשמר.';
     if (dirty || form.contains(document.activeElement)) return;
     count.value=current.count;
     englishCount.value=current.englishCount ?? 5;
@@ -516,7 +532,7 @@ function practiceForm(container, catalog, initial) {
       const result=await api('parent/practice',{student:initial.student,count:count.valueAsNumber,englishCount:englishCount.valueAsNumber,level:level.value,readingLevel:readingLevel.value,topics});
       dirty=false;
       update(result.from,result.plan);
-      status.textContent='נשמר. ההגדרות ייכנסו לתוקף ב-'+formatDay(result.from)+'.';
+      status.textContent='נשמר. לחצו על סט חדש כדי להחיל עכשיו, או המתינו למחר.';
     } catch(err) { status.textContent=err.message; }
     finally { controls.forEach(control=>{control.disabled=false;}); }
   });

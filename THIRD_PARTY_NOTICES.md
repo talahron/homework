@@ -340,3 +340,11 @@ SASPEECH (OpenSLR 134, https://www.openslr.org/134/) is licensed for
 non-commercial uses, subject to its terms. The family homework application is
 non-commercial. Copyright in the source dataset belongs to the Israeli Public
 Broadcast Corporation; neither IPBC nor the speaker endorses this application.
+
+The adventure-bank reading questions are synthesized offline with Piper TTS
+1.9.2 and the Hebrew Noa medium voice released by thewh1teagle:
+https://huggingface.co/thewh1teagle/piper-he-noa (CC BY 4.0,
+https://creativecommons.org/licenses/by/4.0/). The audio clips are generated
+from original question text, slowed for young readers; no model weights or
+training recordings are included. Legacy clips remain available for existing
+worksheet snapshots.

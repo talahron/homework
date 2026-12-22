@@ -68,10 +68,7 @@ export function inputs(canvas, doAction, tap, orbit, zoom) {
     moved = false;
   const keys = new Set(),
     joy = $('joystick');
-  for (const [i, el] of document.querySelectorAll('[data-icon]').entries()) {
-    if (!el.id) el.id = 'icon' + i;
-    button(el.id, el.dataset.icon);
-  }
+  for (const el of document.querySelectorAll('[data-icon]')) button(el.id, el.dataset.icon);
   const reset = () => {
     keys.clear();
     pointer = null;

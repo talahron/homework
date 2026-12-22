@@ -6,7 +6,7 @@ import {DatabaseSync} from 'node:sqlite';
 import {exercises,handleApi,israelDay,schema} from './app.mjs';
 import {renderWorld} from './public/worlds.js';
 import {READING_BANK} from './reading-bank.mjs';
-import {readingFor} from './reading.mjs';
+import {ADVENTURE_START_DAY,readingFor} from './reading.mjs';
 
 const tokens={beginner:'a'.repeat(64),advanced:'b'.repeat(64),parent:'c'.repeat(64)};
 const hashes=Object.fromEntries(Object.entries(tokens).map(([role,token])=>[createHash('sha256').update(token).digest('hex'),role]));
@@ -60,7 +60,7 @@ test('stable daily sets, access separation, grading and parent refresh',async()=
   sqlite.close();
 });
 
-test('parent practice plans change only the selected child, starting at midnight Israel time',async()=>{
+test('parent practice plans apply at the next new set or midnight, only for the selected child',async()=>{
   const {send,sqlite}=fixture();
   const json=async (...args)=>{
     const res=await send(...args);
@@ -96,7 +96,11 @@ test('parent practice plans change only the selected child, starting at midnight
   assert.equal(replaced.from,'2026-12-05');
   assert.deepEqual((await json('beginner','today',undefined,after)).questions,next.questions);
   await json('parent','new-set',{student:'beginner'},after);
-  assert.equal((await json('beginner','today',undefined,after)).total,6);
+  const refreshed=await json('beginner','today',undefined,after);
+  assert.equal(refreshed.total,2);
+  assert(refreshed.questions.every(q=>q.includes('+')));
+  assert.equal((await json('advanced','today',undefined,after)).total,4);
+  assert.deepEqual((await json('parent','parent',undefined,after)).reviews[0].math.map(q=>q.question),next.questions);
   const future=new Date('2026-12-05T22:01:00Z');
   const futureChild=await json('beginner','today',undefined,future);
   assert.equal(futureChild.total,2);
@@ -209,14 +213,34 @@ test('reading bank: unique IDs, complete content, distinct day-to-day within eac
     assert(bank.length>=20);
     const seen=new Set();
     for(let offset=0;offset<bank.length;offset++) {
-      const d=new Date(Date.UTC(2026,11,19+offset)).toISOString().slice(0,10);
+      const d=new Date(Date.parse(ADVENTURE_START_DAY+'T00:00:00Z')+offset*86400000).toISOString().slice(0,10);
       const item=readingFor(d,level);
-      assert(item.id && item.title && item.passage && item.question.endsWith('?') && item.answer);
+      assert(item.id===bank[offset].id && item.title && item.passage && item.question.endsWith('?') && item.answer);
       assert(!ids.has(item.id));ids.add(item.id);
       assert(!seen.has(item.passage));seen.add(item.passage);
     }
     assert.equal(seen.size,bank.length);
   }
+});
+
+test('adventure rollout leaves an existing worksheet and pending reading answer unchanged',async t=>{
+  const {send,sqlite}=fixture();
+  t.after(()=>sqlite.close());
+  const json=async(...args)=>{const r=await send(...args);assert.equal(r.status,200);return r.json();};
+  const start=new Date(ADVENTURE_START_DAY+'T08:00:00Z');
+  const oldDate=new Date(start.getTime()-86400000);
+  const previous=await json('beginner','today',undefined,oldDate);
+  assert(!previous.reading.id.startsWith('adventure-'));
+  await json('beginner','submit',{day:previous.day,version:previous.version,answers:[null,null,null],
+    englishPracticed:[],readingAnswer:'היא מצאה את החפץ בתיק.'},oldDate);
+  assert.equal((await json('beginner','today',undefined,oldDate)).reading.id,previous.reading.id);
+  const next=await json('beginner','today',undefined,start);
+  assert(next.reading.id.startsWith('adventure-'));
+  assert.notEqual(next.reading.passage,previous.reading.passage);
+  const review=(await json('parent','parent',undefined,start)).reviews.find(x=>x.day===previous.day);
+  assert.equal(review.reading.id,previous.reading.id);
+  assert.equal(review.reading.question,previous.reading.question);
+  assert.equal(review.reading.response,'היא מצאה את החפץ בתיק.');
 });
 
 test('parent approval grows each set once, then erases raw answers',async()=>{
@@ -366,7 +390,7 @@ test('review intervals advance only on a completed due review, including an idem
   const start=await json('beginner','today',undefined,now(0));
   const word=start.english[0].index;
   const row=()=>sqlite.prepare('SELECT repetitions,last_seen,next_due FROM english_progress WHERE student=? AND word_index=?').get('beginner',word);
-  await json('beginner','submit',{day:start.day,version:start.version,answers:exercises('beginner',start.day,start.version).map(q=>q[1]),readingAnswer:'תשובה'},now(0));
+  await json('beginner','submit',{day:start.day,version:start.version,answers:exercises('beginner',start.day,start.version).map(q=>q[1]),englishPracticed:[word],readingAnswer:'תשובה'},now(0));
   assert.equal(row().next_due,'2026-12-04');
   // Parent approval is an idempotent consistency check, not a second exposure.
   const p=await json('parent','parent',undefined,now(0));const pending=p.reviews[0];
@@ -375,20 +399,22 @@ test('review intervals advance only on a completed due review, including an idem
   for(const [offset,expectedReps,due] of [[1,2,'2026-12-07'],[4,3,'2026-12-14'],[11,4,'2026-12-28'],[25,5,'2027-01-27']]){
     const c=await json('beginner','today',undefined,now(offset));
     assert(c.english.some(w=>w.index===word&&w.review));
-    await json('beginner','submit',{day:c.day,version:c.version,answers:exercises('beginner',c.day,c.version).map(q=>q[1]),readingAnswer:'תשובה'},now(offset));
+    await json('beginner','submit',{day:c.day,version:c.version,answers:exercises('beginner',c.day,c.version).map(q=>q[1]),englishPracticed:[word],readingAnswer:'תשובה'},now(offset));
     assert.equal(row().repetitions,expectedReps);assert.equal(row().next_due,due);
   }
   sqlite.close();
 });
 
-test('word queue is capacity-limited, deterministic and prioritizes overdue words over unseen',async()=>{
+test('word queue is capacity-limited, deterministic and balances new words with oldest due reviews',async()=>{
   const {englishWords,vocabulary}=await import('./vocabulary.mjs');
   const states=[
     {word_index:3,repetitions:2,last_seen:'2026-12-01',next_due:'2026-12-04'},
     {word_index:8,repetitions:1,last_seen:'2026-12-01',next_due:'2026-12-02'},
     {word_index:4,repetitions:2,last_seen:'2026-12-03',next_due:'2026-12-06'}
   ];
-  assert.deepEqual(englishWords('2026-12-05',1,states).map(w=>w.index),[8]);
+  assert.deepEqual(englishWords('2026-12-05',1,states).map(w=>w.index),[0]); // most recent exposure was a review
+  const justIntroduced=[...states,{word_index:5,repetitions:1,last_seen:'2026-12-04',next_due:'2026-12-05'}];
+  assert.deepEqual(englishWords('2026-12-05',1,justIntroduced).map(w=>w.index),[8]); // alternate back to oldest due
   const ten=englishWords('2026-12-05',10,states);
   assert.equal(ten.length,10);assert.equal(new Set(ten.map(w=>w.index)).size,10);
   assert.deepEqual(ten.filter(w=>w.review).map(w=>w.index),[3,8]);
@@ -396,6 +422,67 @@ test('word queue is capacity-limited, deterministic and prioritizes overdue word
   assert.deepEqual(englishWords('2026-12-05',0,states),[]);
   const known=vocabulary.map((_,word_index)=>({word_index,repetitions:6,last_seen:'2026-12-04',next_due:'2027-01-04'}));
   const full=englishWords('2026-12-05',10,known);assert.equal(full.length,10);assert(full.every(w=>w.review));
+});
+
+test('a due backlog cannot crowd new words out of 2–10 slots; one-slot days alternate',async()=>{
+  const {englishWords}=await import('./vocabulary.mjs');
+  const old=Array.from({length:25},(_,word_index)=>({word_index,repetitions:2,last_seen:'2026-12-01',next_due:'2026-12-04'}));
+  for(let count=2;count<=10;count++){
+    const words=englishWords('2026-12-05',count,old);
+    assert.equal(words.length,count);
+    assert.equal(words.filter(w=>w.review).length,Math.floor(count/2));
+    assert.equal(words.filter(w=>!w.review).length,Math.ceil(count/2));
+    assert.deepEqual(words.filter(w=>w.review).map(w=>w.index),Array.from({length:Math.floor(count/2)},(_,i)=>i));
+  }
+  let states=old;
+  const first=englishWords('2026-12-05',1,states)[0];
+  assert.equal(first.review,false);
+  states=[...states,{word_index:first.index,repetitions:1,last_seen:'2026-12-05',next_due:'2026-12-06'}];
+  const second=englishWords('2026-12-06',1,states)[0];
+  assert.equal(second.review,true);
+  states=states.map(s=>s.word_index===second.index?{...s,repetitions:3,last_seen:'2026-12-06',next_due:'2026-12-13'}:s);
+  assert.equal(englishWords('2026-12-07',1,states)[0].review,false);
+  const previous=englishWords('2026-12-05',5,old);
+  const refreshed=englishWords('2026-12-05',5,old,previous.map(w=>w.index));
+  assert.equal(refreshed.filter(w=>w.review).length,2);
+  assert(refreshed.every(w=>!previous.some(p=>p.index===w.index)));
+});
+
+test('new set adopts math, English and reading settings atomically and retains the prior submission',async t=>{
+  const {send,sqlite}=fixture();
+  t.after(()=>sqlite.close());
+  const json=async(...args)=>{const r=await send(...args);assert.equal(r.status,200);return r.json();};
+  const child=await json('beginner','today');
+  const sibling=await json('advanced','today');
+  const submitted=await json('beginner','submit',{day:child.day,version:child.version,answers:[1,null,null],englishPracticed:[child.english[0].index]});
+  const original=sqlite.prepare('SELECT details FROM daily WHERE student=? AND day=? AND version=?').get('beginner',child.day,child.version).details;
+  const plan={student:'beginner',count:7,level:'hard',topics:['multiplication'],englishCount:10,readingLevel:'hard'};
+  await json('parent','parent/practice',plan);
+  assert.deepEqual((await json('beginner','today')).questions,child.questions);
+  const command={student:'beginner',commandId:'new-set-settings-test-1',expectedVersion:child.version};
+  const issued=await json('parent','new-set',command);
+  assert.equal(issued.applied,true);
+  const refreshed=await json('beginner','today');
+  assert.equal(refreshed.total,7);
+  assert(refreshed.questions.every(q=>q.includes('×')));
+  assert.equal(refreshed.english.length,10);
+  assert.equal(refreshed.reading.level,'hard');
+  assert.deepEqual(await json('beginner','today'),refreshed);
+  assert.deepEqual(await json('advanced','today'),sibling);
+  assert.equal(sqlite.prepare('SELECT details FROM daily WHERE student=? AND day=? AND version=?').get('beginner',child.day,child.version).details,original);
+  const review=(await json('parent','parent')).reviews.find(r=>r.submitted===submitted.submitted);
+  assert.equal(review.answered,1);
+  // Saving again and retrying the original request cannot activate another plan.
+  await json('parent','parent/practice',{...plan,count:2,englishCount:0,readingLevel:'easy',topics:['addition']});
+  assert.equal((await json('parent','new-set',command)).applied,false);
+  assert.deepEqual(await json('beginner','today'),refreshed);
+  assert.equal((await send('parent','new-set',{student:'beginner',commandId:'stale-settings-command',expectedVersion:child.version})).status,409);
+  assert.deepEqual(await json('beginner','today'),refreshed);
+  await json('parent','new-set',{student:'beginner',commandId:'new-set-settings-test-2',expectedVersion:refreshed.version});
+  const latest=await json('beginner','today');
+  assert.equal(latest.total,2);
+  assert.equal(latest.english.length,0);
+  assert.equal(latest.reading.level,'easy');
 });
 
 test('explicit parent refresh changes all three sections without advancing review or world progress',async()=>{

@@ -327,21 +327,22 @@ function face(head, cat, baby, c, has, blink) {
   }
 }
 function wings(g, cat, baby, adult, has) {
-  const joints = [];
+  const joints = [], bud = has('budWing');
   for (const d of sides) {
-    if (has('budWing') && d === 1) continue;
-    // The single juvenile wing lies on the near shoulder. Baby membranes
-    // spread below the ear fins so the two silhouettes remain distinct.
-    const joint = has('budWing')
-      ? group(g, -0.08, 0.783, 0.402, true)
-      : group(g, d * (adult ? 0.258 : 0.187), adult ? 0.85 : baby ? 0.624 : 0.67, -0.17, true);
+    if (bud && d === 1) continue;
+    // The cat retains its original shoulder feathers. The dragon's long
+    // body runs along X, so its wings attach on opposite sides of the spine
+    // (Z) and sweep back toward the tail instead of crossing the neck.
+    const joint = cat
+      ? group(g, d * (adult ? 0.258 : 0.187), adult ? 0.85 : baby ? 0.624 : 0.67, -0.17, true)
+      : group(g, bud ? 0.08 : 0.06, adult ? 0.82 : baby ? 0.624 : 0.67, -d * (adult ? 0.27 : 0.19), true);
     joints.push({ joint, d });
-    const k = has('shortFeathers') ? 0.61 : has('foldedFans') ? 0.72 : has('budWing') ? 0.56 : baby ? 0.595 : 1;
-    joint.scale.set(k * (adult && d === -1 ? 1.29 : 1), k, k);
+    const k = has('shortFeathers') ? 0.61 : has('foldedFans') ? 0.72 : bud ? 0.64 : baby ? 0.595 : 1;
+    joint.scale.set(k * (cat && adult && d === -1 ? 1.29 : 1), k, k);
     const wing = group(joint);
-    if (d < 0) wing.rotation.y = pi;
-    const vein = baby ? (cat ? '#ede8ff' : '#fff0f6') : cat ? '#f0eaff' : '#f5deec';
+    wing.rotation.y = cat ? (d < 0 ? pi : 0) : d * 0.78;
     if (cat) {
+      const vein = baby ? '#ede8ff' : '#f0eaff';
       const feathers = 3;
       for (let i = feathers - 1; i >= 0; i--) {
         const x = 1.39 - i * i * 0.11,
@@ -369,40 +370,43 @@ function wings(g, cat, baby, adult, has) {
         ]);
       }
     } else {
-      relief(
-        wing,
-        baby ? '#edb8d9' : '#e0a4ce',
-        0,
-        0,
-        0,
-        [
-          [0, 0],
-          [0.48, 1.14, 1.377, 1.437],
-          [1.14, 1.12, 1.197, 0.819],
-          [0.89, 0.927, 0.821, 0.485],
-          [0.58, 0.642, 0.462, 0.213],
-          [0.159, 0.342, 0, -0.084],
-        ],
-        0.054,
-        0.02,
-      );
-      const end = baby ? 2 : has('budWing') ? 1 : 3;
-      for (const [x, y] of [
-        [1.377, 1.437],
-        [1.197, 0.819],
-        [0.821, 0.485],
-      ].slice(0, end))
-        tube(wing, vein, 0.017, [
-          [0.037, 0.029, 0.062 * d],
-          [0.52, y * 0.72, 0.062 * d],
-          [x, y, 0.062 * d],
-        ]);
-      if (end === 3)
-        tube(wing, '#ffd8ed', 0.024, [
-          [0, 0.047, 0],
-          [0.596, 0.939, 0],
-          [1.383, 1.455, 0],
-        ]);
+      // A dragon wing has a raised leading edge, three long fingers and
+      // softly scalloped membranes between them. Keep the same pivot and
+      // animated joint while making the silhouette read from both sides.
+      const rim = baby ? '#c587b4' : '#b176a7';
+      const membrane = baby ? '#f5c6df' : '#f1b8d8';
+      const outline = [
+        [0, -0.04],
+        [0.13, 0.6, 0.48, 0.99],
+        [0.91, 1.49, 1.51, 1.43],
+        [1.22, 1.1, 1.36, 0.62],
+        [1.03, 0.91, 0.89, 0.19],
+        [0.65, 0.44, 0.45, -0.03],
+        [0.24, 0.17, 0, -0.04],
+      ];
+      relief(wing, rim, 0, 0, 0, outline, 0.055, 0.026);
+      // Inset membrane: a raised rounded edge surrounds the pale pink sail.
+      relief(wing, membrane, 0.035, 0.027, 0, [
+        [0, 0], [0.18, 0.57, 0.48, 0.92],
+        [0.86, 1.38, 1.39, 1.37],
+        [1.13, 1.07, 1.23, 0.7],
+        [0.98, 0.91, 0.84, 0.27],
+        [0.61, 0.45, 0.40, 0.065],
+        [0.23, 0.23, 0, 0],
+      ], 0.074, 0.012);
+      const fingers = [
+        [[0.038, 0.045], [0.47, 0.89], [0.98, 1.29], [1.49, 1.43]],
+        [[0.038, 0.045], [0.58, 0.54], [1.04, 0.83], [1.36, 0.62]],
+        [[0.038, 0.045], [0.45, 0.34], [0.69, 0.44], [0.89, 0.19]],
+      ];
+      for (const path of fingers) {
+        // The rays are visible whichever way the character turns.
+        for (const face of [-1, 1]) {
+          tube(wing, rim, 0.018, path.map(([x, y]) => [x, y, face * 0.049]), 12, 6);
+        }
+      }
+      oval(wing, baby ? '#ffe1ed' : '#f5cee5', 0.075, 0.07, 0, 0.095, 0.13, 0.07, 12);
+
     }
   }
   return joints;
@@ -725,15 +729,24 @@ export function createCreature(parent, student, progress) {
       leg.rotation.z = adult ? -d * 1.278 * sleep + (sit - sleep) * (d === 1 ? -1.41 : 0.238) : 0;
     }
     for (const { joint, d } of joints) {
-      joint.rotation.y =
-        d *
-        (sit * 0.81 + (1 - sit) * (inside ? 0.665 : 0.26 + Math.sin(t * (fly ? 10 : 2.7)) * (fly ? 0.85 : 0.18)));
-      joint.rotation.z =
-        d *
-        (-sleep * 1.062 -
-          (sit - sleep) * 0.489 +
-          (1 - sit) * (fly ? 0.05 : has('budWing') ? -0.25 : baby ? -0.236 : -0.069) +
-          Math.sin(t * (fly ? 10 : 2.7)) * (fly ? 0.502 : 0.053));
+      if (!cat) {
+        const wave = Math.sin(t * (fly ? 10 : 2.7));
+        // Fold toward the back inside the house, flap around the dragon's
+        // spine when flying, and keep a small resting motion.
+        joint.rotation.y = d * (inside ? -0.53 : -sit * 0.43 + wave * (fly ? 0.19 : 0.07));
+        joint.rotation.x =
+          -d * (sleep * 0.91 + (sit - sleep) * 0.46 + (1 - sit) * (fly ? wave * 0.62 : -0.09 + wave * 0.045));
+      } else {
+        joint.rotation.y =
+          d *
+          (sit * 0.81 + (1 - sit) * (inside ? 0.665 : 0.26 + Math.sin(t * (fly ? 10 : 2.7)) * (fly ? 0.85 : 0.18)));
+        joint.rotation.z =
+          d *
+          (-sleep * 1.062 -
+            (sit - sleep) * 0.489 +
+            (1 - sit) * (fly ? 0.05 : baby ? -0.236 : -0.069) +
+            Math.sin(t * (fly ? 10 : 2.7)) * (fly ? 0.502 : 0.053));
+      }
     }
     for (const e of blink) e.scale.y = (t + 1.31) % 4.1 < 0.098 ? 0.09 : 1 - 0.942 * sleep;
     shadowMesh.material.opacity = (0.5 * (1 - sit) * (1 - swim)) / (1 + altitude + hop);

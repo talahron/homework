@@ -151,6 +151,33 @@ test('a failing statement rolls back the whole new-set batch in D1', async (t) =
   assert.deepEqual(await json('beginner', 'today'), before);
 });
 
+test('new-set applies saved settings in the same D1 transaction, and a failed plan write rolls back', async (t) => {
+  const { json, send, sql } = await worker(t);
+  const child = await json('beginner', 'today');
+  const sibling = await json('advanced', 'today');
+  const plan = { student: 'beginner', count: 8, englishCount: 6, readingLevel: 'hard', level: 'hard', topics: ['multiplication'] };
+  await json('parent', 'parent/practice', plan);
+  assert.deepEqual(await json('beginner', 'today'), child);
+  const command = { student: 'beginner', commandId: randomUUID(), expectedVersion: 0 };
+  // Reject only the adoption write for today, not the previously saved plan.
+  await sql(`CREATE TRIGGER fail_today_plan BEFORE INSERT ON practice_plans
+    WHEN NEW.starts='${today}' BEGIN SELECT RAISE(ABORT, 'plan failed'); END`);
+  assert.equal((await send('parent', 'new-set', command)).status, 500);
+  assert.deepEqual(await json('beginner', 'today'), child);
+  const { results } = await sql("SELECT COUNT(*) AS n FROM daily UNION ALL SELECT COUNT(*) FROM parent_commands");
+  assert.deepEqual(results,[{n:0},{n:0}]);
+  await sql('DROP TRIGGER fail_today_plan');
+  assert.equal((await json('parent', 'new-set', command)).applied, true);
+  const issued = await json('beginner', 'today');
+  assert.equal(issued.total,8);
+  assert.equal(issued.english.length,6);
+  assert.equal(issued.reading.level,'hard');
+  assert(issued.questions.every(q=>q.includes('×')));
+  assert.deepEqual(await json('advanced','today'),sibling);
+  assert.equal((await json('parent','new-set',command)).applied,false);
+  assert.deepEqual(await json('beginner','today'),issued);
+});
+
 test('rows read per progress poll: ledger scan before, counters after (three years of history)', async (t) => {
   const { json, sql } = await worker(t);
   await json('parent', 'parent');
