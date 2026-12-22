@@ -140,6 +140,7 @@ export function createGame(sendGift) {
     if (!bridge) {
       addIsland(other(data.player));
       bridge = buildBridge(scene, data.player, reduced, deckMeshes);
+      sky.warm(renderer);
       openedAt = restore ? t - 2 : t;
       $('map').hidden = false;
       $('travel').setAttribute('aria-pressed', 'true');
@@ -576,9 +577,10 @@ export function createGame(sendGift) {
     sky.resize(distance, h, cameraYaw, blend, cameraPitch);
     mood('actor', blend);
     // Keep the active area and the approaches visible, cull the distant island.
+    // The margin clears its outermost clouds, so nothing vanishes in view.
     for (const island of Object.values(islands)) {
       island.world.visible =
-        Math.abs((island.x - focus.x) * Math.cos(cameraYaw) + focus.z * Math.sin(cameraYaw)) < distance * 0.5 + 24;
+        Math.abs((island.x - focus.x) * Math.cos(cameraYaw) + focus.z * Math.sin(cameraYaw)) < distance * 0.5 + 31;
     }
     $('camera').setAttribute('aria-pressed', String(overview && !preview));
   }
@@ -663,7 +665,9 @@ export function createGame(sendGift) {
       p.z,
     );
     pet.root.rotation.y = angle + (pose.drift || 0) * 0.217;
-    pet.update(reduced ? 1 : t, { walk: Math.min(mag, 1), fly, altitude, inside, hop, ...pose });
+    // On the arched bridge the contact shadow leans with the boards.
+    const slope = crossingNow ? Math.atan((deck(p.x + 0.4) - deck(p.x - 0.4)) / 0.8) : 0;
+    pet.update(reduced ? 1 : t, { walk: Math.min(mag, 1), fly, altitude, inside, hop, slope, ...pose });
     activities.render(pose);
     if (resident) {
       const guest = islands[other(data.player)];
@@ -746,7 +750,10 @@ export function createGame(sendGift) {
     if (last && delta < 0.45) {
       elapsed += delta;
       if (++frames >= 36) {
-        if (elapsed > 1.847 && quality > 0.719) {
+        // A new drawing size blanks the canvas for a moment on some phones, so
+        // it waits until the bridge has opened and the player is off it.
+        const steady = !bridge || (ready() && !onBridge(p));
+        if (steady && elapsed > 1.847 && quality > 0.719) {
           quality = Math.max(0.7, quality * 0.797);
           resize();
         }

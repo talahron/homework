@@ -1,5 +1,5 @@
 import * as T from './three.js';
-import { clock, dice, group, rgb, share, tau } from './shape.js';
+import { clamp, clock, dice, group, rgb, share, tau } from './shape.js';
 
 // Painted backdrops. Skies, planets, ridges and clouds are drawn once per page
 // into small canvases with soft brushes, then shown on a few flat quads.
@@ -530,7 +530,9 @@ export function backdrop(camera, space) {
   const rig = group(camera, 0, 0, -222);
   const quad = (key, make, order, floor = 0) => {
     const m = new T.Mesh(plane('plane' + floor, floor), painted(key, make));
-    m.renderOrder = order;
+    // Both landscapes hang at the same depth. Each keeps a fixed place in the
+    // order, or rounding decides anew every frame which one covers the other.
+    m.renderOrder = order + (space ? 0.5 : 0);
     m.frustumCulled = false;
     rig.add(m);
     return m;
@@ -538,13 +540,18 @@ export function backdrop(camera, space) {
   const large = space && quad('rose', () => celestial('rose'), -8),
     small = quad(space ? 'aqua' : 'sun', () => celestial(space ? 'aqua' : 'sun'), -8),
     land = quad(space ? 'dunes' : 'peaks', () => panoramaTexture(space), -7, 0.5);
-  return (width, height, yaw, offset, pitch) => {
-    rig.visible = Math.abs(offset) < 1;
+  // `shown` runs from 0 to 1 as this world comes into view.
+  const place = (width, height, yaw, shown, pitch) => {
+    // The arriving landscape is solid well before the leaving one has gone, so
+    // the crossfade never thins out to bare sky and nothing pops at the ends.
+    const f = clamp(shown / 0.7, 0, 1),
+      opacity = f * f * (3 - 2 * f);
+    rig.visible = opacity > 0;
     if (!rig.visible) return;
+    for (const m of rig.children) m.material.opacity = opacity;
     const aspect = width / height,
       u = height / 10,
       near = Math.min(1, aspect * 1.16) * u;
-    rig.position.x = offset * width * 1.2;
     // Low views see more sky, high views more of the cloud sea.
     const tilt = (pitch - 0.504) * 3.4 * u;
     // The rose planet keeps its place on the left, the sun and the small
@@ -561,4 +568,5 @@ export function backdrop(camera, space) {
     land.scale.set(wide, tall, 1);
     land.position.set(-yaw * 0.83 * u, 1.35 * u - tall * (0.5 - panorama.horizon / panorama.height) + tilt, 0);
   };
+  return { place, maps: rig.children.map((m) => m.material.map) };
 }

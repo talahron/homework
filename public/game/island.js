@@ -376,8 +376,13 @@ export function buildSky(scene, camera) {
       stars.visible = blend > 0;
       stars.material.opacity = blend;
       stars.scale.set(width * 1.01, height * 1.01, 1);
-      orbit(width, height, yaw, 1 - blend, pitch);
-      mountains(width, height, yaw, -blend, pitch);
+      orbit.place(width, height, yaw, blend, pitch);
+      mountains.place(width, height, yaw, 1 - blend, pitch);
+    },
+    // Hand both skies to the graphics chip while the bridge is being built, so
+    // the first step onto it does not wait for four large pictures.
+    warm(renderer) {
+      for (const map of [scene.background, stars.material.map, ...mountains.maps, ...orbit.maps]) renderer.initTexture(map);
     },
     dispose() {
       scene.background.dispose();

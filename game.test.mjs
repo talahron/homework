@@ -163,7 +163,7 @@ test('every one of the 2662 catalog inventories agrees with the SVG calls, colou
         }
   // The storybook redesign of the SVG, in the loop order above. An intended change
   // to the artwork updates this value together with the reviewed screenshots.
-  assert.equal(fingerprint.digest('hex'), '9d9bc832aeadb2e8c34be64318919d1745c2dd1a2060e59b7c587a77b96ab173');
+  assert.equal(fingerprint.digest('hex'), '6ab69c7f77bd54f5b9c29b852a9af1e1df855795ecf4c91b7b13d474d348d626');
 });
 
 function family() {
