@@ -218,7 +218,7 @@ try {
   await settings.locator('summary').click();
   await settings.getByLabel('מספר תרגילים', { exact: true }).fill('7');
   await settings.getByLabel('מספר תמונות באנגלית', { exact: true }).fill('6');
-  await settings.getByLabel('רמת הבנת הנקרא', { exact: true }).selectOption('hard');
+  await settings.locator('label').filter({ hasText: /^רמת הבנת הנקרא/ }).locator('select').selectOption('hard');
   const saveSettings = page.waitForResponse((r) => r.url().endsWith('/api/parent/practice'));
   await settings.getByRole('button', { name: 'שמירת הגדרות' }).click();
   assert((await saveSettings).ok());
