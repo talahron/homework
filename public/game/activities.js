@@ -16,12 +16,12 @@ export function choice(s, egg) {
   return s?.kind;
 }
 
-function bouquet(g, color) {
+function bouquet(g, color, kind) {
   for (const d of [-1, 1, 0]) {
     const bloom = group(g, d * 0.055, 0, d === 0 ? 0.095 : 0);
     bloom.rotation.z = -d * 0.51;
     bloom.scale.setScalar(d === 0 ? 1.172 : 0.948);
-    flower(bloom, color);
+    flower(bloom, color, kind);
   }
   for (const d of [-1, 1]) {
     oval(g, '#ed7999', d * 0.129, 0.241, 0.101, 0.164, 0.085, 0.049).rotation.z = d * 0.314;
@@ -173,10 +173,10 @@ export function activities(scene, pet, reduced) {
     const kind = spot.kind;
     if (!duration[kind] || !land.spots.includes(spot) || !land.ids.has(spot.id)) return;
     if (active?.effect) active.effect.g.visible = false;
-    const key = kind + (spot.color || '');
+    const key = kind + (spot.color || '') + (spot.bloom || '');
     if (makers[kind] && !cache.has(key)) {
       const g = group(scene);
-      cache.set(key, { g, display: makers[kind](g, spot.color) });
+      cache.set(key, { g, display: makers[kind](g, spot.color, spot.bloom) });
     }
     const effect = cache.get(key);
     if (effect) effect.g.visible = true;

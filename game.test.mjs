@@ -139,7 +139,7 @@ function svgInventory(child, p, svg) {
   if (called('magicEgg')) assert.equal(calls('magicEgg')[0][1], p.math === 0 ? 320 : 430);
   return ids;
 }
-test('every one of the 2662 catalog inventories agrees with the original SVG calls, colours and gated motifs', () => {
+test('every one of the 2662 catalog inventories agrees with the SVG calls, colours and gated motifs', () => {
   const fingerprint = createHash('sha256');
   for (const child of students)
     for (let math = 0; math <= 10; math++)
@@ -150,10 +150,20 @@ test('every one of the 2662 catalog inventories agrees with the original SVG cal
           const svg = renderWorld(child, p);
           assert.equal(observe(child, p), svg);
           fingerprint.update(svg);
+          // The page's strict policy ignores inline style, so paint with attributes only.
+          assert(!/\sstyle=|<(script|image|use|foreignObject)\b|(href|src)=/.test(svg));
+          // Every gradient a shape uses is defined in the same picture, under a name
+          // no other stage uses, so several pictures can share one page.
+          const names = [...svg.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]);
+          assert.equal(new Set(names).size, names.length);
+          const own = (child === 'beginner' ? 'u-' : 's-') + [math, english, reading].join('-');
+          assert(names.every((name) => name.endsWith(own)));
+          for (const [, name] of svg.matchAll(/url\(#([^)]+)\)/g)) assert(names.includes(name), name);
           assert.deepEqual(inventory(child, p), svgInventory(child, p, svg), child + ' ' + JSON.stringify(p));
         }
-  // Unmodified upstream SVG at 3a6fd5b, in the loop order above.
-  assert.equal(fingerprint.digest('hex'), '62d9c5235e131047c5cd3801f7f553ba0b51919ab0c23d4e372dc121c49a8780');
+  // The storybook redesign of the SVG, in the loop order above. An intended change
+  // to the artwork updates this value together with the reviewed screenshots.
+  assert.equal(fingerprint.digest('hex'), '9d9bc832aeadb2e8c34be64318919d1745c2dd1a2060e59b7c587a77b96ab173');
 });
 
 function family() {

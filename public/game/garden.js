@@ -1,96 +1,229 @@
 import { gardenSites } from './places.js';
-import { box, cone, diamond, flat, glow, group, oval, pi, ring, shadow, spark, tau, tube } from './shape.js';
+import {
+  blend,
+  clock,
+  cone,
+  dice,
+  flat,
+  group,
+  halo,
+  lathe,
+  leaf,
+  lit,
+  oval,
+  pi,
+  prism,
+  relief,
+  rgb,
+  ring,
+  rock,
+  shades,
+  share,
+  solid,
+  spark,
+  sweep,
+  tau,
+  tube,
+} from './shape.js';
 import { flowerColor } from './catalog.js';
+import { CircleGeometry, BufferGeometry, Float32BufferAttribute, ShaderMaterial, CatmullRomCurve3, Vector3 } from './three.js';
 
-export function flower(g, c) {
-  tube(
-    g,
-    '#79a594',
-    0.033,
-    [
-      [0, 0, 0],
-      [-0.023, 0.411, 0],
-      [0.052, 0.721, 0],
-    ],
-    8,
-  );
-  for (const d of [-1, 1])
-    oval(g, '#91b9aa', d * 0.142, 0.31 + d * 0.063, 0, 0.191, 0.079, 0.066, 9).rotation.z = d * 0.638;
-  const petals = group(g, 0.052, 0.733, 0);
-  petals.rotation.x = -0.34;
-  for (let i = 0; i < 5; i++) {
-    const a = (tau * i) / 5;
-    oval(petals, c, 0.139 * Math.sin(a), 0.139 * Math.cos(a), 0, 0.127, 0.183, 0.081, 10).rotation.z = -a;
-  }
-  oval(petals, '#ffe1a3', 0, 0, 0.083, 0.117, 0.117, 0.081, 10);
+// Each bed has its own kind of bloom; colour still identifies the source.
+export const kinds = { bloom: 'daisy', rose: 'rose', violet: 'bell', tall: 'star' };
+export const kindOf = (id) => kinds[id] ?? (Number(id.slice(6)) % 2 ? 'tulip' : 'daisy');
+const green = ['#3f9a7c', '#a5e39a'];
+const wind = 0.16;
+// Pastel sources are painted a little richer, so they hold up in warm light.
+function vivid(c, k = 0.55) {
+  const v = rgb(c),
+    grey = (v[0] + v[1] + v[2]) / 3;
+  return v.map((x) => Math.max(0, Math.min(1, x + (x - grey) * k)));
 }
-function fir(g, space) {
-  cone(g, '#9b8f91', 0, 0.529, 0, 0.148, 0.194, 1.06, 9);
-  for (let k = 0; k < 3; k++) {
-    const crown = cone(
-      g,
-      space ? '#8e87c1' : '#648b85',
-      0,
-      1.031 + 0.718 * k,
-      0,
-      0.012,
-      1.222 - k * 0.16,
-      1.618,
-      10,
-    );
-    crown.rotation.y = k * 0.257;
+function petal(g, c, from, to, w, options) {
+  return leaf(g, { c: [blend(vivid(c, 0.9), '#b0307a', 0.14), blend(vivid(c), '#ffffff', 0.12)], sway: wind, glow: 0.22 }, from, to, w, { steps: 3, cup: 0.3, single: true, ...options });
+}
+// A flower head facing the player, about 0.6 across.
+function head(g, c, kind) {
+  const deep = blend(c, '#8a3f9a', 0.3);
+  if (kind === 'rose') {
+    // Three whorls of overlapping petals around a bud.
+    for (const [n, r, lift, w, k] of [[6, 0.31, -0.02, 0.17, 0], [5, 0.22, 0.06, 0.14, 0.12], [4, 0.13, 0.12, 0.11, 0.24]])
+      for (let i = 0; i < n; i++) {
+        const a = ((i + k * 3) / n) * tau;
+        const p = [Math.sin(a) * r, Math.cos(a) * r, lift + 0.05];
+        petal(g, blend(c, deep, k), [0, 0, lift - 0.05], p, w, { shape: 1.7, blunt: 0.45, cup: 0.5 });
+      }
+    oval(g, { c: [deep, c], sway: wind }, 0, 0, 0.14, 0.075, 0.075, 0.07, 8);
+  } else if (kind === 'bell') {
+    // A spray of small bells, darkest at the top.
+    for (const [x, y, s, t] of [[0, 0.22, 0.62, 0.2], [-0.17, 0.08, 0.8, 0.1], [0.17, 0.06, 0.8, 0.1], [-0.05, -0.13, 1, 0], [0.24, -0.17, 0.72, 0]]) {
+      const b = group(g, x, y, 0.06);
+      b.rotation.x = 0.35;
+      b.rotation.z = -x * 1.2;
+      lathe(b, { c: [blend(blend(c, deep, t), '#ffffff', 0.35), blend(c, deep, 0.25 + t)], sway: wind, glow: 0.2 }, [[0.165 * s, -0.2 * s], [0.115 * s, -0.12 * s], [0.105 * s, 0.0], [0.06 * s, 0.09 * s], [0, 0.11 * s]], 8);
+      oval(b, lit('#ffe59c', 0.7), 0, -0.18 * s, 0, 0.035, 0.045, 0.035, 6);
+    }
+  } else if (kind === 'tulip') {
+    for (const [n, r, w, t] of [[3, 0.12, 0.17, 0.12], [3, 0.17, 0.18, 0]])
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * tau + (t ? 0 : pi / 3) + 0.5;
+        petal(g, blend(c, deep, t), [Math.sin(a) * 0.03, -0.24, Math.cos(a) * 0.03], [Math.sin(a) * r, 0.3, Math.cos(a) * r], w, {
+          face: [Math.sin(a), 0, Math.cos(a)],
+          bow: [Math.sin(a) * 0.13, 0, Math.cos(a) * 0.13],
+          shape: 0.85,
+          single: false,
+        });
+      }
+  } else {
+    const n = kind === 'star' ? 6 : 8,
+      r = kind === 'star' ? 0.4 : 0.32;
+    if (kind === 'star')
+      for (let i = 0; i < n; i++) {
+        const a = ((i + 0.5) / n) * tau;
+        petal(g, blend(c, deep, 0.35), [0, 0, 0], [Math.sin(a) * 0.29, Math.cos(a) * 0.29, 0.03], 0.09);
+      }
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * tau;
+      petal(g, c, [0, 0, 0.03], [Math.sin(a) * r, Math.cos(a) * r, 0.06], kind === 'star' ? 0.13 : 0.1, { shape: kind === 'star' ? 0.9 : 1.6, blunt: kind === 'star' ? 0 : 0.3 });
+    }
+    oval(g, { c: ['#f09a3e', '#ffe58e'], sway: wind, glow: 0.35 }, 0, 0, 0.09, 0.115, 0.115, 0.075, 10);
+    if (kind === 'star')
+      for (let i = 0; i < 6; i++) {
+        const a = ((i + 0.5) / 6) * tau;
+        oval(g, lit('#fff3b8', 0.8), Math.sin(a) * 0.14, Math.cos(a) * 0.14, 0.16, 0.022, 0.022, 0.022, 5);
+      }
   }
-  for (const [x, y, z, c] of [
-    [-0.517, 0.857, 0.604, '#e8d3a5'],
-    [0.422, 1.532, 0.518, '#e8d3a5'],
-    [0.151, 0.488, 0.983, '#dbe4d5'],
-  ])
-    oval(g, c, x, y, z, 0.095, 0.095, 0.095, 9);
+}
+// One portable flower: stem, two leaves and a bloom. Also used for gifts.
+export function flower(g, c, kind = 'daisy') {
+  tube(g, { c: green, sway: wind }, 0.032, [[0, 0, 0], [-0.03, 0.36, 0], [0.05, 0.74, 0]], 5, 5);
+  for (const d of [-1, 1])
+    leaf(g, { c: green, sway: wind }, [0, 0.1 + d * 0.04, 0], [d * 0.36, 0.42 + d * 0.05, 0.07], 0.095, { bow: [0, 0.07, 0], steps: 3, face: [0, 0.6, 0.8], single: true });
+  const top = group(g, 0.05, kind === 'bell' ? 0.74 : 0.79, 0);
+  top.rotation.x = kind === 'tulip' ? 0.05 : -0.36;
+  head(top, c, kind);
+}
+// The planted version is a small bed around the same flower, so it reads from
+// the wide view: a leafy base, two younger blooms and a bud.
+function bed(g, c, kind, seed) {
+  const random = dice(seed);
+  const main = group(g);
+  main.scale.setScalar(1.42);
+  flower(main, c, kind);
+  for (let i = 0; i < 9; i++) {
+    const a = (i / 9) * tau + random() * 0.4,
+      r = 0.4 + random() * 0.24;
+    leaf(g, { c: i % 2 ? green : ['#58ad84', '#cdf0a2'], sway: wind }, [Math.cos(a) * 0.06, 0, Math.sin(a) * 0.05], [Math.cos(a) * r, 0.22 + random() * 0.2, Math.sin(a) * r * 0.7], 0.1, { bow: [0, 0.12, 0], face: [0, 1, 0.4], steps: 2, single: true });
+  }
+  for (const [x, z, s, lean] of [[-0.45, 0.16, 0.72, 0.16], [0.46, 0.2, 0.6, -0.2]]) {
+    const small = group(g, x, 0, z);
+    small.scale.setScalar(s);
+    small.rotation.z = lean;
+    flower(small, blend(c, '#ffffff', 0.2), kind);
+  }
+}
+const pine = {
+  advanced: [['#2f7f74', '#7fcf9a'], ['#37907a', '#a5e39c'], ['#46a184', '#d2f3a8']],
+  beginner: [['#5a49b4', '#a78cf0'], ['#6a55c4', '#c1a2fb'], ['#7a66d4', '#b8ecff']],
+};
+function fir(g, space, seed) {
+  const random = dice(seed),
+    tones = pine[space ? 'beginner' : 'advanced'];
+  lathe(g, space ? ['#6b559f', '#a68fd0'] : ['#8a5f5a', '#c99a80'], [[0.34, -0.02], [0.2, 0.1], [0.16, 0.9]], 8);
+  for (let k = 0; k < 4; k++) {
+    // Drooping boughs: the rim of each tier dips between its tips.
+    const n = 9 + ((k + 1) % 2),
+      r = 1.24 - k * 0.27,
+      y = 0.52 + k * 0.62,
+      h = 1.16 - k * 0.08;
+    const pos = [],
+      tone = [],
+      turn = random() * tau;
+    const c = tones[Math.min(2, Math.floor(k * 0.8))];
+    for (let i = 0; i < n * 2; i++) {
+      const at = (j) => {
+        const a = turn + (j / (n * 2)) * tau,
+          tip = j % 2 === 0;
+        return [Math.sin(a) * r * (tip ? 1 : 0.73), y + (tip ? -0.13 : 0.1), Math.cos(a) * r * (tip ? 1 : 0.73)];
+      };
+      const a = at(i),
+        b = at(i + 1);
+      for (const [p, t] of [[a, i % 2], [b, (i + 1) % 2], [[0, y + h, 0], 2]]) {
+        pos.push(...p);
+        tone.push(...(t === 2 ? blend(c[1], c[0], 0.35) : rgb(c[t ? 0 : 1])));
+      }
+      for (const [p, t] of [[b, 0], [a, 0], [[0, y + 0.24, 0], 0]]) {
+        pos.push(...p);
+        tone.push(...blend(c[t], '#2a2466', 0.35));
+      }
+    }
+    const geo = new BufferGeometry();
+    geo.setAttribute('position', new Float32BufferAttribute(pos, 3));
+    geo.computeVertexNormals();
+    geo.userData.tones = tone;
+    solid(g, geo, { c: '#ffffff', plain: true, sway: 0.035, glow: 0.1 });
+  }
+  for (const [a, y, r, c] of [
+    [-0.7, 0.62, 1.12, '#ffd77a'],
+    [0.5, 1.2, 0.94, '#ffd77a'],
+    [0.1, 0.5, 1.2, '#fff6ea'],
+  ]) {
+    const x = Math.sin(a) * r,
+      z = Math.cos(a) * r;
+    oval(g, { c: [blend(c, '#d9824f', 0.4), c], shine: 0.8, glow: 0.35, sway: 0.035 }, x, y - 0.14, z, 0.13, 0.13, 0.13, 10);
+    halo(g, c, x, y - 0.14, z + 0.1, 0.6, 0.35);
+  }
 }
 function crystals(g, c) {
-  for (const d of [-1, 1]) {
-    const gem = group(g, d * 0.24, 0, 0);
-    gem.rotation.z = -d * 0.183;
-    const h = d > 0 ? 0.886 : 0.549;
-    cone(g, c, 0, h / 2, 0, 0.258, 0.192, h, 6);
-    cone(g, c, 0, h + 0.235, 0, 0.003, 0.258, 0.471, 6);
-    diamond(g, '#e0f0f7', 0.103, h * 0.667, 0.177, 0.039, h * 0.474, 0.084);
-  }
-  spark(g, 0.491, 1.44, 0, 0.119);
-  glow(g, c, 0.333, 0.836, 0.21, 1.573, 0.44);
+  const base = blend(c, '#4a35a8', 0.5),
+    top = blend(c, '#ffffff', 0.32);
+  const gem = (x, z, dx, h, r, dz = 0.06) => prism(g, { c: [base, top], glow: 0.25, shine: 0.45 }, [x, -0.03, z], [x + dx, h, z + dz], r);
+  gem(0.2, 0, 0.2, 1.62, 0.27);
+  gem(-0.24, 0.04, -0.2, 1.06, 0.22);
+  gem(-0.02, 0.24, 0.02, 0.62, 0.15, 0.18);
+  gem(0.55, 0.12, 0.26, 0.58, 0.13, 0.12);
+  gem(-0.56, 0.1, -0.24, 0.42, 0.11, 0.12);
+  for (const [x, z, s] of [[0.42, 0.3, 0.12], [-0.34, 0.33, 0.1], [0.72, -0.05, 0.09]]) rock(g, [base, blend(c, '#ffffff', 0.2)], x, 0.03, z, s * 1.3, s, s, 2, 0);
+  spark(g, 0.62, 1.56, 0.1, 0.17);
+  halo(g, c, 0.12, 0.8, -0.3, 2.9, 0.34);
+  
 }
 export function mushroom(g, space, d) {
-  const x = 0.273 * d,
-    y = d > 0 ? 0.697 : 0.462;
-  const c = space ? (d > 0 ? '#8ecbd4' : '#bda4e3') : d > 0 ? '#d7bc95' : '#d79bb0';
-  box(g, d > 0 ? '#eadce8' : '#e8dfdc', x, y / 2, 0, 0.143, y, 0.144, 0.07);
-  oval(g, c, x, y, 0, 0.391, 0.249, 0.367, 16);
-  oval(g, '#f7edcc', x - 0.09, y + 0.171, 0.242, 0.054, 0.052, 0.046, 8);
-  if (d > 0) oval(g, '#f7edcc', x + 0.117, y + 0.137, 0.274, 0.045, 0.042, 0.041, 8);
+  const x = 0.3 * d,
+    y = d > 0 ? 0.74 : 0.47,
+    r = d > 0 ? 0.52 : 0.42;
+  const c = space ? (d > 0 ? ['#3fa9cf', '#a5f0f2'] : ['#8a63dc', '#d9bcff']) : d > 0 ? ['#e39a4c', '#ffdc92'] : ['#e0618d', '#ffaec4'];
+  lathe(g, ['#d9b9d8', '#fff7f2'], [[0.15, -0.02], [0.125, 0.08], [0.085, y * 0.6], [0.1, y]], 10, x, 0, 0);
+  // Gills under a domed cap with a rolled rim.
+  lathe(g, { c: ['#f6dff0', '#c99fc4'], glow: space ? 0.45 : 0.15 }, [[0.08, y + 0.02], [r * 0.93, y - 0.045]], 16, x, 0, 0);
+  lathe(g, { c, shine: 0.55, glow: space ? 0.22 : 0.06 }, [[r * 0.93, y - 0.05], [r, y + 0.0], [r * 0.95, y + 0.1], [r * 0.72, y + 0.25], [r * 0.38, y + 0.345], [0, y + 0.375]], 18, x, 0, 0);
+  const spots = d > 0 ? [[0.35, 0.62, 0.075], [-0.5, 0.75, 0.06], [0.05, 0.25, 0.055], [1.1, 0.7, 0.05]] : [[0.1, 0.6, 0.075], [-0.9, 0.7, 0.05], [0.95, 0.74, 0.045]];
+  for (const [a, f, s] of spots) {
+    const rr = r * f,
+      h = y + 0.375 - 0.33 * f ** 2.3;
+    oval(g, lit('#fff8e6', 0.5), x + Math.sin(a) * rr, h + 0.005, Math.cos(a) * rr, s, s * 0.5, s, 8);
+  }
+  if (space) halo(g, c[1], x, y, 0.4, 1.5, 0.3);
 }
 function butterfly(g, space, animations, spot) {
+  const c = space ? ['#7f63e6', '#dcc4ff'] : ['#f08a5a', '#ffd9a0'],
+    edge = space ? ['#4b3bb0', '#7a68dc'] : ['#a34d6e', '#d9785f'];
   for (const d of [-1, 1]) {
-    const side = group(g, 0, 0, 0, true),
-      c = space ? '#c6aff3' : '#efc9a4';
-    oval(side, c, 0.269 * d, 0.162, 0, 0.333, 0.183, 0.048).rotation.z = d * 0.664;
-    oval(side, c, 0.235 * d, -0.131, 0, 0.206, 0.144, 0.046).rotation.z = -d * 0.552;
-    oval(side, '#fff5da', 0.274 * d, 0.1, 0.054, 0.056, 0.057, 0.022, 9);
-    tube(
-      g,
-      '#7f7895',
-      0.016,
-      [
-        [0, 0.102, 0],
-        [0.035 * d, 0.256, 0],
-        [d * 0.133, 0.318, 0],
-      ],
-      7,
-    );
+    const side = group(g, 0, 0, 0, true);
+    for (const [k, tone, z] of [[1.12, edge, 0], [0.94, c, 0.018]]) {
+      relief(side, { c: tone, glow: 0.35 }, 0.02 * d, 0.02, z, [[0, 0], [d * 0.12 * k, 0.5 * k, d * 0.52 * k, 0.46 * k], [d * 0.7 * k, 0.3 * k, d * 0.42 * k, 0.06 * k], [d * 0.2 * k, -0.02, 0, 0]], 0.03, 0.01, 5);
+      relief(side, { c: [tone[1], tone[0]], glow: 0.35 }, 0.02 * d, -0.02, z, [[0, 0], [d * 0.44 * k, 0.02, d * 0.4 * k, -0.2 * k], [d * 0.28 * k, -0.46 * k, d * 0.1 * k, -0.3 * k], [d * 0.04, -0.16 * k, 0, 0]], 0.03, 0.01, 5);
+    }
+    oval(side, lit('#fff5da', 0.8), 0.39 * d, 0.3, 0.05, 0.07, 0.07, 0.02, 9);
+    oval(side, lit('#fff5da', 0.8), 0.27 * d, -0.19, 0.05, 0.045, 0.045, 0.02, 8);
+    tube(g, '#6b5b8c', 0.013, [[0, 0.12, 0], [0.04 * d, 0.29, 0], [d * 0.15, 0.36, 0]], 6, 4);
+    oval(g, '#ffd98a', d * 0.15, 0.37, 0, 0.026, 0.026, 0.026, 6);
     animations.push((t) => {
       side.rotation.y = d * Math.sin(t * 9) * 0.93;
     });
   }
-  oval(g, '#7f7895', 0, -0.051, 0, 0.045, 0.219, 0.04);
+  sweep(g, ['#6b5b8c', '#a58fc4'], [[0, -0.24, 0.02], [0, -0.02, 0.03], [0, 0.13, 0.02]], [0.018, 0.05, 0.045], 7, 3);
+  halo(g, c[1], 0, 0, -0.1, 1.5, 0.28);
   animations.push((t, player) => {
     const follow = t - spot.last < 6;
     g.position.x += ((follow ? player.x + 2.902 : spot.x + Math.sin(t) * 0.441) - g.position.x) * 0.082;
@@ -98,39 +231,74 @@ function butterfly(g, space, animations, spot) {
     g.position.y = (follow ? 2.54 : 3.25) + Math.cos(t * 1.924) * 0.213;
   });
 }
+// Moving water: one light shader for the pond surface and the falls.
+const water = new Map();
+function current(space, fall) {
+  const key = space + '/' + fall;
+  if (water.has(key)) return water.get(key);
+  const [deep, clear, foam] = space
+    ? [[0.36, 0.35, 0.86], [0.56, 0.83, 1.0], [1.0, 0.9, 1.0]]
+    : [[0.2, 0.6, 0.76], [0.55, 0.91, 0.92], [1.0, 1.0, 0.97]];
+  const material = share(
+    new ShaderMaterial({
+      uniforms: { time: clock, deep: { value: deep }, clear: { value: clear }, foam: { value: foam } },
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader:
+        'uniform float time; uniform vec3 deep; uniform vec3 clear; uniform vec3 foam; varying vec2 vUv; void main(){' +
+        (fall
+          ? `float x = vUv.x * 6.283; float y = vUv.y * 9.0 - time * 1.5;
+          float s = sin(x * 2.0 + sin(y * 0.7)) * 0.5 + sin(x * 5.0 + y * 0.35) * 0.35 + sin(y * 1.9 + x) * 0.25;
+          vec3 c = mix(clear, foam, smoothstep(0.35, 0.8, s)); c = mix(c, deep, smoothstep(0.15, -0.8, s) * 0.55);
+          c = mix(c, foam, smoothstep(0.74, 1.0, vUv.y));
+          gl_FragColor = vec4(c, 0.96 * (1.0 - smoothstep(0.62, 1.0, vUv.y)));`
+          : `vec2 p = (vUv - 0.5) * 2.0; float r = length(p);
+          float w = sin(p.x * 9.0 + time * 1.1 + sin(p.y * 7.0 - time * 0.8)) + sin(p.y * 11.0 - time * 0.9 + p.x * 4.0);
+          vec3 c = mix(clear, deep, smoothstep(1.0, 0.15, r)); c += (foam - c) * smoothstep(1.45, 1.75, w) * 0.75;
+          c = mix(c, foam, smoothstep(0.88, 0.97, r + 0.02 * w) * 0.6); gl_FragColor = vec4(c, 1.0);`) +
+        '}',
+      transparent: !!fall,
+    }),
+  );
+  water.set(key, material);
+  return material;
+}
 export function buildGarden({ world, has, space, spots, animations }) {
-  function plant(id, scale, label, kind = 'chime', height = 0.55, radius = 0.41) {
+  function plant(id, scale, label, kind = 'chime', height = 0.55, radius = 0.41, base = 1) {
     const [x, z] = gardenSites[id];
     const spot = { id, x, z, label, kind, height, radius, y: 0, floor: 0, last: -20 };
     const g = group(world, x, 0, z, true);
     g.scale.setScalar(scale);
     spots.push(spot);
-    if (kind !== 'butterfly' && kind !== 'splash' && kind !== 'swim')
-      shadow(world, x, z, scale * 0.645, scale * 0.387);
+    if (kind !== 'butterfly' && kind !== 'splash' && kind !== 'swim') shades(world, x + 0.08 * base, z - 0.02, scale * 1.25 * base, scale * 0.72 * base, 0.012, 0.5);
     if (['chime', 'shake', 'water', 'pick'].includes(kind))
       animations.push((t) => {
         const active = t - spot.last < 1;
-        g.rotation.z = Math.sin(t * (active ? 16 : 1.76) + x) * (active ? 0.247 : kind === 'pick' ? 0.079 : 0.027);
+        g.rotation.z = Math.sin(t * (active ? 16 : 1.76) + x) * (active ? 0.247 : kind === 'pick' ? 0.05 : 0.012);
         const life = t - spot.last;
         if (kind === 'pick' || kind === 'water') {
           const bend = spot.previous === 'pick' ? 0.43 : -0.179;
           g.scale.y = scale * (1 - (life < 1.68 ? bend * Math.sin((pi * life) / 1.68) : 0));
         }
         if (kind === 'chime')
-          g.scale.y = scale * (1 + 0.029 * Math.sin(t * 2 + x) + (active ? 0.185 * Math.sin(life * pi) : 0));
+          g.scale.y = scale * (1 + 0.012 * Math.sin(t * 2 + x) + (active ? 0.185 * Math.sin(life * pi) : 0));
       });
     return { g, spot };
   }
   if (has('sprout')) {
     const { g } = plant('sprout', 1.13, 'להשקות', 'water');
-    oval(g, space ? '#8b7db7' : '#8fae8a', 0, 0.054, 0, 0.492, 0.069, 0.298);
-    tube(g, '#678e89', 0.043, [
-      [0, 0, 0],
-      [-0.036, 0.451, 0],
-      [0.013, 0.837, 0],
-    ]);
-    oval(g, space ? '#acb3d6' : '#78b79b', -0.203, 0.492, 0, 0.286, 0.155, 0.096).rotation.z = -0.663;
-    oval(g, space ? '#d7a9d3' : '#a0c8a1', 0.216, 0.693, 0, 0.304, 0.152, 0.091).rotation.z = 0.342;
+    // A seedling on a freshly turned mound.
+    oval(g, space ? ['#5f49ac', '#a78be6'] : ['#8a5f5a', '#c99a7c'], 0, 0.0, 0, 0.62, 0.17, 0.42, 14);
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 7) * tau;
+      rock(g, space ? ['#8f77d6', '#efe0ff'] : ['#a98a86', '#f1dcc8'], Math.cos(a) * 0.62, 0.03, Math.sin(a) * 0.42, 0.1, 0.07, 0.08, i, 0);
+    }
+    tube(g, { c: green, sway: wind }, 0.045, [[0, 0.1, 0], [-0.04, 0.5, 0], [0.02, 0.88, 0]], 6, 6);
+    const a = space ? ['#6f7fd8', '#c6d4ff'] : ['#3f9a7c', '#a5e39a'],
+      b = space ? ['#c06fc0', '#ffc6ee'] : ['#58ad6c', '#d6f5a0'];
+    leaf(g, { c: a, sway: wind }, [-0.02, 0.5, 0], [-0.62, 0.72, 0.08], 0.2, { bow: [0, 0.14, 0], face: [0, 0.5, 0.86], steps: 5 });
+    leaf(g, { c: b, sway: wind }, [0.02, 0.84, 0], [0.62, 1.12, 0.08], 0.2, { bow: [0, 0.14, 0], face: [0, 0.5, 0.86], steps: 5 });
+    oval(g, { c: b, sway: wind }, 0.03, 0.92, 0.02, 0.06, 0.1, 0.06, 8);
+    halo(g, '#fff3b0', 0, 0.8, 0.2, 1.8, 0.2);
   }
   const flowers = [
     ['bloom', 0.75],
@@ -139,61 +307,68 @@ export function buildGarden({ world, has, space, spots, animations }) {
     ['tall', 1.01],
     ...Array.from({ length: 7 }, (_, i) => ['border' + i, 0.67]),
   ];
-  for (const [id, s] of flowers)
+  for (const [i, [id, s]] of flowers.entries())
     if (has(id)) {
-      const { g, spot } = plant(id, s * 1.154, id.startsWith('border') ? 'לנגן' : 'לקטוף', 'pick');
+      const { g, spot } = plant(id, s * 1.154 * (id === 'violet' ? 1.25 : 1.12), id.startsWith('border') ? 'לנגן' : 'לקטוף', 'pick');
       spot.color = flowerColor(id, space);
+      spot.bloom = kindOf(id);
       spot.note = id.startsWith('border') ? Number(id.slice(6)) : flowers.findIndex((row) => row[0] === id);
-      flower(g, spot.color);
+      bed(g, spot.color, kindOf(id), i + 3);
+      if (id === 'tall') halo(g, spot.color, 0.07, 1.15, 0.3, 2.1, 0.3);
     }
   if (has('mushrooms')) {
-    const { g } = plant('mushrooms', 0.937, 'לקפוץ', 'bounce', 0.518, 0.618);
+    const { g } = plant('mushrooms', 1.12, 'לקפוץ', 'bounce', 0.518, 0.618);
     mushroom(g, space, -1);
     mushroom(g, space, 1);
+    for (const [x, z] of [[-0.75, 0.1], [0.05, 0.34], [0.82, 0.12]])
+      for (const d of [-1, 0, 1]) leaf(g, { c: green, sway: wind }, [x, 0, z], [x + d * 0.13, 0.27 - Math.abs(d) * 0.06, z + 0.05], 0.05, { steps: 2, single: true });
   }
-  for (const [id, s] of [
+  for (const [i, [id, s]] of [
     ['firEast', 0.58],
     ['firWest', 0.51],
     ['firBack', 0.66],
-  ]) {
+  ].entries()) {
     if (has(id)) {
-      const water = id === 'firEast';
-      fir(plant(id, s * 1.413, water ? 'להשקות' : 'לנער', water ? 'water' : 'shake', 1.182, 0.676).g, space);
+      const w = id === 'firEast';
+      fir(plant(id, s * 1.52, w ? 'להשקות' : 'לנער', w ? 'water' : 'shake', 1.182, 0.676, 1.35).g, space, i + 2);
     }
   }
   for (const [id, s, c] of [
     ['crystals', 0.92, space ? '#91dcd6' : '#9abbdc'],
     ['geodes', 0.65, '#d0b9df'],
   ])
-    if (has(id)) crystals(plant(id, s, 'לנגן').g, c);
+    if (has(id)) crystals(plant(id, s * 1.06, 'לנגן').g, id === 'geodes' ? '#d79bf0' : space ? '#6fe6ea' : '#7fb4f5', c);
   if (has('pond')) {
     const { g, spot } = plant('pond', 1, 'לשחות', 'swim', 0.116, 0.875);
-    oval(g, space ? '#8b81b9' : '#7da6a0', 0, 0.058, 0, 1.147, 0.097, 0.687, 32);
-    oval(g, space ? '#8ebbd1' : '#8cc5c7', 0, 0.121, 0, 1.032, 0.071, 0.582, 32);
-    const reflection = oval(g, '#c0e1e2', 0, 0.184, -0.107, 0.654, 0.025, 0.195, 20);
-    animations.push((t) => {
-      reflection.scale.x = 0.6 + 0.079 * Math.sin(t * 2);
-      reflection.position.x = 0.072 * Math.cos(t * 1.84);
-    });
-    for (const d of [-1, 1]) {
-      const z = 0.216 + d * 0.084;
-      tube(
-        g,
-        flat('#d4f1e9'),
-        0.019,
-        [
-          [d * 0.367 - 0.127, 0.211, z],
-          [0.367 * d, 0.211, z - 0.046],
-          [d * 0.367 + 0.137, 0.211, z],
-        ],
-        6,
-      );
+    // Rounded bank stones hold a pool of moving water.
+    oval(g, space ? ['#5f49ac', '#a78be6'] : ['#5f8a7c', '#a5d0a4'], 0, 0.02, 0, 1.36, 0.1, 0.86, 28);
+    for (let i = 0; i < 17; i++) {
+      const a = (i / 17) * tau + 0.1,
+        s = 0.17 + 0.05 * Math.sin(i * 2.7);
+      if (has('falls') && a > 0.35 && a < 1.05) continue;
+      rock(g, space ? ['#8f77d6', '#f0e2ff'] : ['#9693b4', '#f4ebe6'], Math.cos(a) * 1.2, 0.09, Math.sin(a) * 0.735, s * 1.25, s * 0.85, s, i);
     }
-    oval(g, '#aac6ad', 0.442, 0.197, -0.211, 0.236, 0.031, 0.147);
-    const lily = group(g, 0.442, 0.214, -0.211);
-    lily.scale.setScalar(0.433);
-    flower(lily, '#ecc7d1');
-    const ripple = ring(g, flat('#edfeff', 0.67), 0, 0.217, 0, 0.829, 0.018, 0.625, true);
+    const surface = solid(g, new CircleGeometry(1, 28), current(space, false), 0, 0.15, 0, 1.13, 0.66, 1);
+    surface.rotation.x = -pi / 2;
+    for (const [x, z, s] of [[0.5, -0.24, 0.27], [0.18, -0.36, 0.17], [-0.62, 0.2, 0.19]]) {
+      const pad = cone(g, ['#4fa585', '#a8e6a0'], x, 0.175, z, 1, 1, 0.02, 11);
+      pad.scale.set(s, 0.02, s * 0.66);
+      if (s < 0.2) continue;
+      // The pink lily.
+      for (const [n, r, y] of [[7, 0.2, 0.08], [5, 0.12, 0.15]])
+        for (let i = 0; i < n; i++) {
+          const a = (i / n) * tau;
+          leaf(g, { c: ['#e77fae', '#fff0f5'], glow: 0.3 }, [x, 0.18, z], [x + Math.cos(a) * r, 0.18 + y, z + Math.sin(a) * r * 0.8], 0.06, { steps: 2, single: true, face: [0, 1, 0] });
+        }
+      oval(g, lit('#ffe08a', 0.6), x, 0.25, z, 0.05, 0.06, 0.05, 7);
+    }
+    for (const [x, z, h] of [[-1.12, -0.3, 1.05], [-0.98, -0.42, 0.8], [-1.2, -0.12, 0.7]]) {
+      // Reeds with soft heads.
+      tube(g, { c: green, sway: 0.12 }, 0.02, [[x, 0.05, z], [x - 0.03, h * 0.6, z], [x - 0.06, h, z]], 4, 4);
+      oval(g, { c: space ? ['#b765c0', '#ffc4ef'] : ['#a8694f', '#e3a878'], sway: 0.12 }, x - 0.05, h * 0.92, z, 0.045, 0.13, 0.045, 8);
+      leaf(g, { c: green, sway: 0.12 }, [x, 0.05, z], [x + 0.2, h * 0.72, z + 0.05], 0.05, { steps: 3, single: true });
+    }
+    const ripple = ring(g, flat('#ffffff', 0.7), 0, 0.2, 0, 0.829, 0.02, 0.625, true);
     animations.push((t) => {
       ripple.visible = t - spot.last < 1;
       ripple.scale.setScalar(0.129 + ((t - spot.last) % 1));
@@ -202,46 +377,81 @@ export function buildGarden({ world, has, space, spots, animations }) {
   }
   if (has('arch')) {
     const { g } = plant('arch', 1, 'לעבור', 'pass', 1.16, 0.877);
-    const pts = [[-0.931, 0, 0]];
-    for (let i = 0; i < 7; i++) {
-      const a = (pi * i) / 6,
-        x = -0.931 * Math.cos(a),
-        y = 1.157 + 0.931 * Math.sin(a);
-      pts.push([x, y, 0]);
-      oval(g, ['#ebaacb', '#e6d69f', '#b8a9e3'][i % 3], x, y, 0.044, 0.171, 0.171, 0.132);
-      oval(g, '#fff1bf', x, y, 0.169, 0.063, 0.063, 0.045, 9);
+    // Two woven stems, leaves all along and seven full blooms.
+    const at = (a, r) => [-r * Math.cos(a), 1.2 + r * Math.sin(a), 0];
+    const wood = space ? ['#4f8fb8', '#a5e6ea'] : ['#6d9a78', '#c2e0a0'];
+    for (const phase of [0, pi]) {
+      const pts = [];
+      for (let i = 0; i <= 18; i++) {
+        const f = i / 18,
+          a = clampArc(f),
+          p = f < 0.2 ? [-1.02, f * 6, 0] : f > 0.8 ? [1.02, (1 - f) * 6, 0] : at(a, 1.02);
+        const twist = f * 22 + phase;
+        pts.push([p[0] + 0.055 * Math.cos(twist), p[1], 0.075 * Math.sin(twist)]);
+      }
+      tube(g, wood, 0.062, pts, 46, 6);
     }
-    pts.push([0.931, 0, 0]);
-    tube(g, space ? '#91bdc5' : '#81a68c', 0.103, pts, 32, 10);
+    for (let i = 0; i < 22; i++) {
+      const f = i / 21,
+        a = clampArc(f),
+        p = f < 0.2 ? [-1.02, f * 6 + 0.1, 0] : f > 0.8 ? [1.02, (1 - f) * 6 + 0.1, 0] : at(a, 1.02),
+        d = i % 2 ? 1 : -1;
+      leaf(g, { c: i % 3 ? green : ['#58ad84', '#cdf0a2'], sway: 0.05 }, p, [p[0] + d * 0.24, p[1] + 0.12, 0.17], 0.09, { steps: 2, single: true });
+    }
+    for (let i = 0; i < 7; i++) {
+      const p = at((pi * i) / 6, 1.02),
+        c = ['#ff9cc4', '#ffd873', '#b79bf5'][i % 3];
+      const b = group(g, p[0], p[1], 0.13);
+      b.scale.setScalar(0.72);
+      head(b, c, i % 2 ? 'rose' : 'daisy');
+    }
+    for (const d of [-1, 1]) {
+      const pot = group(g, d * 1.02, 0, 0);
+      for (let i = 0; i < 6; i++) leaf(pot, green, [0, 0, 0], [Math.cos(i) * 0.3, 0.26, Math.sin(i) * 0.22], 0.08, { steps: 2, single: true, face: [0, 1, 0.3], bow: [0, 0.08, 0] });
+    }
+    halo(g, '#ffd9f0', 0, 1.3, -0.2, 3, 0.16);
   }
   if (has('butterfly')) {
-    const { g, spot } = plant('butterfly', 0.946, 'בואי איתי', 'butterfly', 3.21, 0.54);
+    const { g, spot } = plant('butterfly', 1.2, 'בואי איתי', 'butterfly', 3.21, 0.54);
     butterfly(g, space, animations, spot);
   }
   if (has('falls')) {
     const { g } = plant('falls', 1, 'להשפריץ', 'splash', 0, 0.643);
-    const pts = [
-      [0, 0.046, 0],
-      [0.117, 0.065, 0.26],
-      [0.171, -0.307, 0.624],
-      [0.119, -1.205, 0.827],
-      [-0.188, -2.194, 1.124],
-    ];
-    tube(g, space ? '#b4a1ef' : '#83c8d4', 0.214, pts, 28, 10);
-    tube(
-      g,
-      '#d6f1ee',
-      0.052,
-      pts.map(([x, y, z]) => [x - 0.069, y + 0.092, z + 0.169]),
-      28,
-    );
-    for (let i = 0; i < 6; i++) {
-      const drop = oval(g, flat('#d6f1ee'), 0, 0, 0, 0.035, 0.081, 0.034, 8);
-      animations.push((t) => {
-        const f = (t + i / 6) % 1;
-        drop.position.set(0.43 * Math.sin(i * 6.7) - f * 0.161, -f * 2.253, 0.576 + 0.641 * f);
-      });
+    // A sheet of water pours from the pond over the lip and turns to mist.
+    const path = new CatmullRomCurve3([[-0.62, 0.15, -0.12], [0.02, 0.13, 0.5], [0.42, 0.08, 1.2], [0.56, -0.34, 1.62], [0.6, -1.7, 1.86], [0.62, -3.5, 1.98], [0.62, -5.6, 2.02]].map((p) => new Vector3(...p)));
+    const n = 30,
+      pos = [],
+      uv = [],
+      index = [];
+    for (let i = 0; i <= n; i++) {
+      const f = i / n,
+        p = path.getPoint(f),
+        w = (0.36 + 0.2 * f) * (f < 0.1 ? 0.7 + f * 3 : 1);
+      for (let k = 0; k <= 4; k++) {
+        const u = k / 4 - 0.5;
+        pos.push(p.x + u * 2 * w, p.y - u * u * 0.18, p.z - u * 0.5 * w + (0.25 - u * u) * 0.25);
+        uv.push(k / 4, f);
+        if (i < n && k < 4) {
+          const b = i * 5 + k;
+          index.push(b, b + 5, b + 1, b + 1, b + 5, b + 6);
+        }
+      }
     }
+    const geo = new BufferGeometry();
+    geo.setAttribute('position', new Float32BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new Float32BufferAttribute(uv, 2));
+    geo.setIndex(index);
+    solid(g, geo, current(space, true));
+    for (const [x, z, s] of [[-0.42, 0.62, 0.2], [0.72, 0.42, 0.22], [-0.1, 1.2, 0.17], [1.02, 1.06, 0.2]]) rock(g, space ? ['#8f77d6', '#f0e2ff'] : ['#9693b4', '#f4ebe6'], x, 0.05, z, s * 1.2, s * 0.8, s, 3);
+    for (const [x, y, r, a] of [[0.62, -4.7, 2.6, 0.26], [0.1, -5.3, 2.4, 0.2], [1.2, -5.2, 2.2, 0.2]]) halo(g, space ? '#e6d6ff' : '#ffffff', x, y, 2.3, r, a);
+    halo(g, space ? '#b9a5ff' : '#bff2f0', 0.6, -2.4, 2.2, 2.6, 0.22);
+    const drops = Array.from({ length: 6 }, () => oval(g, flat('#f1ffff'), 0, 0, 0, 0.035, 0.081, 0.034, 6));
+    animations.push((t) =>
+      drops.forEach((drop, i) => {
+        const f = (t + i / 6) % 1;
+        drop.position.set(0.56 + 0.52 * Math.sin(i * 6.7), 0.1 - f * 3.1, 1.75 + 0.35 * f);
+      }),
+    );
   }
   if (has('glints'))
     for (const [x, y, z, s] of [
@@ -249,6 +459,11 @@ export function buildGarden({ world, has, space, spots, animations }) {
       [10.88, 3.941, -7.42, 0.15],
       [17.896, 1.77, 2.105, 0.218],
       [18.45, 1.359, 1.927, 0.136],
-    ])
-      spark(world, x, y, z, s);
+    ]) {
+      spark(world, x, y, z, s * 1.35);
+      halo(world, '#ffe7a0', x, y, z, s * 6, 0.55, 0.04);
+    }
+}
+function clampArc(f) {
+  return Math.max(0, Math.min(pi, ((f - 0.2) / 0.6) * pi));
 }

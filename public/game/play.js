@@ -21,7 +21,7 @@ import {
 } from './route.js';
 import { back, front, ground, inHome, left, step, width as houseWidth } from './home.js';
 import { createCreature } from './creature.js';
-import { clamp, dispose, pi, release, spark, tau, vec } from './shape.js';
+import { clamp, clock, dispose, mood, pi, release, spark, tau, vec } from './shape.js';
 import { subjects } from '../progression.js';
 import { $, button, inputs, sound } from './controls.js';
 
@@ -171,12 +171,6 @@ export function createGame(sendGift) {
     scene = new T.Scene();
     scene.add(camera);
     sky = buildSky(scene, camera);
-    const hemi = new T.HemisphereLight('#fff5fa', '#ad8ebc', 1.82);
-    const sun = new T.DirectionalLight('#ffe8d2', 2.148);
-    sun.position.set(-6, 10, 6);
-    const rim = new T.DirectionalLight('#e3e7ff', 1.285);
-    rim.position.set(4, 6, -7);
-    scene.add(hemi, sun, rim);
     islands = {};
     deckMeshes.length = 0;
     resident = bridge = null;
@@ -579,7 +573,8 @@ export function createGame(sendGift) {
     camera.lookAt(focus);
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
-    sky.resize(distance, h, cameraYaw, blend);
+    sky.resize(distance, h, cameraYaw, blend, cameraPitch);
+    mood('actor', blend);
     // Keep the active area and the approaches visible, cull the distant island.
     for (const island of Object.values(islands)) {
       island.world.visible =
@@ -588,6 +583,7 @@ export function createGame(sendGift) {
     $('camera').setAttribute('aria-pressed', String(overview && !preview));
   }
   function update(dt) {
+    clock.value = reduced ? 1 : t;
     const [sx, sz] = input();
     let dx = Math.cos(cameraYaw) * sx + Math.sin(cameraYaw) * sz,
       dz = -Math.sin(cameraYaw) * sx + Math.cos(cameraYaw) * sz,

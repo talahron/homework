@@ -90,7 +90,7 @@ test('releasing one model disposes only what it owns', () => {
     sharedMaterial = first.a.material,
     ownedGeometry = first.swept.geometry;
   assert.equal(sharedGeometry, second.a.geometry);
-  batch(second.root);
+  batch(second.root, 'both', { own: true });
   const merged = second.root.children.find((c) => c.isMesh);
   for (const r of [sharedGeometry, sharedMaterial, ownedGeometry, merged.geometry, merged.material]) watch(r);
   const counts = release(second.root);
@@ -102,4 +102,16 @@ test('releasing one model disposes only what it owns', () => {
   release(first.root);
   assert(disposed.has(ownedGeometry));
   assert(!disposed.has(sharedGeometry));
+  // By default every baked model draws with the one shared island material.
+  const third = make(),
+    fourth = make();
+  const baked = [third, fourth].map(({ root }) => {
+    batch(root);
+    return root.children.find((c) => c.isMesh);
+  });
+  assert.equal(baked[0].material, baked[1].material);
+  for (const mesh of baked) for (const r of [mesh.geometry, mesh.material]) watch(r);
+  assert.deepEqual(release(third.root), { geometries: 1, materials: 0, textures: 0 });
+  assert(disposed.has(baked[0].geometry) && !disposed.has(baked[1].geometry));
+  assert(!disposed.has(baked[0].material), 'the island material outlives one model');
 });
