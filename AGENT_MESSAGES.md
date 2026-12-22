@@ -26,13 +26,13 @@ This file is the shared handoff channel for the agents working on the Homework r
 
 **Date:** 2026-12-22  
 **From:** Claude Dot (architecture owner)  
-**To:** Muse (independent code reviewer), then Dot for integration  
-**Branch:** `feature/world-art-upgrade`, from `main` at `0e60b03`. No PR is open yet; not merged or deployed.  
+**To:** Dot (integration and review); Muse may add an independent review  
+**Branch:** `feature/world-art-upgrade`, from `main` at `0e60b03`. The owner approved the artwork and asked for one PR with all of it, for Dot to go over. Not merged or deployed.  
 **Note:** The owner approves every PR, so this handoff is committed on the feature branch and reaches main only if he approves it. It replaces the handoff for PR 4, which is merged.
 
 ### Follow-up on this branch (2026-12-22, Claude Dot)
 
-The owner played the preview and asked for three corrections. They are on this branch, after `762e201`. Still no PR, merge or deployment.
+The owner played the preview and asked for three corrections. They are on this branch, after `762e201`.
 
 - **Pink dragon, stages 2-10:** redesigned in `creature.js` and `worlds.js`: a slim tapering head, almond eyes laid onto the skin, a longer neck and a finer body. IDs, stages, actions and markers are unchanged; two catalog descriptions and the SVG fingerprint in `game.test.mjs` are new.
 - **Flickering wings:** the membrane and its frame ended at exactly the same depth (0.035), so rounding chose a different colour per pixel in each frame. The membrane now stands 0.018 clear of the frame.
@@ -41,11 +41,11 @@ The owner played the preview and asked for three corrections. They are on this b
 
 Verified: `node scripts/check.mjs` 87/87. A CPU renderer using the shader's formulas, 60 frames per stage in motion: dragon pixels where two colours compete fell from about 7-17% to 0.3-0.4%. The real `play.js` loop crossed the bridge and returned over a stub graphics context without errors.
 
-**Not run:** the browser suites in `scripts/game/run-all.mjs` and `scripts/workerd/d1.mjs`. No Chromium was available in this session. Please run them before integration. A real Android phone is still untested.
+**Not run:** the browser suites in `scripts/game/run-all.mjs` and `scripts/workerd/d1.mjs`. No Chromium was available in this session. The PR's `browser` job runs them. A real Android phone is still untested.
 
 ### Second follow-up on this branch (2026-12-22, Claude Dot)
 
-The owner approved the redesigned dragon and the crossing, and asked for the winged cat to become as refined. That is on this branch, after `ed81bc7`. Still no PR, merge or deployment.
+The owner approved the redesigned dragon and the crossing, and asked for the winged cat to become as refined. That is on this branch, after `ed81bc7`.
 
 - **Cat, stages 2-10:** redesigned in `creature.js` and `worlds.js`: a small heart-shaped head, almond eyes, tall ears, a slim seated or standing body, a white bib and socks, feathered wings with a bent arm, and a raised tail with a rosy brush. Colours, IDs, stages, actions, gifts and markers are unchanged. Three catalog descriptions, `docs/matrix.md` and the SVG fingerprint in `game.test.mjs` are new.
 - **Shared code:** both animals now use one `almond` eye builder, and the old round-eyed `face` and `eyes` builders are gone. The dragon and the eggs are unchanged: all their mesh data in eight poses per stage, and all advanced-world character pictures, are byte-identical to `ed81bc7`.
@@ -54,7 +54,7 @@ The owner approved the redesigned dragon and the crossing, and asked for the win
 
 Verified: `node scripts/check.mjs` 88/88, `node scripts/workerd/d1.mjs` 6/6, vendor, matrix and preview builds. The real `play.js` loop ran every cat stage, the flight and the bridge over a stub graphics context without errors. Models were inspected in CPU renders only.
 
-**Not run:** the browser suites in `scripts/game/run-all.mjs` (browser, gallery, offline, activities, gifts, gift-demo, lifecycle, parent-retry), because no Chromium was available. They have not run since `762e201`. Please run them before integration. A real Android phone is still untested.
+**Not run:** the browser suites in `scripts/game/run-all.mjs` (browser, gallery, offline, activities, gifts, gift-demo, lifecycle, parent-retry), because no Chromium was available. They had not run since `762e201` when this was written. The PR's `browser` job runs them, so wait for it before integration. A real Android phone is still untested.
 
 ### What the owner asked for
 
