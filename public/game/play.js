@@ -634,8 +634,6 @@ export function createGame(sendGift) {
       note(7);
     }
     const crossingNow = ready() && onBridge(p);
-    const title = crossingNow ? 'גשר הכוכבים' : 'העולם של ' + children[area];
-    if ($('name').textContent !== title) $('name').textContent = title;
     canvas.dataset.area = area;
     canvas.dataset.x = p.x.toFixed(3);
     canvas.dataset.z = p.z.toFixed(3);

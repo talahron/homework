@@ -492,7 +492,7 @@ function practiceForm(container, catalog, initial) {
   status.setAttribute('role','status');
   let dirty=false;
   const update = (date, current) => {
-    from.textContent = 'השינויים יחולו מהסט של '+formatDay(date)+'. הסט של היום לא משתנה.';
+    from.textContent = 'השינויים יחולו בסט חדש או החל מ־'+formatDay(date)+'. הסט הקיים נשמר.';
     if (dirty || form.contains(document.activeElement)) return;
     count.value=current.count;
     englishCount.value=current.englishCount ?? 5;
@@ -516,7 +516,7 @@ function practiceForm(container, catalog, initial) {
       const result=await api('parent/practice',{student:initial.student,count:count.valueAsNumber,englishCount:englishCount.valueAsNumber,level:level.value,readingLevel:readingLevel.value,topics});
       dirty=false;
       update(result.from,result.plan);
-      status.textContent='נשמר. ההגדרות ייכנסו לתוקף ב-'+formatDay(result.from)+'.';
+      status.textContent='נשמר. לחצו על סט חדש כדי להחיל עכשיו, או המתינו למחר.';
     } catch(err) { status.textContent=err.message; }
     finally { controls.forEach(control=>{control.disabled=false;}); }
   });

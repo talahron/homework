@@ -95,7 +95,7 @@ async function activeFor(db, student, day) {
   const refreshed = stored ? null : await savedEnglishSet(db,student,day,row?.version ?? 0);
   const reading = stored ? saved.reading ?? null : readingFor(day,plan?.readingLevel ?? defaultReadingLevel(student),refreshed!==null ? row.version : 0);
   const english = stored ? saved.english??[] : row?.submitted && !saved?.damaged ? [] : refreshed ?? await dailyEnglish(db,student,day,plan?.englishCount ?? DEFAULT_ENGLISH_WORDS);
-  return {active:safeRow(student,day,row,list,english,reading),list,reading,row};
+  return {active:safeRow(student,day,row,list,english,reading),list,reading,row,plan};
 }
 
 async function payload(request) {
@@ -252,11 +252,15 @@ export async function handleApi(request, db, now = new Date(), keys = access) {
       const expected=body.expectedVersion;
       if (expected!==undefined && !Number.isSafeInteger(expected)) return asJSON({error:'מסלול לא תקין.'},400);
       const student=body.student, command=commandFor(body);
-      const [{active},plan]=await Promise.all([activeFor(db,student,day),planFor(db,student,day)]);
+      // Saving settings leaves the already issued set intact. A deliberate new
+      // set activates the latest saved plan, even before its next-day start.
+      const [{active,plan:currentPlan},plan]=await Promise.all([
+        activeFor(db,student,day),planFor(db,student,followingDay(day))
+      ]);
       const count=plan?.englishCount ?? DEFAULT_ENGLISH_WORDS;
       // Reviewed receipts intentionally omit answers. Recover their exact
       // current-day word selection (or regular queue for a pre-refresh set).
-      const previous=active.english.length ? active.english : await dailyEnglish(db,student,day,count,active.version);
+      const previous=active.english.length ? active.english : await dailyEnglish(db,student,day,currentPlan?.englishCount ?? DEFAULT_ENGLISH_WORDS,active.version);
       const words=await refreshedEnglish(db,student,day,count,previous);
       // The command row is the idempotency key. Every later statement runs
       // only while that row is unclaimed, so a retried command creates no
@@ -276,11 +280,19 @@ export async function handleApi(request, db, now = new Date(), keys = access) {
           SELECT ?,?,current,? FROM (SELECT MAX(version) AS current FROM daily WHERE student=? AND day=?) WHERE ${claimed}
           ON CONFLICT(student) DO UPDATE SET day=excluded.day,version=excluded.version,words=excluded.words`)
           .bind(student,day,JSON.stringify(words),student,day,command,student,day),
+        // Adopt the selected plan only if this command won the version check.
+        // Keep the tomorrow row as well; a later save still waits for a refresh.
+        ...(plan && JSON.stringify(plan)!==JSON.stringify(currentPlan) ? [
+          db.prepare(`INSERT INTO practice_plans(student,starts,plan)
+            SELECT ?,?,? WHERE ${claimed}
+            ON CONFLICT(student,starts) DO UPDATE SET plan=excluded.plan`)
+            .bind(student,day,JSON.stringify(plan),command,student,day)
+        ] : []),
         db.prepare(`UPDATE parent_commands SET version=(SELECT MAX(version) FROM daily WHERE student=? AND day=?)
           WHERE id=? AND kind='new-set' AND student=? AND day=? AND version IS NULL`)
           .bind(student,day,command,student,day),
       ];
-      // D1 and the local SQLite adapter batch all four writes atomically.
+      // D1 and the local SQLite adapter batch the set, its plan, words and command atomically.
       // No progress record is modified by reset.
       const results=await runBatch(db,statements);
       const issued=await db.prepare('SELECT kind,student,day,version FROM parent_commands WHERE id=?').bind(command).first();
