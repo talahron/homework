@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { chromium } from 'playwright-core';
 import { open, position, until } from './crossing.mjs';
-const source = pathToFileURL(resolve(process.argv[2] || 'game-preview.html')).href;
+const source = pathToFileURL(resolve(process.argv[2] || 'game-preview.html')).href + '?stage=10';
 const out = resolve(process.argv[3] || 'review');
 mkdirSync(out, { recursive: true });
 const browser = await chromium.launch({

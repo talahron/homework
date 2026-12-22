@@ -1,6 +1,7 @@
 // Standalone, synthetic review only. Neither live progress nor credentials are imported.
 import { change, validateGifts } from '../../public/game/gift-rules.js';
-import { renderWorld } from '../../public/worlds.js';
+import { renderWorld } from '../../public/worlds-two.js';
+import { VISUAL_STAGE_CAP } from '../../public/progression.js';
 import { children, subjects } from '../../public/game/catalog.js';
 import { createGame } from '../../public/game/play.js';
 import { $ } from '../../public/game/controls.js';
@@ -26,7 +27,9 @@ async function demoGift(cmd) {
   } catch {}
   return { gifts: demoGifts };
 }
-const full = () => ({ math: 10, english: 10, reading: 10 });
+// Opens with everything unlocked. ?stage=10 opens the first chapter's last stage.
+const start = Number(new URLSearchParams(location.search).get('stage') ?? VISUAL_STAGE_CAP);
+const full = () => ({ math: start, english: start, reading: start });
 const data = { player: 'advanced', islands: { beginner: full(), advanced: full() } };
 const titles = ['חשבון', 'אנגלית', 'שפה'];
 const drawer = document.createElement('aside');
@@ -37,9 +40,12 @@ drawer.innerHTML = `
   <div class="reviewLine">${Object.keys(children)
     .map((k) => '<button id="' + k + '">' + children[k] + '</button>')
     .join('')}</div>
-  ${subjects.map((k, i) => '<label>' + titles[i] + '<input type="range" min="0" max="10" step="1" id="' + k + '"><output for="' + k + '"></output></label>').join('')}
+  ${subjects.map((k, i) => '<label>' + titles[i] + '<input type="range" min="0" max="' + VISUAL_STAGE_CAP + '" step="1" id="' + k + '"><output for="' + k + '"></output></label>').join('')}
   <div class="reviewLine">
-    <button id="zero">התחלה</button><button id="mixed" dir="ltr">2 / 7 / 0</button><button id="ten">הכול</button>
+    <button id="zero">התחלה</button><button id="mixed" dir="ltr">2 / 7 / 0</button><button id="ten">10</button>
+  </div>
+  <div class="reviewLine">
+    <button id="eleven">11</button><button id="twelve">12</button><button id="sixteen">16</button><button id="twenty">20</button>
   </div>
   <button id="compare" aria-pressed="false">השוואה למקור</button>
   <div id="source" hidden></div>`;
@@ -92,6 +98,10 @@ for (const [id, value] of [
   ['zero', [0, 0, 0]],
   ['mixed', [2, 7, 0]],
   ['ten', [10, 10, 10]],
+  ['eleven', [11, 11, 11]],
+  ['twelve', [12, 12, 12]],
+  ['sixteen', [16, 16, 16]],
+  ['twenty', [20, 20, 20]],
 ]) {
   $(id).onclick = () => {
     data.islands[data.player] = Object.fromEntries(subjects.map((s, i) => [s, value[i]]));

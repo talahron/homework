@@ -267,7 +267,7 @@ two('math', 'advanced', [
 two('english', 'both', [
   ['smallBed', 11, 20, 'Moon basket with a cloud pillow / woven nest bed with a feather quilt. In the shared bedroom at 11–15, in the private room from 16.', 'sleep'],
   ['kitchen', 12, 20, 'Ground floor, between sofa and armchair. Counter, sink with a curved tap, cup and a shelf of dishes.', 'wash paws, then fill and drink a cup'],
-  ['stove', 13, 20, 'Stove with an oven door, two hobs, a hood and a pan and a pot.', 'cook a pancake or a soup'],
+  ['stove', 13, 20, 'Stove with an oven door and two hobs, a pan and a pot on them.', 'cook a pancake or a soup'],
   ['fridge', 14, 20, 'Tall rounded fridge with colourful food on three shelves.', 'choose a snack, carry it to the table and eat'],
   ['bathroom', 15, 20, 'New top storey, slightly wider than the house below. Tiled bathroom on the left with a round window.', 'change floor'],
   ['basin', 15, 20, 'Washbasin with mirror, toothbrush, toothpaste and glass.', 'brush teeth'],
@@ -282,7 +282,7 @@ two('english', 'both', [
   ['toilet', 19, 20, 'Toilet with a lid.', 'open, flush and close'],
   ['washer', 19, 20, 'Round-door washing machine and a laundry basket.', 'spin'],
   ['gallery', 20, 20, 'Upper floor: large frame with four illustrations to choose from, two small ones beside it.', 'change the picture'],
-  ['instrument', 20, 20, 'Ground floor, front right. Star chimes / golden harp.', 'play a tune'],
+  ['instrument', 20, 20, 'Upper floor, front right. Star chimes / golden harp.', 'play a tune'],
   ['plants', 20, 20, 'Potted plants and hanging baskets on every floor.', 'water'],
   ['homeGlow', 20, 20, 'Chandelier and strings of small lights through the house.', 'switch'],
 ]);
