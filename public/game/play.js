@@ -113,7 +113,8 @@ export function createGame(sendGift) {
     openedAt = 0,
     started = false,
     page = 0;
-  const deckMeshes = [];
+  const deckMeshes = [],
+    glow = {};
   function toast(text) {
     clearTimeout(toastTimer);
     $('toast').textContent = text;
@@ -146,13 +147,20 @@ export function createGame(sendGift) {
   function addIsland(id) {
     const island = buildIsland(scene, id, data.islands[id]);
     islands[id] = island;
+    island.gate = island.spots.find((s) => s.id === 'gate');
     if (id !== data.player) residents = visitors(island, id, data.islands[id]);
     else if (island.ids.has('secondEgg')) island.spots.push(eggSpot());
+  }
+  // Each half of the bridge follows the reading stage of the girl it leads to.
+  function raise() {
+    if (bridge) release(bridge.root);
+    deckMeshes.length = 0;
+    bridge = buildBridge(scene, data.player, reduced, deckMeshes, Object.fromEntries(Object.entries(islands).map(([id, { gate }]) => [id, !!gate])));
   }
   function openBridge(restore = false) {
     if (!bridge) {
       addIsland(other(data.player));
-      bridge = buildBridge(scene, data.player, reduced, deckMeshes);
+      raise();
       sky.warm(renderer);
       openedAt = restore ? t - 2 : t;
       $('map').hidden = false;
@@ -1005,7 +1013,8 @@ export function createGame(sendGift) {
     canvas.dataset.surface = crossingNow ? 'bridge' : 'island';
     canvas.dataset.bridge = ready() ? 'open' : bridge ? 'opening' : 'closed';
     if (bridge) {
-      bridge(t, clamp((t - openedAt) / 1.6, 0, 1));
+      for (const id of Object.keys(islands)) glow[id] = islands[id].gate?.lit;
+      bridge(t, clamp((t - openedAt) / 1.6, 0, 1), glow);
       $('marker').style.transform =
         'translate(' + (100 * p.x) / 60 + 'px,' + p.z * (land.shape.wide ? 1.02 : 1.51) + 'px)';
     }
@@ -1187,6 +1196,7 @@ export function createGame(sendGift) {
       const before = s.last === -20 && old.spots.find((q) => q.id === s.id);
       if (before) for (const k of ['last', 'open', 'now', 'pick', 'view', 'turn']) if (before[k] !== undefined) s[k] = before[k];
     }
+    if (bridge && !old.gate !== !fresh.gate) raise();
     if (area === id) land = fresh;
     for (const who of crew)
       if (who.rest?.spot && side(who.p.x) === id) who.rest.spot = fresh.spots.find((s) => s.id === who.rest.spot.id) ?? null;
