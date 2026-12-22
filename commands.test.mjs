@@ -50,6 +50,10 @@ test('manual +1: a retried command awards once; distinct and parallel commands e
   const results = await Promise.all([award(randomUUID()), award(randomUUID()), award(first)]);
   assert.deepEqual(results.map((r) => r.status), [200, 200, 200]);
   assert.equal((await json('beginner', 'world')).progress.math, 3);
+  // The parent dashboard lists recent command keys, so a reloaded page can
+  // tell that its unanswered command was saved instead of sending it again.
+  assert((await json('parent', 'parent')).commands.includes(first));
+  assert.equal((await json('beginner', 'today')).commands, undefined);
   // Reusing an ID for a different award is refused and changes nothing.
   assert.equal((await award(first, 'reading')).status, 409);
   assert.equal((await award(first, 'math', 'advanced')).status, 409);

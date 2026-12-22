@@ -139,7 +139,10 @@ export async function handleApi(request, db, now = new Date(), keys = access) {
 
   if (id === 'parent') {
     if (pathname === '/api/parent' && method === 'GET') {
-      const [pending,progress]=await Promise.all([pendingReviews(db),allProgress(db)]);
+      const [pending,progress,{results:commands}]=await Promise.all([pendingReviews(db),allProgress(db),
+        // Recent command keys (at most a week's worth) let an open or reloaded
+        // parent page tell whether its unanswered command was saved.
+        db.prepare('SELECT id FROM parent_commands').all()]);
       const from = followingDay(day);
       const students = Object.keys(tracks);
       const today = await Promise.all(students.map(async s => (await activeFor(db,s,day)).active));
@@ -154,7 +157,7 @@ export async function handleApi(request, db, now = new Date(), keys = access) {
         english:practicedWords(saved),englishTotal:(saved.english??[]).length,
         reading:saved.reading?.response?.trim() ? saved.reading : null,approved:status,complete:completeSubmission(saved)
       }));
-      return asJSON({day, today, reviews, progress, worldMax:MAX_WORLD_LEVEL, practice:{from,plans,levels,topics,max:MAX_QUESTIONS,englishMax:MAX_ENGLISH_WORDS,readingLevels:READING_LEVELS}});
+      return asJSON({day, today, reviews, progress, commands:commands.map(c=>c.id), worldMax:MAX_WORLD_LEVEL, practice:{from,plans,levels,topics,max:MAX_QUESTIONS,englishMax:MAX_ENGLISH_WORDS,readingLevels:READING_LEVELS}});
     }
     if (pathname === '/api/parent/manual-progress' && method === 'POST') {
       const body=await payload(request);
