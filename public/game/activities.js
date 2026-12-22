@@ -1,4 +1,5 @@
 import { batch, box, clamp, cone, diamond, flat, group, oval, pi, ring, tube, vec } from './shape.js';
+import { calm } from './anatomy.js';
 import { flower } from './garden.js';
 import { ease } from './gestures.js';
 import { routines } from './routines.js';

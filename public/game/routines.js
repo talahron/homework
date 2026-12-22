@@ -650,3 +650,10 @@ for (const name of Object.keys(tune))
       };
     },
   };
+
+// Where somebody stands to use a thing, measured from it. A long body needs
+// more room on the side it stretches to; indoors everybody is smaller.
+export function footing(spot, long = 0, room = false) {
+  const [dx, dz] = spot.stand ?? routines[spot.kind].stand ?? [0, 0.6];
+  return [dx + Math.sign(dx) * long * (room ? 1 : 1 / 0.536), dz];
+}

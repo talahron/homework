@@ -9,7 +9,7 @@ import { motion, wake } from './effects.js';
 import { ease as smooth, signature } from './gestures.js';
 import { portraits } from './portraits.js';
 import { tray } from './props.js';
-import { routines } from './routines.js';
+import { footing, routines } from './routines.js';
 import { captions } from './vistas.js';
 import {
   origin,
@@ -385,15 +385,14 @@ export function createGame(sendGift) {
   // Where she stands to use something.
   function beside(s) {
     const x = land.x + s.x,
-      room = s.floor || (land.house && inHome(s.x, s.z)),
-      routine = routines[s.kind];
+      room = s.floor || (land.house && inHome(s.x, s.z));
     if (s === meeting) {
       const d = lead ? -1 : 1;
       return { x: x + d * gap(pairs[s.pick % pairs.length], crew[lead], friend(), room), z: s.z };
     }
-    if (routine) {
-      const [dx, dz] = s.stand ?? routine.stand ?? [0, 0.6],
-        at = { x: x + dx + Math.sign(dx) * pet.long * (room ? 1 : 1 / 0.536), z: s.z + dz };
+    if (routines[s.kind]) {
+      const [dx, dz] = footing(s, pet.long, room),
+        at = { x: x + dx, z: s.z + dz };
       return room ? settle(at, s.floor) : at;
     }
     const dx =
