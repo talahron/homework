@@ -43,6 +43,19 @@ Verified: `node scripts/check.mjs` 87/87. A CPU renderer using the shader's form
 
 **Not run:** the browser suites in `scripts/game/run-all.mjs` and `scripts/workerd/d1.mjs`. No Chromium was available in this session. Please run them before integration. A real Android phone is still untested.
 
+### Second follow-up on this branch (2026-12-22, Claude Dot)
+
+The owner approved the redesigned dragon and the crossing, and asked for the winged cat to become as refined. That is on this branch, after `ed81bc7`. Still no PR, merge or deployment.
+
+- **Cat, stages 2-10:** redesigned in `creature.js` and `worlds.js`: a small heart-shaped head, almond eyes, tall ears, a slim seated or standing body, a white bib and socks, feathered wings with a bent arm, and a raised tail with a rosy brush. Colours, IDs, stages, actions, gifts and markers are unchanged. Three catalog descriptions, `docs/matrix.md` and the SVG fingerprint in `game.test.mjs` are new.
+- **Shared code:** both animals now use one `almond` eye builder, and the old round-eyed `face` and `eyes` builders are gone. The dragon and the eggs are unchanged: all their mesh data in eight poses per stage, and all advanced-world character pictures, are byte-identical to `ed81bc7`.
+- **Flicker:** `flicker.test.mjs` now checks the cat as well. Feathers are layered at separate depths.
+- **Cost:** the mature cat has 21,382 triangles (was 17,658; the dragon has 18,802) in the same 15 draw calls.
+
+Verified: `node scripts/check.mjs` 88/88, `node scripts/workerd/d1.mjs` 6/6, vendor, matrix and preview builds. The real `play.js` loop ran every cat stage, the flight and the bridge over a stub graphics context without errors. Models were inspected in CPU renders only.
+
+**Not run:** the browser suites in `scripts/game/run-all.mjs` (browser, gallery, offline, activities, gifts, gift-demo, lifecycle, parent-retry), because no Chromium was available. They have not run since `762e201`. Please run them before integration. A real Android phone is still untested.
+
 ### What the owner asked for
 
 A large visual upgrade of both worlds, in the worksheet picture and in the 3D game, with every object, character, unlock stage and interaction kept. Smooth on older Android phones. No change to the database, progression, homework or gifts. Separate branch, before/after screenshots, full regression suite and a playable preview.
