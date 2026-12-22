@@ -34,7 +34,49 @@ const icons = {
   read: 'M2 5q5-2 10 2 5-4 10-2v14q-5-2-10 2-5-4-10-2ZM12 7v14',
   lamp: 'M4 13 8 4h8l4 9ZM12 13v7m-4 0h8',
   splash: 'M12 2Q4 12 5 15a7 7 0 1 0 14 0q1-3-7-13ZM9 15q0 3 3 3',
+  // Chapter Two: the shared home, the garden, two friends and small choices.
+  down: 'M2 5h4v5h5v5h5v5h6M19 3v8m-3-3 3 3 3-3',
+  sink: 'M3 21h18M8 21V9a4.5 4.5 0 0 1 9 0v2M5 13h6M17 14.5q-1.7 2.4 0 3.2 1.7-.8 0-3.2',
+  cook: 'M4 11h16v6a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3ZM2 11h20M9 7q-2-2 0-4m6 4q-2-2 0-4',
+  snack: 'M6 2h12v20H6ZM6 10h12M9 5v2m0 6v4',
+  eat: 'M6 2v6a3 3 0 0 0 6 0V2M9 2v20M17 22V2q-4 4-3 11h3',
+  brush: 'M3 17h11v3H3ZM14 17h7v3h-7M15.5 17v-4m2.5 4v-4m2.5 4v-4M8 11q-3-3 0-6 3 3 0 6',
+  soap: 'M9 15a5 5 0 1 0-.01 0ZM17 9a3 3 0 1 0-.01 0ZM17 21a3.5 3.5 0 1 0-.01 0ZM6.5 9q.5-2 2.5-2',
+  bath: 'M2 12h20v2a6 6 0 0 1-6 6H8a6 6 0 0 1-6-6ZM6 20l-1 2m13-2 1 2M5 12V5a2.5 2.5 0 0 1 5 0M7.5 6h5',
+  flush: 'M5 3h6v8H5ZM3 11h16q0 6-6 7v3H7v-4q-4-1-4-6ZM8 6v1',
+  spin: 'M4 2h16v20H4ZM4 7h16M12 19a4.5 4.5 0 1 0-.01 0ZM7 4.5h.01M10 4.5h.01M9 15q1.5-1.5 3 0t3 0',
+  groom: 'M3 6h18v4H3ZM5 10v8m2.8-8v8m2.8-8v8m2.8-8v8m2.8-8v8M19 10v8',
+  musicbox: 'M4 12h16v9H4ZM4 12l2-3h12l2 3M20 17h2.5v-3M12 8V3l4-1v5M12 8a1.6 1.3 0 1 1-3.2 0 1.6 1.3 0 1 1 3.2 0',
+  charm: 'M12 2v3M4 5h16M4 5v5m8-5v8m8-8v5M4 14a2 2 0 1 0-.01 0ZM12 19l2.5-3-2.5-3-2.5 3ZM20 14a2 2 0 1 0-.01 0Z',
+  picture: 'M3 4h18v16H3ZM6 16l4-5 3 3 2-2 3 4ZM16 9a1.3 1.3 0 1 0-.01 0Z',
+  play: 'M7 3q-4 8 1 16h8q5-8 1-16M7 3q5 4 10 0M9.5 5v14M12 5v14M14.5 5v14M6 22h12',
+  gather: 'M12 13a5.5 5.5 0 1 0-5-7 4.5 4.5 0 0 0 1 8.5h8A4.5 4.5 0 0 0 17 6M12 14v8M5 18v3m-1.5-1.5h3M19 18v3m-1.5-1.5h3',
+  raft: 'M3 13h18l-3 5H6ZM12 13V3q5 2 6 7h-6M2 21q2.5-2 5 0t5 0 5 0 5 0',
+  symbol: 'M4 21V11a8 8 0 0 1 16 0v10M12 8l1.2 3.3 3.3 1.2-3.3 1.2L12 17l-1.2-3.3-3.3-1.2 3.3-1.2Z',
+  lantern: 'M8 8h8l1.5 9h-11ZM9 8a3 3 0 0 1 6 0M10 17v3h4v-3M12 11v3M12 5V2',
+  swing: 'M3 21 7 3h10l4 18M10 3v11m4-11v11M8 14h8',
+  scope: 'M3 11 15 4l3 5L6 16ZM15 4l3-1.5 3 5L18 9M11 13l-4 8m4-8 4 8M11 13v8',
+  release: 'M12 15a3 3 0 1 0-.01 0ZM12 5V3m0 18v-2M5 12H3m18 0h-2M7 7 5.5 5.5M17 7l1.5-1.5M7 17l-1.5 1.5M17 17l1.5 1.5',
+  fountain: 'M3 18h18l-2 4H5ZM12 18V8M12 8q-5-5-7 3M12 8q5-5 7 3M12 6q-2-3 0-4 2 1 0 4',
+  dance: 'M12 6a2 2 0 1 0-.01 0ZM6 9q6 4 12 0M12 11v4M12 15l-4 6m4-6 4 6M3 14q1 2 3 2M21 14q-1 2-3 2',
+  heart: 'M12 21C2 14 3 5 8 5q3 0 4 3 1-3 4-3c5 0 6 9-4 16Z',
+  cup: 'M5 8h12v5a6 6 0 0 1-12 0ZM17 9h2a2.5 2.5 0 0 1 0 6h-2M5 22h12M9 5V3m4 2V3',
+  pancake: 'M12 7c5 0 9 1.2 9 2.7s-4 2.6-9 2.6-9-1.1-9-2.6S7 7 12 7ZM3 10v4c0 1.5 4 2.6 9 2.6s9-1.1 9-2.6v-4M3 14v4c0 1.5 4 2.6 9 2.6s9-1.1 9-2.6v-4M10 7V5h4v2',
+  soup: 'M3 11h18a9 8 0 0 1-6 8H9a9 8 0 0 1-6-8ZM8 22h8M8.5 7q-1.5-2 0-4M12 7q-1.5-2 0-4m3.5 4q-1.5-2 0-4',
+  apple: 'M12 8C8 5 3 7 4 14c1 6 5 8 8 6 3 2 7 0 8-6 1-7-4-9-8-6ZM12 8q-1-4 3-6',
+  melon: 'M2 8a10.5 10.5 0 0 0 20 0ZM5 8a7.5 7.2 0 0 0 14 0M9 11v.01M12 12.5v.01M15 11v.01',
+  cake: 'M3 21h18M4 21v-8h16v8M4 16q2.7 2.4 5.3 0t5.3 0 5.3 0M12 13V8M12 5.5q-1.5-1.5 0-3.5 1.5 2 0 3.5',
+  juice: 'M6 8h12l-1.5 14h-9ZM6.5 12h11M13 8l2-6h4',
+  bow: 'M12 12C7 5 2 6 3 12s5 6 9 0c4 6 8 6 9 0s-4-7-9 0ZM10 14l-3 7m7-7 3 7',
+  hat: 'M2 18q10 5 20 0-2-2-4-2L16 6q-4-3-8 0L6 16q-2 0-4 2ZM6.5 12.5q5.5 3 11 0',
+  wreath: 'M4 15a8 5 0 0 1 16 0M4 17a2 2 0 1 0-.01 0ZM8 12a2 2 0 1 0-.01 0ZM16 12a2 2 0 1 0-.01 0ZM20 17a2 2 0 1 0-.01 0ZM12 10.5a2 2 0 1 0-.01 0Z',
+  bare: 'M12 20a8 8 0 1 0-.01 0ZM6.5 6.5l11 11',
+  sun: 'M12 16.5a4.5 4.5 0 1 0-.01 0ZM12 4V2m0 20v-2M4 12H2m20 0h-2M6 6 4.5 4.5M18 6l1.5-1.5M6 18l-1.5 1.5M18 18l1.5 1.5',
+  mountain: 'M2 20 9 7l4 7 3-5 6 11ZM6.5 12l2.5 1.5 2-1.5',
+  flower: 'M12 14.5a2.5 2.5 0 1 0-.01 0ZM12 9.5c-5-8 5-8 0 0ZM14.5 12c8-5 8 5 0 0ZM12 14.5c5 8-5 8 0 0ZM9.5 12c-8 5-8-5 0 0Z',
 };
+// Kinds that share a drawing with an older one.
+Object.assign(icons, { tend: icons.water, touch: icons.heart, petPlay: icons.heart, nuzzle: icons.heart, highfive: icons.greet, duet: icons.dance });
 export function button(id, kind, label) {
   const element = $(id);
   if (element.dataset.current !== kind) {
@@ -139,6 +181,13 @@ export function inputs(canvas, doAction, tap, orbit, zoom) {
       KeyQ: 'floor',
       KeyV: 'camera',
       KeyT: 'travel',
+      KeyR: 'floorDown',
+      KeyX: 'swap',
+      KeyM: 'magic',
+      Digit1: 'pick0',
+      Digit2: 'pick1',
+      Digit3: 'pick2',
+      Digit4: 'pick3',
     }[e.code];
     if (action && !e.repeat && !(e.code === 'Space' && e.target.matches('button:focus-visible'))) {
       e.preventDefault();
@@ -212,6 +261,42 @@ export function sound() {
     osc.start(t);
     osc.stop(t + 0.76);
   }
+  // Water, steam, a turning drum or wind: a loop of soft noise through one
+  // filter. Returns a function that ends it early.
+  const winds = { water: ['bandpass', 1700, 0.5, 0.055], steam: ['highpass', 4200, 0.4, 0.016], whirl: ['bandpass', 620, 1.4, 0.075], hum: ['lowpass', 240, 2.4, 0.12], wind: ['bandpass', 820, 0.7, 0.035] };
+  let noise;
+  note.hush = (kind, seconds) => {
+    if (muted || !context || !volume || document.hidden || !winds[kind]) return () => {};
+    const [type, frequency, q, loud] = winds[kind],
+      t = context.currentTime;
+    if (!noise) {
+      noise = context.createBuffer(1, context.sampleRate * 2, context.sampleRate);
+      const wave = noise.getChannelData(0);
+      for (let i = 0; i < wave.length; i++) wave[i] = Math.random() * 2 - 1;
+    }
+    const source = context.createBufferSource(),
+      filter = context.createBiquadFilter(),
+      gain = context.createGain();
+    source.buffer = noise;
+    source.loop = true;
+    filter.type = type;
+    filter.frequency.value = frequency;
+    filter.Q.value = q;
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.linearRampToValueAtTime(loud, t + 0.18);
+    gain.gain.setValueAtTime(loud, t + Math.max(0.2, seconds - 0.35));
+    gain.gain.linearRampToValueAtTime(0.0001, t + seconds);
+    source.connect(filter).connect(gain).connect(volume);
+    source.start(t);
+    source.stop(t + seconds + 0.02);
+    return () => {
+      const now = context.currentTime;
+      if (now >= t + seconds) return;
+      gain.gain.cancelScheduledValues(now);
+      gain.gain.setTargetAtTime(0.0001, now, 0.05);
+      source.stop(now + 0.3);
+    };
+  };
   note.arrive = (id) => {
     area = id;
     if (context && !muted && !document.hidden) music?.arrive(area);

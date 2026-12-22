@@ -1,11 +1,12 @@
 import { batch, box, clamp, cone, diamond, flat, group, oval, pi, ring, tube, vec } from './shape.js';
 import { flower } from './garden.js';
+import { calm } from './anatomy.js';
+import { ease } from './gestures.js';
+import { routines } from './routines.js';
 
+// Chapter One activities. Those of Chapter Two are rows in routines.js; both
+// kinds run through the one engine below.
 const duration = { sleep: Infinity, sit: Infinity, swim: Infinity, drink: 4.4, read: 4.65, pick: 4.3, water: 3.9 };
-const ease = (x) => {
-  x = clamp(x, 0, 1);
-  return x * x * (3 - 2 * x);
-};
 const white = '#fff3da',
   aqua = '#90eaff',
   gold = '#ffd579';
@@ -160,38 +161,100 @@ function ripples(g) {
 }
 
 const makers = { pick: bouquet, read: story, drink: juice, sleep: dreams, swim: ripples, water: watering };
+// The remainder of a turn, so that nobody unwinds when a dance ends.
+const wrap = (a) => a - 2 * pi * Math.round(a / (2 * pi));
 
 // Visual props are transient. Only actual spots from the gated scene can
 // start an activity. Reuse meshes within that scene, never store any reward.
-export function activities(scene, pet, reduced) {
-  const cache = new Map();
+// `camera` carries the lens of the observation deck, `play` and `hush` are
+// sounds, `wear` dresses the companion and `finish` hears how it ended.
+export function activities(scene, pet, reduced, { space = false, camera, play = () => {}, hush = () => {}, wear = () => {}, finish = () => {} } = {}) {
+  const cache = new Map(),
+    mouth = vec(0, 0, 0),
+    crown = vec(0, 0, 0);
   let active = null;
+  // Ends the activity. Someone who gets off a boat in the middle of the water
+  // stays there, so the answer is where she is now.
   function stop(t) {
-    if (active && active.end > t) active.end = t;
+    if (!active || active.end <= t) return null;
+    const { routine, spot, start, point } = active,
+      ride = routine?.lands ? routine.seat(t - start, spot, pet) : null;
+    active.end = t;
+    if (routine) spot.halt = t;
+    active.cut = true;
+    active.ashore = !!ride;
+    active.quiet?.();
+    return ride && { x: point.x + ride[0], z: point.z + ride[2] };
   }
-  function begin(spot, land, t) {
-    const kind = spot.kind;
-    if (!duration[kind] || !land.spots.includes(spot) || !land.ids.has(spot.id)) return;
+  function launch(kind, spot, point, t, about = {}) {
+    const routine = routines[kind];
+    active?.quiet?.();
     if (active?.effect) active.effect.g.visible = false;
-    const key = kind + (spot.color || '') + (spot.bloom || '');
-    if (makers[kind] && !cache.has(key)) {
-      const g = group(scene);
-      cache.set(key, { g, display: makers[kind](g, spot.color, spot.bloom) });
+    if (active) release();
+    about = { space, ...about };
+    const key = routine ? [kind, about.space, about.pick, about.food].join() : kind + (spot.color || '') + (spot.bloom || ''),
+      make = routine ? routine.make : makers[kind];
+    if (make && !cache.has(key)) {
+      const g = group(routine?.lens ? camera : scene, 0, 0, 0, !!routine);
+      cache.set(key, { g, display: routine ? routine.make(g, about) : make(g, spot.color, spot.bloom) });
     }
     const effect = cache.get(key);
     if (effect) effect.g.visible = true;
-    active = { spot, kind, effect, start: t, end: t + duration[kind], point: vec(land.x + spot.x, spot.y, spot.z) };
+    const song = routine?.song ?? [];
+    active = {
+      spot,
+      kind,
+      routine,
+      effect,
+      about,
+      start: t,
+      end: t + (routine ? routine.seconds : duration[kind]),
+      point,
+      song: typeof song === 'function' ? song(spot) : song,
+      sung: 0,
+      hushed: 0,
+    };
+  }
+  function begin(spot, land, t, about) {
+    const kind = about?.kind ?? spot.kind,
+      routine = routines[kind];
+    if (!(duration[kind] || routine) || !land.spots.includes(spot) || !land.ids.has(spot.id)) return;
+    const n = routine?.choices?.length,
+      pick = n ? (spot.pick ?? 0) % n : undefined;
+    // What was chosen now is shown now; the next press offers the next one.
+    if (n) {
+      spot.now = pick;
+      spot.pick = (pick + 1) % n;
+    }
+    if (routine?.views) spot.view = ((spot.view ?? -1) + 1) % routine.views;
+    launch(kind, spot, about?.point ?? vec(land.x + spot.x, spot.y, spot.z), t, { space: land.space ?? space, pick, view: spot.view, ...about });
+  }
+  // A gesture or a picnic needs no object: only the place where she stands.
+  const perform = (kind, point, t, about) => launch(kind, { id: '', kind, last: t }, point, t, about);
+  function release() {
+    const { spot, effect, routine } = active;
+    if (effect) effect.g.visible = false;
+    if (routine) spot.busy = spot.riding = spot.afloat = false;
+    active = null;
   }
   function pose(t) {
     if (!active) return {};
-    const { start, end, kind, spot, effect } = active;
+    const { start, end, kind, spot, routine } = active;
+    if (t >= end && !active.over) {
+      const was = active;
+      was.over = true;
+      was.quiet?.();
+      if (routine && !was.cut) finish(was, t);
+      if (active !== was) return pose(t);
+      if (was.about.after && was.effect) was.effect.g.visible = false;
+    }
     if (t >= end + 0.281) {
-      if (effect) effect.g.visible = false;
-      active = null;
+      release();
       return {};
     }
     const age = t - start;
     const weight = reduced ? Number(t < end) : ease(age / 0.378) * ease((end + 0.28 - t) / 0.28);
+    if (routine) return routed(t, age, weight);
     const sit = kind === 'sit' || kind === 'sleep';
     const swim = kind === 'swim' ? weight : 0;
     return {
@@ -206,22 +269,81 @@ export function activities(scene, pet, reduced) {
       drift: reduced ? 0 : swim * Math.sin(t * 2.63),
     };
   }
-  function render(pose) {
+  function routed(t, age, weight) {
+    const { end, start, routine, spot, about, song, point } = active,
+      held = Math.min(t, end) - start,
+      f = Number.isFinite(routine.seconds) ? clamp(held / routine.seconds, 0, 1) : 0,
+      act = { ...calm, ...routine.act?.(f, reduced ? 0 : held, { ...about, spot }) };
+    // With reduced motion every step still shows, without jumps or spins.
+    if (reduced) for (const k of ['turn', 'lift', 'roll', 'wag', 'squash', 'flutter']) act[k] = 0;
+    if (t >= end) act.turn = wrap(act.turn);
+    for (const k in act) act[k] *= weight;
+    act.hand = routine.free ? (about.side ?? 1) : -1;
+    act.turn += (routine.turn ?? 0) * weight;
+    const seat = routine.seat && !active.ashore ? routine.seat(held, spot, pet) : null;
+    if (t < end) {
+      while (active.sung < song.length && song[active.sung][0] <= held) play(song[active.sung++][1]);
+      const wind = routine.hush?.[active.hushed];
+      if (wind && wind[0] <= held) {
+        active.hushed++;
+        active.quiet = hush(wind[2] ?? 'water', wind[1]);
+      }
+      routine.during?.({ f, pick: about.pick, wear });
+    }
+    return {
+      weight,
+      age: reduced ? 1.7 : age,
+      held,
+      f,
+      act,
+      rest: routine.rest ?? '',
+      raise: weight * (seat?.[1] ?? 0),
+      // Where she sits, and how far she has come from where she stood.
+      seat: seat && { x: point.x + seat[0], z: point.z + seat[2], k: weight },
+      shrink: weight * (routine.shrink ?? 0),
+      tip: weight * (routine.tip?.(spot) ?? 0),
+      mirror: !!(spot.mirror ?? routine.mirror) && t < end,
+      view: routine.view,
+      lens: routine.lens ? weight * routine.lens(held) : 0,
+    };
+  }
+  function render(pose, { inside = false } = {}) {
     if (!active?.effect) return;
-    active.effect.display({
+    const o = {
       ...pose,
       point: active.point,
       actor: pet.root.position,
       pet,
       height: pet.egg ? 2.69 : 3.21,
       reduced,
-    });
+    };
+    if (active.routine) {
+      const [x, y, z, r] = pet.crown,
+        body = inside ? 0.536 : 1;
+      pet.head.updateWorldMatrix(true, false);
+      const e = pet.head.matrixWorld.elements;
+      pet.head.localToWorld(crown.set(x, y, z));
+      crown.s = r * Math.hypot(e[0], e[1], e[2]);
+      pet.mouth(mouth);
+      Object.assign(o, active.about, {
+        spot: active.spot,
+        crown,
+        mouth,
+        body,
+        // Props are modelled for a grown companion indoors.
+        k: (body / 0.536) * pet.reach,
+        height: pet.height,
+        camera,
+        meet: active.about.meet?.(),
+      });
+    }
+    active.effect.display(o);
   }
   // After an island is rebuilt, keep an ongoing activity on the equivalent
   // new spot (same stable ID) without restarting it, or end it if the object
   // no longer exists.
   function retarget(land, t) {
-    if (!active) return;
+    if (!active || !active.spot.id || active.spot.moving) return;
     const spot = land.spots.find((s) => s.id === active.spot.id);
     if (!spot || !land.ids.has(spot.id)) return stop(t);
     active.spot = spot;
@@ -229,7 +351,14 @@ export function activities(scene, pet, reduced) {
   }
   return {
     begin,
+    perform,
     stop,
+    // Ends at once, without fading: somebody else takes over.
+    drop() {
+      if (!active) return;
+      active.quiet?.();
+      release();
+    },
     pose,
     render,
     retarget,
@@ -237,5 +366,9 @@ export function activities(scene, pet, reduced) {
       pet = next;
     },
     current: (t) => (active && t < active.end ? active.kind : ''),
+    // Everything else that a scene needs to know about what is going on.
+    get running() {
+      return active;
+    },
   };
 }

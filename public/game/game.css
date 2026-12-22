@@ -181,6 +181,91 @@ svg.icon {
   box-shadow: 0 3px 11px #23194955;
   pointer-events: none;
 }
+/* Two companions: tap the other one to play with her, tap this one for her
+   own little show. */
+#pets {
+  position: absolute;
+  top: max(var(--pad), env(safe-area-inset-top));
+  right: max(var(--pad), env(safe-area-inset-right));
+  display: flex;
+  gap: 9px;
+  direction: rtl;
+}
+#pets button {
+  position: relative;
+  width: 58px;
+  height: 58px;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid #f7eaff66;
+  background: #4a3f96;
+  filter: saturate(0.72) brightness(0.86);
+}
+#pets canvas {
+  position: static;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  cursor: inherit;
+  pointer-events: none;
+}
+#pets button[aria-pressed='true'] {
+  border: 3px solid #ffda98;
+  box-shadow:
+    0 0 0 2px #7a4a6e66,
+    0 0 15px #ffd98a8c;
+  filter: none;
+}
+/* A small star says that there is something more in her. */
+#pets button[aria-pressed='true']::after {
+  content: '✦';
+  position: absolute;
+  bottom: -6px;
+  left: 50%;
+  width: 19px;
+  height: 19px;
+  margin-left: -9.5px;
+  border-radius: 50%;
+  background: linear-gradient(140deg, #fff1bd, #f7bc82);
+  color: #7a3d63;
+  font-size: 12px;
+  line-height: 19px;
+}
+#choices {
+  position: absolute;
+  right: max(var(--pad), env(safe-area-inset-right));
+  bottom: calc(max(var(--pad), env(safe-area-inset-bottom)) + 110px);
+  display: flex;
+  gap: 7px;
+  padding: 6px;
+  border: var(--rim);
+  border-radius: 34px;
+  background: var(--glass);
+  box-shadow: 0 4px 16px #22103c27;
+}
+#choices button {
+  width: 48px;
+  height: 48px;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border-radius: 50%;
+  border-color: transparent;
+  background: #fff1;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+#choices button[aria-pressed='true'] {
+  color: #352341;
+  background: linear-gradient(140deg, #fff1bd, #f7bc82);
+}
+/* Long names of activities take two lines instead of leaving the button. */
+#action span {
+  max-width: 82px;
+  line-height: 1.08;
+  text-align: center;
+  white-space: normal;
+}
 #state,
 #toast,
 #hint {
@@ -355,6 +440,25 @@ svg.icon {
     width: 100px;
     height: 100px;
   }
+  #pets {
+    gap: 6px;
+  }
+  #pets button {
+    width: 46px;
+    height: 46px;
+  }
+  #choices {
+    bottom: calc(max(var(--pad), env(safe-area-inset-bottom)) + 88px);
+    gap: 5px;
+    padding: 5px;
+  }
+  #choices button {
+    width: 44px;
+    height: 44px;
+  }
+  #action span {
+    max-width: 66px;
+  }
   #hint {
     bottom: 126px;
     font-size: 13px;
@@ -373,11 +477,23 @@ svg.icon {
   #travel {
     padding: 0 9px;
   }
+  /* Above the stairs, which stand above the action button here. */
+  #choices {
+    bottom: calc(max(var(--pad), env(safe-area-inset-bottom)) + 146px);
+  }
 }
 @media (max-width: 355px) {
   #travel {
     padding: 0 7px;
     font-size: 13px;
+  }
+  #pets {
+    gap: 4px;
+  }
+  #pets button {
+    min-width: 0;
+    width: 42px;
+    height: 42px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

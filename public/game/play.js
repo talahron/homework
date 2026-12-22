@@ -4,6 +4,13 @@ import { children, other } from './catalog.js';
 import { buildIsland, buildSky } from './island.js';
 import { buildBridge } from './bridge.js';
 import { activities as createActivities, choice } from './activities.js';
+import { aside, callNames, companion, createSecond, eggSpot, friendSpot, gap, hatched, hostess, pairs, tend, visitors, waiting, wear } from './companions.js';
+import { motion, wake } from './effects.js';
+import { ease as smooth, signature } from './gestures.js';
+import { portraits } from './portraits.js';
+import { tray } from './props.js';
+import { routines } from './routines.js';
+import { captions } from './vistas.js';
 import {
   origin,
   west,
@@ -18,17 +25,27 @@ import {
   crossing,
   advance,
   route,
+  roomPath,
+  roomStep,
 } from './route.js';
 import { back, front, ground, inHome, left, step, width as houseWidth } from './home.js';
 import { createCreature } from './creature.js';
 import { clamp, clock, dispose, mood, pi, release, spark, tau, vec } from './shape.js';
-import { subjects } from '../progression.js';
+import { CHAPTER_ONE_STAGES, subjects } from '../progression.js';
 import { $, button, inputs, sound } from './controls.js';
 
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const mix = (from, to, k) => from + (to - from) * k;
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const labels = ['כוכב קטן נפל אל האגם.', 'חתולה עם כנפיים משתה אותו.', 'דרקונית ורודה החזירה אותו לשמיים.'];
+// The small choices that some activities offer, and how to leave the others.
+const words = {
+  cup: 'לשתות', soap: 'לשטוף כפות', pancake: 'פנקייק', soup: 'מרק', apple: 'תפוח', melon: 'אבטיח', cake: 'עוגה', juice: 'מיץ',
+  bow: 'סרט', hat: 'כובע', wreath: 'זר', bare: 'בלי', heart: 'חברות', sun: 'שמיים', mountain: 'הרים', flower: 'פרחים',
+  highfive: 'כיף!', nuzzle: 'חיבוק', duet: 'ריקוד',
+};
+const leaving = { swim: 'לצאת', sleep: 'לקום', sit: 'לקום', raft: 'למים!', swing: 'לרדת', scope: 'לחזור' };
+const plain = ['swim', 'sit', 'sleep', 'drink', 'water', 'pick'];
 
 export function createGame(sendGift) {
   const canvas = document.querySelector('canvas');
@@ -38,12 +55,14 @@ export function createGame(sendGift) {
     ray = new T.Raycaster(),
     plane = new T.Plane(vec(0, 1, 0), 0);
   const note = sound();
+  const picture = portraits(renderer);
+  motion.reduced = reduced;
   const gifts = giftsLayer(sendGift, toast, note, reduced);
   let giftButton = null;
   let scene,
     land,
     pet,
-    resident,
+    residents = [],
     data,
     area,
     target,
@@ -52,11 +71,22 @@ export function createGame(sendGift) {
     engaged = null,
     pose = {},
     elevation = 0;
+  // Both companions of the player, and which of them she leads. `p`, `pet`,
+  // `angle`, `altitude` and `elevation` always belong to the one in the lead.
+  let crew = [],
+    lead = 0,
+    load = null,
+    carry,
+    trail,
+    facing = 1,
+    faded = false,
+    used = null,
+    turns = 0;
+  const meeting = friendSpot();
   let p,
     fly = false,
     altitude = 0,
-    jump = -10,
-    jumpHeight = 0.61,
+    jump = { start: -10, seconds: 0.731, height: 0.61 },
     preview = false,
     skyView = false;
   let t = 0,
@@ -116,25 +146,8 @@ export function createGame(sendGift) {
   function addIsland(id) {
     const island = buildIsland(scene, id, data.islands[id]);
     islands[id] = island;
-    if (id !== data.player) {
-      resident = createCreature(island.world, id, data.islands[id]);
-      const x = island.ids.has('egg') && !island.ids.has('crack') ? 0 : 3.264;
-      resident.root.position.set(x, 0, -0.984);
-      resident.root.rotation.y = 0.215;
-      resident.root.scale.setScalar(0.859);
-      island.spots.push({
-        id: 'visitor',
-        x,
-        y: 0,
-        z: -0.984,
-        floor: 0,
-        height: 1.1,
-        radius: 1.1,
-        kind: 'greet',
-        label: 'שלום',
-        last: -10,
-      });
-    }
+    if (id !== data.player) residents = visitors(island, id, data.islands[id]);
+    else if (island.ids.has('secondEgg')) island.spots.push(eggSpot());
   }
   function openBridge(restore = false) {
     if (!bridge) {
@@ -174,13 +187,21 @@ export function createGame(sendGift) {
     sky = buildSky(scene, camera);
     islands = {};
     deckMeshes.length = 0;
-    resident = bridge = null;
+    residents = [];
+    bridge = null;
     addIsland(data.player);
     pet = createCreature(scene, data.player, data.islands[data.player]);
+    crew = [companion(pet, 0, 0)];
+    lead = 0;
+    load = trail = used = null;
+    facing = 1;
+    carry = tray(scene, data.player === 'beginner');
+    meet(data.islands[data.player].math);
     if (fresh) {
       area = data.player;
       const ids = islands[area].ids;
       p = { x: origin[area] + (ids.has('egg') && !ids.has('crack') ? 0 : 3.264), z: 0.414, floor: 0 };
+      crew[0].p = p;
       preview = false;
       pinned = false;
       overview = innerWidth >= innerHeight;
@@ -198,7 +219,20 @@ export function createGame(sendGift) {
     note.arrive(area);
     if (!land.ids.has('upper')) p.floor = 0;
     target = nearest = null;
-    activities = createActivities(scene, pet, reduced);
+    activities = createActivities(scene, pet, reduced, {
+      space: data.player === 'beginner',
+      camera,
+      play: note,
+      hush: note.hush,
+      wear: (kind) => wear(crew[lead], kind, data.player === 'beginner') && (faded = true),
+      // A dish that is ready goes along to the table.
+      finish(active) {
+        const { carry: dish } = active.routine.next?.(active.about) ?? {};
+        if (!dish) return;
+        load = dish;
+        active.about.after = true;
+      },
+    });
     engaged = null;
     gifts.mount(scene, next);
     clearTimeout(toastTimer);
@@ -206,29 +240,97 @@ export function createGame(sendGift) {
     elevation = p.floor * step;
     fly = skyView = false;
     altitude = 0;
-    jump = -10;
+    jump.start = -10;
     $('ui').hidden = false;
     if (!started) {
       started = true;
       $('hint').textContent = matchMedia('(pointer: coarse)').matches
         ? 'גררי את העיגול או נגעי באי'
         : 'חצים להליכה · גרירה לסיבוב · רווח לפעולה';
+      if (crew[1] && !crew[1].pet.egg) $('hint').textContent += ' · נגיעה בתמונה מחליפה דמות';
       setTimeout(() => {
         $('hint').textContent = '';
       }, 6000);
       requestAnimationFrame(frame);
     }
     update(0);
+    faces();
     renderer.render(scene, camera);
   }
-  function local() {
-    return { x: p.x - land.x, z: p.z, floor: p.floor };
+  // The second companion arrives with math 11 and grows with it. Only her own
+  // stages rebuild her; she stays where she was.
+  function meet(math) {
+    const old = crew[1],
+      next = createSecond(scene, data.player, math);
+    if (!next) return;
+    if (!old) crew.push(companion(next, origin[data.player] + waiting(next)[0], waiting(next)[1]));
+    else {
+      release(old.pet.root);
+      old.pet = next;
+      wear(old, old.wears, data.player === 'beginner');
+      if (lead === 1) {
+        pet = next;
+        activities.setPet(pet);
+      }
+    }
+    faded = true;
   }
+  const friend = () => crew[1 - lead];
+  // The two portraits, drawn again after she has grown or dressed up.
+  function faces() {
+    faded = false;
+    $('pets').hidden = !playable();
+    if (!playable()) return;
+    crew.forEach(({ pet }, i) => {
+      const { label } = signature(pet.stage ?? 14),
+        b = $('pet' + i);
+      let face = b.firstElementChild;
+      if (!face) {
+        face = document.createElement('canvas');
+        face.width = face.height = 128;
+        face.setAttribute('aria-hidden', 'true');
+        b.append(face);
+      }
+      picture(pet, face, data.player === 'beginner' ? '#4a3f96' : '#5f86c4');
+      b.title = callNames[pet.kind] + ' · ' + label;
+      b.setAttribute('aria-label', callNames[pet.kind]);
+    });
+  }
+  const playable = () => crew.length > 1 && !crew[1].pet.egg;
+  const shapes = {};
+  function grounds() {
+    for (const id of Object.keys(islands)) shapes[id] = islands[id].shape;
+    return shapes;
+  }
+  const indoors = (q, island) => !!island.house && (q.floor > 0 || inHome(q.x - island.x, q.z));
+  // How high the ground is: a room, the arch of the bridge or a garden deck.
+  function level(q, island, inside, onDeck) {
+    if (inside) return ground;
+    if (onDeck) return deck(q.x);
+    let h = 0;
+    for (const r of island.rises) h = Math.max(h, r.h * smooth((r.r + 0.22 - Math.hypot(q.x - island.x - r.x, q.z - r.z)) / 0.34));
+    return h;
+  }
+  // The nearest place where she can stand, in a room or on the ground.
+  const within = (q, room) => (room ? settle(q, p.floor) : advance(q, q.x, q.z, area, ready(), grounds()));
+  // Keep a point inside the room it belongs to.
+  function settle(q, floor, island = land) {
+    const at = roomStep(island.house.plan[floor], { x: q.x - island.x, z: q.z }, { x: q.x - island.x, z: q.z }, back, front);
+    return { x: at.x + island.x, z: at.z };
+  }
+  const local = () => ({ x: p.x - land.x, z: p.z, floor: p.floor });
+  // Whether a spot can be used now: a thing on this island, or the friend.
+  const available = (s) => !!s && (s === meeting ? !!meeting.here : land.spots.includes(s));
   function ready() {
     return !!bridge && (reduced || t - openedAt >= 1.6);
   }
   function aim(point, spot) {
-    const path = route(p, point, area, ready());
+    let path;
+    if (p.floor) {
+      const room = land.house.plan[p.floor],
+        to = settle(point, p.floor);
+      path = roomPath(room, { x: p.x - land.x, z: p.z }, { x: to.x - land.x, z: to.z }).map((q) => ({ x: q.x + land.x, z: q.z }));
+    } else path = route(p, point, area, ready(), grounds());
     path.at(-1).spot = spot;
     target = path;
     preview = false;
@@ -240,38 +342,72 @@ export function createGame(sendGift) {
       $('toast').textContent = '';
     }
     gifts.cancel();
-    activities.stop(t);
+    // Whoever leaves a boat in the middle of the lagoon is there, not ashore.
+    const ashore = activities.stop(t);
+    if (ashore) Object.assign(p, { x: ashore.x, z: ashore.z });
     skyView = null;
   }
   function goFloor(floor) {
     stand();
     fly = false;
     p.floor = floor;
+    Object.assign(p, settle(p, floor));
     preview = overview = pinned = false;
     target = null;
     burst(p.x, ground + floor * step + 0.31, p.z);
   }
   function approach(s) {
-    if (!s || !land.spots.includes(s)) return;
+    if (!available(s)) return;
     fly = false;
-    if (p.floor && !s.floor) goFloor(0);
     if (!p.floor && s.floor) {
       aim({ x: land.x + left + houseWidth / 2, z: front - 0.439 });
       target.at(-1).upstairs = s;
       return;
     }
-    const x = land.x + s.x;
+    if (p.floor !== s.floor) goFloor(s.floor);
+    aim(beside(s), s);
+  }
+  // How near she is to something. What she has just used stays hers for as long
+  // as she remains where she stood for it, even beside the next thing.
+  function reach(s, here) {
+    if (s === used?.spot && dist(used, p) < 0.3) return -9;
+    return dist(s, here) - (s.reach ?? s.radius * 0.512);
+  }
+  // Where she stands to use something.
+  function beside(s) {
+    const x = land.x + s.x,
+      room = s.floor || (land.house && inHome(s.x, s.z)),
+      routine = routines[s.kind];
+    if (s === meeting) {
+      const d = lead ? -1 : 1;
+      return { x: x + d * gap(pairs[s.pick % pairs.length], crew[lead], friend(), room), z: s.z };
+    }
+    if (routine) {
+      const [dx, dz] = s.stand ?? routine.stand ?? [0, 0.6],
+        at = { x: x + dx + Math.sign(dx) * pet.long * (room ? 1 : 1 / 0.536), z: s.z + dz };
+      return room ? settle(at, s.floor) : at;
+    }
     const dx =
       s.kind === 'greet' ? (p.x > x ? 2.95 : -2.95) : s.kind === 'drink' ? 0.76 : s.kind === 'sleep' ? 0.371 : 0;
     const dz =
       { sleep: 0, sit: 0.192, swim: 0, pass: 0.763, drink: 0.349, water: -0.96, pick: -0.96 }[s.kind] ?? 0.476;
-    aim({ x: x + dx, z: s.z + dz }, s);
+    return { x: x + dx, z: s.z + dz };
   }
   function use(s) {
-    if (!s || !land.spots.includes(s)) return;
+    if (!available(s)) return;
+    const meal = s.id === 'table' ? load : null;
     stand();
     fly = false;
     preview = overview = pinned = false;
+    if (s === meeting) return play();
+    load = null;
+    clear(s);
+    if (routines[s.kind]) used = { spot: s, x: p.x, z: p.z };
+    if (meal) {
+      activities.begin(s, land, t, { kind: 'eat', food: meal });
+      engaged = area;
+      return;
+    }
     s.last = t;
     s.previous = s.kind;
     note(s.note ?? 4);
@@ -310,7 +446,11 @@ export function createGame(sendGift) {
       }
       case 'drawer':
       case 'lamp':
+      case 'lantern':
         s.open = !s.open;
+        break;
+      case 'scope':
+        toast(captions[land.space ? 'space' : 'mountains'][s.view]);
         break;
       case 'read':
         if (s.id === 'table') {
@@ -327,13 +467,120 @@ export function createGame(sendGift) {
         aim({ x: land.x + s.x, z: p.z > s.z ? s.z - 1.095 : s.z + 1.14 });
         break;
       case 'bounce':
-        jump = t;
-        jumpHeight = 2.322;
+        leap(2.322);
         break;
       case 'greet':
         toast('שלום ' + children[area] + '!');
         break;
     }
+  }
+  // A jump belongs to whoever makes it: a plain hop, a flutter of wings, or a
+  // slow leap in the gravity of the moon.
+  function leap(height) {
+    const own = pet.leap ?? { seconds: 0.731, height: 0.866 };
+    jump = { ...own, start: t, seconds: height ? own.seconds * (pet.leap && !pet.egg ? 1.18 : 1) : own.seconds, height: height ? Math.max(height, own.height * 1.25) : own.height };
+  }
+  // The friend makes room when something is about to happen where she stands,
+  // and gets up when it is her own place that is wanted.
+  function clear(s) {
+    const other = friend();
+    if (!other || other.pet.egg || other.p.floor !== p.floor || side(other.p.x) !== area) return;
+    const room = indoors(other.p, land),
+      near = room ? 1.15 : 2.5,
+      thing = { x: land.x + s.x, z: s.z };
+    if (other.rest && other.rest.spot !== s) return;
+    if (Math.min(dist(other.p, p), dist(other.p, thing)) > near) return;
+    other.rest = other.gesture = null;
+    other.goal = aside(other.p, [p, thing], (q) => within(q, room), near * 1.15);
+  }
+  // Something for two. The friend takes the last small step, so that both are
+  // at the right distance however crowded the place is.
+  function play() {
+    const mine = crew[lead],
+      other = friend(),
+      room = indoors(p, land),
+      two = meeting.kind === 'petPlay',
+      name = two ? pairs[meeting.pick % pairs.length] : 'hello',
+      d = lead ? 1 : -1,
+      far = gap(name, mine, other, room),
+      to = { x: p.x + d * far, z: p.z };
+    meeting.last = t;
+    meeting.now = meeting.pick;
+    if (two) meeting.pick = (meeting.pick + 1) % pairs.length;
+    note(7);
+    other.rest = null;
+    other.goal = { ...within(to, room), quiet: true, speed: 3.4 };
+    const second = lead ? mine : other,
+      k = room ? 0.536 : 1;
+    activities.perform(name, vec(p.x, 0, p.z), t, {
+      side: d,
+      long: pet.long,
+      friends: true,
+      meet: () => {
+        const a = second.pet.root.position,
+          b = (second === mine ? other : mine).pet.root.position;
+        return vec(a.x + (b.x - a.x) * 0.36, a.y + 2.3 * k, a.z + 0.4 * k);
+      },
+    });
+    other.gesture = { name, start: t + (two || reduced ? 0 : 0.3), side: -d };
+    engaged = area;
+  }
+  // Her own small show, on a tap on her portrait or on herself.
+  function magic() {
+    if (!playable() || activities.current(t) === 'scope') return;
+    stand();
+    fly = false;
+    target = load = null;
+    preview = false;
+    const { moves } = signature(pet.stage ?? 14),
+      name = moves[turns++ % moves.length];
+    note(5);
+    activities.perform(name, vec(p.x, 0, p.z), t, { side: 1, long: pet.long });
+    engaged = area;
+  }
+  // Lead the other companion. The one who stays behind lands, or goes on with
+  // what she was doing. Nothing else changes: not the girl, not a present in
+  // her hands and not a present on its way to the server.
+  function swap(to = 1 - lead) {
+    if (!playable() || to === lead || !crew[to]) return;
+    const was = crew[lead],
+      active = activities.running,
+      kind = activities.current(t),
+      lagoon = kind === 'raft' && land.spots.find((s) => s.id === 'lagoon'),
+      spot = lagoon || active?.spot,
+      rest = lagoon ? { kind: 'swim', spot, raise: 0 } : ['sleep', 'sit', 'swim'].includes(kind) ? { kind, spot, raise: spot.height } : null;
+    stand();
+    activities.drop();
+    target = load = null;
+    Object.assign(was, { angle, altitude, elevation, rest, was: rest, settled: Number(!!rest), gesture: null, goal: null, next: t + 6 });
+    lead = to;
+    const now = crew[lead],
+      held = now.rest,
+      far = Math.abs(now.p.x - p.x) > 26;
+    p = now.p;
+    pet = now.pet;
+    ({ angle, altitude, elevation } = now);
+    Object.assign(now, { rest: null, gesture: null, goal: null, settled: 0 });
+    facing = 1;
+    fly = false;
+    jump.start = -10;
+    if (side(p.x) !== area) {
+      area = side(p.x);
+      land = islands[area];
+      note.arrive(area);
+    }
+    activities.setPet(pet);
+    // She may be lying in her bed or swimming: then the player finds her so.
+    if (held && land.spots.includes(held.spot)) {
+      activities.begin(held.spot, land, t - 1, held.kind === 'swim' ? { point: vec(p.x, held.spot.y, p.z) } : {});
+      engaged = area;
+    }
+    preview = false;
+    overview = pinned;
+    first = first || far;
+    note(4);
+    toast(callNames[pet.kind]);
+    burst(p.x, elevation + 1, p.z);
   }
   function handleGifts() {
     if (!giftButton) return false;
@@ -362,8 +609,15 @@ export function createGame(sendGift) {
       pitch = 0.504;
       return;
     }
+    if (id === 'swap') return swap();
+    if (id === 'magic') return magic();
+    if (id.startsWith('pick')) return pick(Number(id.slice(4)));
     if (id === 'floor' && !$('floor').hidden) {
-      goFloor(1 - p.floor);
+      goFloor(p.floor < land.house.plan.length - 1 ? p.floor + 1 : p.floor - 1);
+      return;
+    }
+    if (id === 'floorDown' && !$('floorDown').hidden) {
+      goFloor(p.floor - 1);
       return;
     }
     if (id === 'flight' && pet.canFly && !p.floor) {
@@ -381,21 +635,62 @@ export function createGame(sendGift) {
     if (id !== 'action') return;
     if (handleGifts()) return;
     if (activities.current(t) || skyView) {
+      const boat = activities.current(t) === 'raft';
       stand();
+      if (boat) dive();
+      return;
+    }
+    if (load) {
+      const table = land.spots.find((s) => s.id === 'table' && s.floor === p.floor);
+      if (table && indoors(p, land)) approach(table);
+      else picnic();
       return;
     }
     if (nearest && !fly) {
       target = null;
-      if (['swim', 'sit', 'sleep', 'drink', 'water', 'pick'].includes(nearest.kind)) approach(nearest);
+      if (plain.includes(nearest.kind) || routines[nearest.kind] || nearest === meeting) approach(nearest);
       else use(nearest);
       return;
     }
-    if (t - jump > 0.731) {
-      jump = t;
-      jumpHeight = 0.866;
+    if (t - jump.start > jump.seconds) {
+      leap();
       note(0);
       burst(p.x, 0.125, p.z);
     }
+  }
+  // No table nearby: she eats where she stands.
+  function picnic() {
+    const food = load;
+    stand();
+    target = load = null;
+    activities.perform('eat', vec(p.x, 0, p.z), t, { food });
+    engaged = area;
+  }
+  // From the boat straight into the water.
+  function dive() {
+    const lagoon = land.spots.find((s) => s.id === 'lagoon');
+    if (!lagoon) return;
+    // Over the side, with a splash.
+    p.x = Math.min(p.x + 1.7, land.x + lagoon.x + 0.9);
+    p.z += 0.2;
+    jump = { start: t, seconds: 0.5, height: 0.5 };
+    note(2);
+    burst(p.x, 0.5, p.z, '#cafaff');
+    lagoon.last = t;
+    activities.begin(lagoon, land, t, { point: vec(p.x, lagoon.y, p.z) });
+    engaged = area;
+  }
+  // One of the small pictures above the buttons.
+  function options(s) {
+    if (!s) return [];
+    if (s === meeting) return meeting.kind === 'petPlay' ? pairs : [];
+    return routines[s.kind]?.choices ?? [];
+  }
+  function pick(i) {
+    if ($('choices').hidden || !options(nearest)[i]) return;
+    nearest.pick = i;
+    stand();
+    approach(nearest);
   }
   // In portrait the whole bridge can be thinner than a fingertip. Allow
   // near misses around the visible edge, without attracting taps on land.
@@ -426,8 +721,8 @@ export function createGame(sendGift) {
     }
     let picked = null,
       best = Infinity;
-    for (const s of gifts.held || gifts.pending ? [] : land.spots) {
-      if (s.floor === 1 && !land.house.floors[1].visible) continue;
+    for (const s of gifts.held || gifts.pending ? [] : meeting.here ? [...land.spots, meeting] : land.spots) {
+      if (s.floor && !land.house.floors[s.floor].visible) continue;
       const v = vec(land.x + s.x, s.y + (s.kind === 'look' ? 1.89 : s.height), s.z).project(camera);
       const dx = ((v.x + 1) * innerWidth) / 2 - x,
         dy = ((1 - v.y) * innerHeight) / 2 - y;
@@ -449,6 +744,11 @@ export function createGame(sendGift) {
           picked = { gift };
         }
       }
+    // A tap on the companion herself is a tap on her portrait.
+    if (playable() && !fly && !overview && !preview && best > 0.6) {
+      const v = pet.head.localToWorld(vec(0, 0, 0)).project(camera);
+      if (Math.hypot(((v.x + 1) * innerWidth) / 2 - x, ((1 - v.y) * innerHeight) / 2 - y) < Math.max(20, (innerWidth * 0.8) / distance)) return magic();
+    }
     stand();
     if (picked?.gift) {
       if (p.floor) goFloor(0);
@@ -474,15 +774,16 @@ export function createGame(sendGift) {
         return;
       }
     }
-    plane.constant = p.floor ? -(step + ground) : 0;
+    plane.constant = p.floor ? -(p.floor * step + ground) : 0;
     let point = ray.ray.intersectPlane(plane, vec(0, 0, 0));
     if (!point) return;
-    if (p.floor && !inHome(point.x - land.x, point.z)) {
+    const storey = p.floor && land.house.plan[p.floor];
+    if (p.floor && !(point.x - land.x >= storey.left && point.x - land.x <= storey.left + storey.width && point.z >= back && point.z <= front)) {
       goFloor(0);
       plane.constant = 0;
       point = ray.ray.intersectPlane(plane, vec(0, 0, 0));
     }
-    if (!ready() || onIsland(point.x, point.z, side(point.x)) || (crossing(point.x) && Math.abs(point.z) < 2.3))
+    if (!ready() || onIsland(point.x, point.z, side(point.x), grounds()[side(point.x)]) || (crossing(point.x) && Math.abs(point.z) < 2.3))
       aim(point);
     else {
       const board = nearbyBoard(x, y);
@@ -504,10 +805,66 @@ export function createGame(sendGift) {
       zoom = clamp(zoom + delta * 0.00082, 0.518, 1.113);
     },
   );
-  for (const id of ['travel', 'camera', 'action', 'flight', 'floor', 'gardenAction']) $(id).onclick = () => action(id);
+  for (const id of ['travel', 'camera', 'action', 'flight', 'floor', 'floorDown', 'gardenAction', 'pick0', 'pick1', 'pick2', 'pick3']) $(id).onclick = () => action(id);
+  for (const i of [0, 1]) $('pet' + i).onclick = () => (i === lead ? magic() : swap(i));
+  // Everything about the companion who is not in the lead, for one frame.
+  function accompany(dt) {
+    const other = friend();
+    meeting.here = false;
+    if (!other) return;
+    const { p: q } = other,
+      home = islands[side(q.x)],
+      inside = indoors(q, home),
+      deckHere = ready() && onBridge(q),
+      together = home === land && q.floor === p.floor,
+      d = dist(q, p),
+      shown = home.world.visible && (!q.floor || home.house.floors[q.floor].visible);
+    other.elevation = mix(other.elevation, inside ? q.floor * step : 0, 1 - Math.exp(-dt * 8));
+    const base = level(q, home, inside, deckHere) + other.elevation;
+    other.pet.root.visible = shown;
+    if (other.pet.egg) {
+      // Not hatched yet: it hums, leans over when somebody comes close and
+      // rocks under her hand.
+      other.pet.root.position.set(q.x, base, q.z);
+      other.pet.root.rotation.y = other.angle;
+      if (shown)
+        other.pet.update(reduced ? 1 : t, {
+          near: together && !reduced ? smooth((4.4 - d) / 2.6) : 0,
+          touch: !reduced && activities.current(t) === 'touch' ? pose.weight * smooth((2.5 - pose.held) / 0.8) : 0,
+        });
+      return;
+    }
+    if (!shown && !other.goal) return;
+    const slope = deckHere ? Math.atan((deck(q.x + 0.4) - deck(q.x - 0.4)) / 0.8) : 0;
+    tend(other, { t, dt, base, inside, slope, lead: { p }, close: together && d < 9, reduced });
+    if (!together) return;
+    const two = crew[1].pet.stage >= 19;
+    Object.assign(meeting, { here: true, x: q.x - land.x, z: q.z, y: base, floor: q.floor, height: inside ? 1 : 2, kind: two ? 'petPlay' : 'greet', label: two ? words[pairs[(meeting.pick ?? 0) % pairs.length]] : 'שלום' });
+    meeting.pick ??= 0;
+  }
+  // The small pictures for a choice, only while it can be made.
+  function offer(list, chosen) {
+    const box = $('choices'),
+      key = list.join() + chosen;
+    if (box.dataset.key === key) return;
+    box.dataset.key = key;
+    box.hidden = !list.length;
+    for (let i = 0; i < 4; i++) {
+      const b = $('pick' + i);
+      b.hidden = !list[i];
+      if (!list[i]) continue;
+      button('pick' + i, list[i]);
+      b.setAttribute('aria-label', words[list[i]]);
+      b.title = words[list[i]];
+      b.setAttribute('aria-pressed', String(i === chosen));
+    }
+  }
   function syncCamera(k) {
     const aspect = innerWidth / innerHeight;
-    const inside = !!land.house && inHome(p.x - land.x, p.z);
+    const inside = indoors(p, land),
+      storey = land.house?.plan[p.floor],
+      // The wider ground and a third storey need a little more of the sky.
+      tall = land.shape.wide || land.house?.plan.length > 2;
     const travel = clamp((p.x - west) / span, 0, 1);
     const blend = travel * travel * (3 - 2 * travel);
     const above = ready() && onBridge(p) ? deck(p.x) : 0;
@@ -527,9 +884,9 @@ export function createGame(sendGift) {
       w = Math.max(hi - lo + 3, aspect * (15 + Math.abs(p.z)));
       tilt = 0.563;
     } else if (overview) {
-      w = Math.max(48.5, aspect * 26.4);
+      w = Math.max(48.5, aspect * (tall ? 30 : 26.4));
       x = origin.beginner * blend;
-      y = 1.78;
+      y = tall ? 2.5 : 1.78;
       z = 0;
     } else if (skyView) {
       y = 1.954 + elevation;
@@ -540,13 +897,22 @@ export function createGame(sendGift) {
       w = aspect < 1 ? 5.64 : Math.max(8.17, aspect * 5.304);
       y = 0.706;
       tilt = 0.642;
+    } else if (pose.view === 'close' && !inside) {
+      // Near enough to see what the two of them do, thing and companion.
+      const { x: ax, z: az } = pet.root.position,
+        { spot, point } = activities.running ?? {};
+      w = aspect < 1 ? 10.2 : Math.max(15, aspect * 9.2);
+      x = spot?.id ? (ax + point.x) / 2 : ax;
+      z = spot?.id ? (az + point.z) / 2 : az;
+      y = 2.35;
+      tilt = 0.44;
     } else if (pose.garden) {
       w = aspect < 1 ? 7.88 : Math.max(11.16, aspect * 6.87);
       y = 1.51;
       tilt = 0.561;
     } else if (inside || p.floor) {
       w = Math.max(7.85, aspect * 6.04);
-      x = mix(p.x, land.x + left + houseWidth / 2, 0.417);
+      x = mix(p.x, land.x + storey.left + storey.width / 2, 0.417);
       z = back + 2.135;
       y = 1.225 + elevation + altitude;
       tilt = clamp(pitch - 0.156, 0.239, 0.725);
@@ -590,7 +956,7 @@ export function createGame(sendGift) {
     let dx = Math.cos(cameraYaw) * sx + Math.sin(cameraYaw) * sz,
       dz = -Math.sin(cameraYaw) * sx + Math.cos(cameraYaw) * sz,
       mag = Math.hypot(dx, dz);
-    const speed = fly ? 5.86 : land.house && inHome(p.x - land.x, p.z) ? 2.57 : walkingSpeed;
+    const speed = fly ? 5.86 : indoors(p, land) ? 2.57 : walkingSpeed;
     if (mag > 0.111) {
       stand();
       preview = false;
@@ -605,7 +971,7 @@ export function createGame(sendGift) {
         if (!target.length) target = null;
         if (next.upstairs) {
           const s = next.upstairs;
-          goFloor(1);
+          goFloor(s.floor);
           approach(s);
         } else if (next.spot) use(next.spot);
       } else {
@@ -616,10 +982,11 @@ export function createGame(sendGift) {
     }
     if (mag > 0.111) {
       const unit = Math.min(1, mag) / Math.max(0.0001, Math.hypot(dx, dz));
-      const next = advance(p, p.x + dx * unit * speed * dt, p.z + dz * unit * speed * dt, area, ready());
+      const next = advance(p, p.x + dx * unit * speed * dt, p.z + dz * unit * speed * dt, area, ready(), grounds());
       if (p.floor) {
-        next.x = clamp(next.x, land.x + left + 0.366, land.x + left + houseWidth - 0.346);
-        next.z = clamp(next.z, back + 0.233, front - 0.141);
+        const at = roomStep(land.house.plan[p.floor], { x: p.x - land.x, z: p.z }, { x: next.x - land.x, z: next.z }, back, front);
+        next.x = at.x + land.x;
+        next.z = at.z;
       }
       if (dt && target && dist(p, next) < 0.00001) target = null;
       Object.assign(p, next);
@@ -639,52 +1006,73 @@ export function createGame(sendGift) {
     canvas.dataset.bridge = ready() ? 'open' : bridge ? 'opening' : 'closed';
     if (bridge) {
       bridge(t, clamp((t - openedAt) / 1.6, 0, 1));
-      $('marker').style.transform = 'translate(' + (100 * p.x) / 60 + 'px,' + p.z * 1.51 + 'px)';
+      $('marker').style.transform =
+        'translate(' + (100 * p.x) / 60 + 'px,' + p.z * (land.shape.wide ? 1.02 : 1.51) + 'px)';
     }
     if (mag > 0.111) angle = mix(angle, clamp(dx, -1, 1) * 0.965, 1 - Math.exp(-dt * 9));
     const here = local();
-    const inside = !!land.house && inHome(here.x, here.z);
+    const inside = indoors(p, land);
     altitude = mix(altitude, fly ? 1.986 : 0, 1 - Math.exp(-dt * 6.2));
-    const hop = Math.sin(clamp((t - jump) / 0.731, 0, 1) * pi) * jumpHeight;
+    const leaping = clamp((t - jump.start) / jump.seconds, 0, 1),
+      air = Math.sin((jump.float ? leaping ** 0.7 : leaping) * pi),
+      hop = air * jump.height;
     if (land.house) {
       const atWall = here.x + Math.tan(cameraYaw) * (back - here.z);
       const behind = here.z < back && atWall > left - 1.33 && atWall < left + houseWidth + 1.33;
       const wholeHouse = !inside || overview || preview;
       land.house.cap.visible = wholeHouse;
-      if (land.house.floors[1]) land.house.floors[1].visible = wholeHouse || p.floor === 1;
+      land.house.floors.forEach((storey, i) => i && (storey.visible = wholeHouse || p.floor >= i));
       land.house.fade(behind);
     }
     elevation = mix(elevation, inside ? p.floor * step : 0, 1 - Math.exp(-dt * 8));
-    const y = (inside ? ground : crossingNow ? deck(p.x) : 0) + elevation;
+    const y = level(p, land, inside, crossingNow) + elevation;
     pose = activities.pose(t);
     const active = activities.current(t);
     if (active) angle = mix(angle, 0.08, 1 - Math.exp(-dt * 8));
+    // On a swing, in a tub or in a boat she is where the seat is.
+    const seat = pose.seat,
+      k = seat?.k ?? 0;
     pet.root.position.set(
-      p.x + (pose.drift || 0) * 0.266,
+      p.x + (pose.drift || 0) * 0.266 + (seat ? (seat.x - p.x) * k : 0),
       y + (pose.raise || 0) - (pose.swim || 0) * 0.089 + (pose.bob || 0) * 0.038,
-      p.z,
+      p.z + (seat ? (seat.z - p.z) * k : 0),
     );
-    pet.root.rotation.y = angle + (pose.drift || 0) * 0.217;
+    // To use a thing on her other side she turns round by way of the viewer,
+    // and in the middle of the turn her mirror image takes over.
+    facing = reduced ? (pose.mirror ? -1 : 1) : clamp(facing + (pose.mirror ? -1 : 1) * dt * 7, -1, 1);
+    const round = (1 - Math.abs(facing)) * (facing < 0 ? -1 : 1) * (pet.long ? 1.35 : 0.6);
+    pet.root.scale.x = facing < 0 ? -1 : 1;
+    pet.root.rotation.set(0, angle + (pose.drift || 0) * 0.217 + round, pose.tip || 0);
     // On the arched bridge the contact shadow leans with the boards.
     const slope = crossingNow ? Math.atan((deck(p.x + 0.4) - deck(p.x - 0.4)) / 0.8) : 0;
-    pet.update(reduced ? 1 : t, { walk: Math.min(mag, 1), fly, altitude, inside, hop, slope, ...pose });
-    activities.render(pose);
-    if (resident) {
-      const guest = islands[other(data.player)];
-      const greeting = t - guest.spots.at(-1).last;
-      resident.update(reduced ? 1 : t + 0.713, {
-        hop: greeting < 0.854 ? 0.62 * Math.sin((pi * greeting) / 0.854) : 0,
-      });
+    pet.root.visible = !pose.lens;
+    pet.update(reduced ? 1 : t, { walk: Math.min(mag, 1), fly, altitude, inside, hop, air: jump.flutter || jump.float ? air : 0, slope, ...pose });
+    pet.root.updateMatrixWorld(true);
+    activities.render(pose, { inside });
+    carry(load, pet, (inside ? 1 : 1 / 0.536) * pet.reach, reduced ? 0 : Math.sin(t * 5) * mag);
+    // Those with their own light leave some of it behind in the air.
+    if (pet.leap && !pet.egg && pet.stage >= 13 && (fly || altitude > 0.2 || hop > 0.2)) trail ??= wake(scene, pet.kind === 'phoenix' ? ['#ffc94f', '#ff9f6a', '#ffe58a', '#ff94b4'] : ['#cfe6ff', '#b9a6ff', '#fff3c4', '#ffb8ec']);
+    trail?.update(t, p.x, y + altitude + hop + pet.height * 0.4, p.z, pet.leap && !inside && (altitude > 0.5 ? mag > 0.1 || fly : hop > 0.25));
+    accompany(dt);
+    for (const guest of residents) {
+      const spot = guest.spot,
+        island = islands[other(data.player)];
+      if (island.world.visible) hostess(guest, t, 1 - clamp((Math.hypot(p.x - island.x - spot.x, p.z - spot.z) - 1.6) / 2.2, 0, 1), reduced);
     }
     nearest = null;
     let best = 1.088;
     for (const s of land.spots) {
       if (s.floor !== p.floor) continue;
-      const score = dist(s, here) - s.radius * 0.512;
+      const score = reach(s, here);
       if (score < best) {
         nearest = s;
         best = score;
       }
+    }
+    // A thing within reach comes first; the friend is asked when nothing is.
+    if (meeting.here && meeting.floor === p.floor && best > 0.45) {
+      const score = dist(meeting, here) - meeting.radius - (inside ? 0 : 1.4);
+      if (score < best) nearest = meeting;
     }
     for (const island of Object.values(islands)) {
       if (!island.world.visible) continue;
@@ -703,16 +1091,27 @@ export function createGame(sendGift) {
       item.scale.setScalar(1.084 - f);
       item.rotation.z = f * pi * 0.638;
     }
-    const floorVisible = land.ids.has('upper') && (inside || p.floor === 1);
-    $('floor').hidden = !floorVisible;
-    if (floorVisible) button('floor', 'stairs', p.floor ? 'לרדת' : 'לעלות');
+    const storeys = land.house?.plan.length ?? 1,
+      stairs = inside && storeys > 1,
+      up = p.floor < storeys - 1;
+    $('floor').hidden = !stairs;
+    if (stairs) button('floor', up || storeys < 3 ? 'stairs' : 'down', up ? 'לעלות' : 'לרדת');
+    // Only the middle floor of three leads both ways.
+    $('floorDown').hidden = !(stairs && up && p.floor);
+    if (stairs && up && p.floor) button('floorDown', 'down', 'לרדת');
     $('flight').hidden = !pet.canFly || !!p.floor;
     if (pet.canFly) button('flight', 'wing', fly ? 'לנחות' : 'לעוף');
-    const near = fly ? null : nearest;
-    const icon = choice(near, pet.egg);
-    const actionLabel = icon === 'stir' ? 'לערבב' : icon === 'float' ? 'לצוף' : near?.label || 'לקפוץ';
-    const endLabel =
-      active === 'swim' ? 'לצאת' : ['sleep', 'sit'].includes(active) ? 'לקום' : skyView ? 'לחזור' : 'לסיים';
+    const near = fly || load ? null : nearest,
+      list = active || skyView ? [] : options(near),
+      chosen = list.length ? (near.pick ?? 0) % list.length : 0;
+    const icon = load ? 'eat' : near === meeting && list.length ? list[chosen] : choice(near, pet.egg);
+    const actionLabel =
+      load ? 'לאכול'
+      : icon === 'stir' ? 'לערבב'
+      : icon === 'float' ? 'לצוף'
+      : near?.kind === 'sink' ? words[list[chosen]] ?? near.label
+      : near?.label || 'לקפוץ';
+    const endLabel = leaving[active] ?? (skyView ? 'לחזור' : 'לסיים');
     const live = active || skyView;
     giftButton = gifts.draw({
       t,
@@ -724,19 +1123,26 @@ export function createGame(sendGift) {
       inside,
       flying: fly,
       crossing: crossingNow,
-      active: live,
+      active: live || load,
       spot: near,
     });
+    offer(giftButton ? [] : list, chosen);
     $('gardenAction').hidden = !giftButton?.garden;
     if (giftButton?.garden) button('gardenAction', near.id.startsWith('border') ? 'music' : icon, actionLabel);
     if (giftButton) button('action', giftButton.icon, giftButton.label);
-    else button('action', live ? 'exit' : icon || 'jump', live ? endLabel : actionLabel);
+    else button('action', live ? (active === 'raft' ? 'splash' : 'exit') : icon || 'jump', live ? endLabel : actionLabel);
     const heldId = gifts.held?.id || '';
     if (canvas.dataset.holding !== heldId) canvas.dataset.holding = heldId;
     const onGround = gifts.rows.filter((row) => row.island === area).length;
     if (canvas.dataset.placed !== String(onGround)) canvas.dataset.placed = String(onGround);
     canvas.dataset.activity = active || (skyView ? 'look' : '');
     $('action').dataset.item = near?.id ?? '';
+    if (canvas.dataset.pet !== pet.kind) {
+      canvas.dataset.pet = pet.kind;
+      for (const i of [0, 1]) $('pet' + i).setAttribute('aria-pressed', String(i === lead));
+    }
+    canvas.dataset.floor = p.floor;
+    canvas.dataset.load = load ?? '';
     syncCamera(1 - Math.exp(-dt * 5.37));
   }
   function frame(now) {
@@ -764,6 +1170,7 @@ export function createGame(sendGift) {
     last = now;
     t += dt;
     update(dt);
+    if (faded && !activities.current(t)) faces();
     renderer.render(scene, camera);
   }
   const sameStages = (a, b) => subjects.every((s) => a?.[s] === b?.[s]);
@@ -775,11 +1182,18 @@ export function createGame(sendGift) {
     release(old.world);
     addIsland(id);
     const fresh = islands[id];
+    // What the player lit, opened or chose in Chapter Two stays that way.
+    for (const s of fresh.spots) {
+      const before = s.last === -20 && old.spots.find((q) => q.id === s.id);
+      if (before) for (const k of ['last', 'open', 'now', 'pick', 'view', 'turn']) if (before[k] !== undefined) s[k] = before[k];
+    }
     if (area === id) land = fresh;
+    for (const who of crew)
+      if (who.rest?.spot && side(who.p.x) === id) who.rest.spot = fresh.spots.find((s) => s.id === who.rest.spot.id) ?? null;
     if (engaged === id) activities.retarget(fresh, t);
     if (skyView && area === id) skyView = fresh.spots.find((s) => s.id === skyView.id) ?? null;
     const end = target?.at(-1);
-    if (end?.spot && area === id) end.spot = fresh.spots.find((s) => s.id === end.spot.id);
+    if (end?.spot && end.spot !== meeting && area === id) end.spot = fresh.spots.find((s) => s.id === end.spot.id);
     if (end?.upstairs && area === id) end.upstairs = fresh.spots.find((s) => s.id === end.upstairs.id);
     if (area === id && p.floor && !fresh.ids.has('upper')) p.floor = 0;
     nearest = null;
@@ -795,11 +1209,28 @@ export function createGame(sendGift) {
     const own = data.player;
     if (!sameStages(previous.islands[own], next.islands[own])) {
       rebuild(own);
-      if (previous.islands[own].math !== next.islands[own].math) {
-        // The character depends only on the math stage.
-        release(pet.root);
-        pet = createCreature(scene, own, next.islands[own]);
-        activities.setPet(pet);
+      const before = previous.islands[own].math,
+        now = next.islands[own].math;
+      if (Math.min(before, CHAPTER_ONE_STAGES) !== Math.min(now, CHAPTER_ONE_STAGES)) {
+        // The first companion depends only on the math stages of Chapter One.
+        const first = crew[0];
+        release(first.pet.root);
+        first.pet = createCreature(scene, own, next.islands[own]);
+        wear(first, first.wears, own === 'beginner');
+        faded = true;
+        if (!lead) {
+          pet = first.pet;
+          activities.setPet(pet);
+        }
+      }
+      if (before !== now && now > CHAPTER_ONE_STAGES) {
+        meet(now);
+        if (before < hatched && now >= hatched) {
+          // The shell opens: a small celebration, and a word about the switch.
+          burst(crew[1].p.x, 1, crew[1].p.z);
+          note(7);
+          toast('נולדה לך חברה חדשה! נגעי בתמונה שלה');
+        }
       }
     }
     gifts.merge(next.gifts ?? []);
@@ -816,7 +1247,7 @@ export function createGame(sendGift) {
       mount(next);
     },
     describe() {
-      return { area };
+      return { area, pet: pet?.kind };
     },
   };
 }
