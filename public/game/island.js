@@ -2,13 +2,33 @@ import * as T from './three.js';
 import { inventory } from './catalog.js';
 import { buildHome } from './home.js';
 import { buildGarden } from './garden.js';
-import { batch, cone, flat, glow, group, oval, ring, solid, tau } from './shape.js';
+import { batch, cone, flat, glow, group, oval, ring, share, solid, tau } from './shape.js';
 
 import { rx, rz, origin } from './route.js';
 
 // Paint faint bands and speckling into the ground itself. The zero level
 // remains an empty platform with no paths, plants or other rewards.
+// The painted ground is deterministic per island style. Draw it once per page
+// and share it, so rebuilding an island after an unlock repaints nothing.
+const meadows = new Map();
 function meadow(world, space) {
+  const map = meadows.get(space) ?? meadowTexture(space);
+  meadows.set(space, map);
+  const mesh = solid(
+    world,
+    new T.CircleGeometry(1, 96),
+    new T.MeshBasicMaterial({ map }),
+    0,
+    0.004,
+    0,
+    rx - 0.45,
+    ((rx - 0.45) * rz) / rx,
+    1,
+  );
+  mesh.rotation.x = -Math.PI / 2;
+  return map;
+}
+function meadowTexture(space) {
   const canvas = document.createElement('canvas');
   canvas.width = 1024;
   canvas.height = 576;
@@ -45,20 +65,8 @@ function meadow(world, space) {
     ctx.ellipse(x, y, 0.001 + random() * 0.005, 0.001 + random() * 0.003, random() - 0.5, 0, tau);
     ctx.fill();
   }
-  const map = new T.CanvasTexture(canvas);
+  const map = share(new T.CanvasTexture(canvas));
   map.colorSpace = T.SRGBColorSpace;
-  const mesh = solid(
-    world,
-    new T.CircleGeometry(1, 96),
-    new T.MeshBasicMaterial({ map }),
-    0,
-    0.004,
-    0,
-    rx - 0.45,
-    ((rx - 0.45) * rz) / rx,
-    1,
-  );
-  mesh.rotation.x = -Math.PI / 2;
   return map;
 }
 function platform(world, space) {

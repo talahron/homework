@@ -21,7 +21,8 @@ import {
 } from './route.js';
 import { back, front, ground, inHome, left, step, width as houseWidth } from './home.js';
 import { createCreature } from './creature.js';
-import { clamp, dispose, pi, spark, tau, vec } from './shape.js';
+import { clamp, dispose, pi, release, spark, tau, vec } from './shape.js';
+import { subjects } from '../progression.js';
 import { $, button, inputs, sound } from './controls.js';
 
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -48,6 +49,7 @@ export function createGame(sendGift) {
     target,
     nearest,
     activities,
+    engaged = null,
     pose = {},
     elevation = 0;
   let p,
@@ -158,8 +160,9 @@ export function createGame(sendGift) {
     const restore = !fresh && !!bridge;
     data = next;
     if (scene) {
+      // Full teardown only when the player changes (demo profile switch).
+      // Progress and gift updates are applied incrementally by update().
       sky.dispose();
-      for (const island of Object.values(islands)) island.grass.dispose();
       dispose(scene);
       camera.clear();
       particles.length = 0;
@@ -201,6 +204,7 @@ export function createGame(sendGift) {
     if (!land.ids.has('upper')) p.floor = 0;
     target = nearest = null;
     activities = createActivities(scene, pet, reduced);
+    engaged = null;
     gifts.mount(scene, next);
     clearTimeout(toastTimer);
     $('toast').textContent = '';
@@ -283,6 +287,7 @@ export function createGame(sendGift) {
       ['water', 'splash', 'swim'].includes(s.kind) ? '#cafaff' : '#fff2bc',
     );
     activities.begin(s, land, t);
+    engaged = area;
     gifts.offer(s, area, t);
     switch (s.kind) {
       case 'sit':
@@ -760,12 +765,50 @@ export function createGame(sendGift) {
     update(dt);
     renderer.render(scene, camera);
   }
+  const sameStages = (a, b) => subjects.every((s) => a?.[s] === b?.[s]);
+  // Replace one island after its stages change, keeping the player's position,
+  // floor, flight, bridge, camera, gifts and the other island as they are. An
+  // ongoing activity continues on the rebuilt object with the same stable ID.
+  function rebuild(id) {
+    const old = islands[id];
+    release(old.world);
+    addIsland(id);
+    const fresh = islands[id];
+    if (area === id) land = fresh;
+    if (engaged === id) activities.retarget(fresh, t);
+    if (skyView && area === id) skyView = fresh.spots.find((s) => s.id === skyView.id) ?? null;
+    const end = target?.at(-1);
+    if (end?.spot && area === id) end.spot = fresh.spots.find((s) => s.id === end.spot.id);
+    if (end?.upstairs && area === id) end.upstairs = fresh.spots.find((s) => s.id === end.upstairs.id);
+    if (area === id && p.floor && !fresh.ids.has('upper')) p.floor = 0;
+    nearest = null;
+  }
+  function apply(next) {
+    if (!scene || !data || next.player !== data.player) return mount(next);
+    const previous = data;
+    data = next;
+    const guest = other(data.player);
+    // The other island exists only while the bridge is open; otherwise it is
+    // built from the latest data when the bridge opens.
+    if (islands[guest] && !sameStages(previous.islands[guest], next.islands[guest])) rebuild(guest);
+    const own = data.player;
+    if (!sameStages(previous.islands[own], next.islands[own])) {
+      rebuild(own);
+      if (previous.islands[own].math !== next.islands[own].math) {
+        // The character depends only on the math stage.
+        release(pet.root);
+        pet = createCreature(scene, own, next.islands[own]);
+        activities.setPet(pet);
+      }
+    }
+    gifts.merge(next.gifts ?? []);
+  }
   return {
     setGifts(snapshot) {
       gifts.merge(snapshot);
     },
     set(next) {
-      mount(next);
+      apply(next);
     },
     reset(next) {
       data = { player: null };

@@ -1,5 +1,12 @@
 import {renderWorld} from './worlds.js?v=3';
-import {audioClips} from './english-audio.js';
+import {baseStages} from './progression.js?v=1';
+// The offline English clips (~330 KB) are only needed on a child page with
+// English cards, and only when no local English voice is available. Load them
+// in the background after the page is drawn instead of before it.
+let englishClips=null, englishLoad=null;
+const loadEnglishAudio=()=>englishLoad??=import('./english-audio.js')
+  .then(module=>{englishClips=module.audioClips;return englishClips;})
+  .catch(()=>{englishLoad=null;return null;});
 const readingAudioModules = {
   easy:()=>import('./reading-audio-easy.js'),
   medium:()=>import('./reading-audio-medium.js'),
@@ -36,6 +43,92 @@ async function api(path, body) {
   }
   return data;
 }
+// Parent commands carry an idempotency key. The key and the original request
+// (including the set version the parent saw) are stored in this browser
+// until the server gives a definite answer, so pressing again after a lost
+// reply, or after reloading the page, repeats the same command and can never
+// award or issue twice. A definite answer releases the key, so the next press
+// is a new, independent command. Each dashboard load reconciles stored
+// commands with the server instead of replaying them: one the server already
+// has was saved; one from an earlier day is dropped, never sent again.
+const PENDING_KEY='parent-commands';
+let memoryPending={}, durable=true;
+const inFlight=new Set();
+// Once a write to storage fails (disabled, full or private mode), the page
+// keeps pending commands in memory only: still safe within this page view,
+// but not across a reload, and the parent is told so.
+function readPending() {
+  if(!durable)return {...memoryPending};
+  try {
+    const stored=JSON.parse(localStorage.getItem(PENDING_KEY));
+    return stored && typeof stored==='object' && !Array.isArray(stored) ? stored : {};
+  } catch { durable=false; return {...memoryPending}; }
+}
+function writePending(all) {
+  memoryPending={...all};
+  if(!durable)return;
+  try { localStorage.setItem(PENDING_KEY,JSON.stringify(all)); } catch { durable=false; }
+}
+const newCommandId=()=>crypto.randomUUID?.() ??
+  Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
+function settle(key,id) {
+  const all=readPending();
+  if(all[key]?.id!==id)return;
+  delete all[key];
+  writePending(all);
+}
+async function command(key, path, body, day) {
+  const all=readPending();
+  let entry=all[key];
+  if(!entry || entry.saved || entry.path!==path || typeof entry.id!=='string') {
+    entry={id:newCommandId(),path,body,day};
+    all[key]=entry;
+    writePending(all);
+  }
+  inFlight.add(key);
+  try {
+    // Always the stored request: a retry keeps the original parameters.
+    const result=await api(path,{...entry.body,commandId:entry.id});
+    settle(key,entry.id);
+    return result;
+  } catch(err) {
+    if(err.status && err.status<500)settle(key,entry.id);
+    throw err;
+  } finally {
+    inFlight.delete(key);
+  }
+}
+// A command found saved stays marked for the rest of its day, so the next
+// press of the same button asks before doing it a second time, even after a
+// reload. Returns a note for the parent while such a command is unresolved.
+const savedEarlier=key=>readPending()[key]?.saved===true;
+const announced=new Set();
+function forget(key) {
+  const all=readPending();
+  delete all[key];
+  writePending(all);
+}
+function reconcile(data) {
+  const all=readPending(), known=new Set(data.commands??[]);
+  let saved=0, dropped=0, waiting=0;
+  for(const [key,entry] of Object.entries(all)) {
+    if(inFlight.has(key))continue;
+    if(entry?.day!==data.day) { if(!entry?.saved && !known.has(entry?.id))dropped++; delete all[key]; }
+    else if(entry.saved || known.has(entry.id)) {
+      entry.saved=true;
+      // Tell the parent once per page view, not on every refresh.
+      if(!announced.has(entry.id)) { announced.add(entry.id); saved++; }
+    }
+    else waiting++;
+  }
+  writePending(all);
+  if(!durable && Object.keys(all).length)
+    return 'הדפדפן לא שומר פעולות שלא אושרו. אם טוענים את הדף מחדש, בדקו את הטבלה לפני לחיצה נוספת.';
+  if(waiting)return 'פעולה קודמת עדיין לא אושרה. לחיצה נוספת תנסה שוב את אותה פעולה.';
+  if(dropped)return 'פעולה קודמת מיום אחר לא אושרה ולא נשלחה שוב. בדקו את הטבלה ונסו שוב אם צריך.';
+  if(saved)return 'פעולה קודמת נשמרה, גם אם לא התקבל עליה אישור. הטבלה מעודכנת.';
+  return '';
+}
 function routeReload(container) {
   const retry = add('button','טעינה מחדש',container);
   retry.onclick = () => location.reload();
@@ -62,13 +155,15 @@ function speakWord(word, index, status) {
   if (playingAudio) { playingAudio.pause(); playingAudio=null; }
   const synth=window.speechSynthesis;
   if (synth) synth.cancel();
-  const fallback=()=>{
+  const play=clips=>{
     if (serial!==speechSerial) return;
-    const clip=audioClips[index];
+    const clip=clips?.[index];
     if (!clip) { status.textContent='לא הצלחנו להשמיע. נסו שוב.'; return; }
     playingAudio=slowRecording(clip);
     playingAudio.play().catch(()=>{ if(serial===speechSerial) status.textContent='לא הצלחנו להשמיע. נסו שוב.'; });
   };
+  // Normally already loaded, so playback starts inside the same tap.
+  const fallback=()=>englishClips ? play(englishClips) : loadEnglishAudio().then(play);
   // Prefer an installed English voice; the bundled offline recording is reliable
   // even when speech synthesis is unavailable on this phone.
   const voice=synth?.getVoices().find(v=>v.lang.toLowerCase().startsWith('en') && v.localService);
@@ -189,7 +284,8 @@ function worldSection(work,onRevision) {
   let previous;
   try {previous=JSON.parse(localStorage.getItem(seenKey));} catch {}
   const update=progress=>{
-    const stages=Object.fromEntries(Object.keys(subjectNames).map(subject=>[subject,Math.min(10,Math.max(0,Number(progress?.[subject])||0))]));
+    // Chapter One art only ever receives the base stage (0–10).
+    const stages=baseStages(progress);
     if(current && Object.keys(stages).every(k=>current[k]===stages[k])) return;
     art.innerHTML=renderWorld(work.student,stages);
     const before=current??previous;
@@ -283,7 +379,10 @@ async function studentView() {
   const allowedWords=new Set((work.english??[]).map(w=>w.index));
   const draftWords=readDraft(practicedKey);
   const practiced=new Set([...(work.englishPracticed??[]),...(Array.isArray(draftWords)?draftWords:[])].filter(i=>allowedWords.has(i)));
-  if (work.english?.length) englishSection(form,work.english,practiced,()=>writeDraft(practicedKey,[...practiced]));
+  if (work.english?.length) {
+    englishSection(form,work.english,practiced,()=>writeDraft(practicedKey,[...practiced]));
+    setTimeout(loadEnglishAudio,0);
+  }
   const reading = work.reading ? readingSection(form,work.reading,key+':reading') : null;
   const submitArea=add('div','',form);
   submitArea.className='submit-area';
@@ -324,6 +423,11 @@ async function studentView() {
     }
   }
   renderResult(work);
+  if (work.damaged) {
+    // The saved work could not be read. Keep it untouched and wait for a new set.
+    button.disabled = true;
+    status.textContent = 'לא הצלחנו לקרוא את ההגשה. אפשר לבקש סט חדש מההורים.';
+  }
   form.addEventListener('submit',async event => {
     event.preventDefault();
     if (outOfDate) return;
@@ -431,7 +535,7 @@ async function parentView() {
   const settings = add('div','');
   add('h2','תרגול יומי',settings);
   const forms = new Map();
-  let busy = false, approving=false;
+  let busy = false, approving=false, currentDay=null;
   const showProgress=data=>{
     progress.replaceChildren();
     add('h2','התקדמות',progress);
@@ -456,9 +560,15 @@ async function parentView() {
         button.dataset.subject=subject;
         button.onclick=async()=>{
           if(busy||approving)return;
+          const key='manual:'+child.student+':'+subject;
+          // An earlier press whose reply was lost turned out to be saved.
+          if(savedEarlier(key)) {
+            if(!window.confirm('הקידום הקודם ב'+subjectNames[subject]+' ל'+child.label+' כבר נשמר. להוסיף עוד שלב?'))return;
+            forget(key);
+          }
           approving=true;button.disabled=true;
           try{
-            await api('parent/manual-progress',{student:child.student,subject});
+            await command(key,'parent/manual-progress',{student:child.student,subject},currentDay);
             message.textContent=subjectNames[subject]+' · '+child.label+' התקדמה בשלב אחד.';
             await load();
           } catch(err){message.textContent=err.message;await load();}
@@ -470,6 +580,7 @@ async function parentView() {
   function reviewCard(row,day,container){
     const card=add('article','',container);card.className='review-card';
     add('h3',row.label+(row.day===day?' · היום':' · '+formatDay(row.day))+' · '+time.format(new Date(row.submitted)),card);
+    if(row.damaged){add('p','לא הצלחנו לקרוא את ההגשה הזאת. היא נשמרה כמו שהיא.',card);return;}
     if(!row.complete)add('p','הגשה חלקית',card);
     for(const [subject,label] of Object.entries(subjectNames)){
       if(!Object.hasOwn(row.approved,subject))continue;
@@ -533,6 +644,9 @@ async function parentView() {
     refresh.disabled = true;
     try {
       const data=await api('parent');
+      currentDay=data.day;
+      const note=reconcile(data);
+      if(note)message.textContent=note;
       date.textContent = 'היום: '+formatDay(data.day);
       showProgress(data);
       today.replaceChildren();
@@ -543,13 +657,18 @@ async function parentView() {
         add('p',row.reviewed ? 'הוגש ✓ · '+time.format(new Date(row.submitted))+' · '+row.score+' מתוך '+row.total+' בחשבון' : row.submitted ? (row.complete?'הוגש':'הוגש חלקית')+' · '+time.format(new Date(row.submitted)) : 'טרם הוגש',card);
         const retry=add('button','סט חדש ל'+row.label,card);
         retry.onclick=async()=>{
-          if (!window.confirm('להחליף את הסט? כל סט מאושר יקדם את העולם.')) return;
+          const key='new-set:'+row.student;
+          const question=savedEarlier(key)
+            ? 'הסט החדש ל'+row.label+' כבר נוצר לפני רגע. ליצור עוד סט?'
+            : 'להחליף את הסט? כל סט מאושר יקדם את העולם.';
+          if (!window.confirm(question)) return;
+          if (savedEarlier(key)) forget(key);
           retry.disabled=true;
           try {
-            await api('new-set',{student:row.student});
+            await command(key,'new-set',{student:row.student,expectedVersion:row.version},currentDay);
             message.textContent='הסט התחלף. אותו קישור יפתח את התרגילים החדשים.';
             await load();
-          } catch (err) {message.textContent=err.message; retry.disabled=false;}
+          } catch (err) {message.textContent=err.message; retry.disabled=false; await load();}
         };
       }
       reviews.replaceChildren();

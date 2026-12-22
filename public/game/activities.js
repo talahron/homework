@@ -217,5 +217,25 @@ export function activities(scene, pet, reduced) {
       reduced,
     });
   }
-  return { begin, stop, pose, render, current: (t) => (active && t < active.end ? active.kind : '') };
+  // After an island is rebuilt, keep an ongoing activity on the equivalent
+  // new spot (same stable ID) without restarting it, or end it if the object
+  // no longer exists.
+  function retarget(land, t) {
+    if (!active) return;
+    const spot = land.spots.find((s) => s.id === active.spot.id);
+    if (!spot || !land.ids.has(spot.id)) return stop(t);
+    active.spot = spot;
+    active.point = vec(land.x + spot.x, spot.y, spot.z);
+  }
+  return {
+    begin,
+    stop,
+    pose,
+    render,
+    retarget,
+    setPet(next) {
+      pet = next;
+    },
+    current: (t) => (active && t < active.end ? active.kind : ''),
+  };
 }

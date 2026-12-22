@@ -1,19 +1,11 @@
-import { children, inventory } from './catalog.js';
+import { children, giftKinds, inventory } from './catalog.js';
 import { walkX, walkZ } from './route.js';
 import { clearGround } from './places.js';
 
 // One cosmetic copy per source per child, no destructive operation. The
 // source and its creator never change. Custody follows the landing island.
-export const sources = Object.freeze({
-  bloom: 'flower',
-  rose: 'flower',
-  violet: 'flower',
-  tall: 'flower',
-  ...Object.fromEntries(Array.from({ length: 7 }, (_, i) => ['border' + i, 'flower'])),
-  mushrooms: 'mushroom',
-  crystals: 'crystal',
-  geodes: 'crystal',
-});
+// Giftable sources and their model kinds are item capabilities in catalog.js.
+export const sources = giftKinds;
 export const giftId = (creator, source) => creator + '.' + source;
 export const spacing = 1.27;
 const child = (v) => typeof v === 'string' && Object.hasOwn(children, v);

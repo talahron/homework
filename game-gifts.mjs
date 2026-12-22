@@ -1,19 +1,7 @@
 import { change, spacing } from './public/game/gift-rules.js';
+import { tables } from './schema.mjs';
 
-// The player can hold only one item. SQLite allows multiple NULLs in a
-// UNIQUE column. No history, text, credentials or gameplay traces are kept.
-const schema = `CREATE TABLE IF NOT EXISTS game_gifts (
- id TEXT PRIMARY KEY NOT NULL,
- creator TEXT NOT NULL CHECK(creator IN ('beginner','advanced')),
- source TEXT NOT NULL,
- version INTEGER NOT NULL CHECK(version>0),
- holder TEXT UNIQUE CHECK(holder IN ('beginner','advanced')),
- island TEXT CHECK(island IN ('beginner','advanced')),
- x REAL, z REAL,
- CHECK(id=creator||'.'||source),
- CHECK((holder IS NOT NULL AND island IS NULL AND x IS NULL AND z IS NULL)
-    OR (holder IS NULL AND island IS NOT NULL AND x IS NOT NULL AND z IS NOT NULL))
-)`;
+const schema = tables.game_gifts;
 export async function readGifts(db) {
   const { results } = await db
     .prepare('SELECT id,creator,source,version,holder,island,x,z FROM game_gifts ORDER BY id')

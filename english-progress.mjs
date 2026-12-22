@@ -2,8 +2,16 @@ import {englishWords, vocabulary, REVIEW_GAPS} from './vocabulary.mjs';
 
 // At most one small refreshed-set snapshot per child. It keeps the exact
 // selection stable even if a submission changes the review queue.
-export const englishSetSchema = 'CREATE TABLE IF NOT EXISTS refreshed_english (student TEXT PRIMARY KEY, day TEXT NOT NULL, version INTEGER NOT NULL, words TEXT NOT NULL)';
-export const englishProgressSchema = 'CREATE TABLE IF NOT EXISTS english_progress (student TEXT NOT NULL, word_index INTEGER NOT NULL, repetitions INTEGER NOT NULL, last_seen TEXT NOT NULL, next_due TEXT NOT NULL, PRIMARY KEY(student,word_index))';
+// A stored selection is used only if every card is a known vocabulary index.
+// Otherwise the regular queue is shown and the stored row is left untouched.
+function readWords(text) {
+  try {
+    const words=JSON.parse(text);
+    if(Array.isArray(words) && words.every(w=>w && Number.isInteger(w.index) && vocabulary[w.index]
+      && typeof w.word==='string'))return words;
+  } catch {}
+  return null;
+}
 const statesFor=async(db,student)=>{
   const {results}=await db.prepare('SELECT word_index,repetitions,last_seen,next_due FROM english_progress WHERE student=?').bind(student).all();
   return results;
@@ -11,7 +19,10 @@ const statesFor=async(db,student)=>{
 export async function savedEnglishSet(db,student,day,version=0) {
   if(!version)return null;
   const row=await db.prepare('SELECT words FROM refreshed_english WHERE student=? AND day=? AND version=?').bind(student,day,version).first();
-  return row ? JSON.parse(row.words) : null;
+  if(!row)return null;
+  const words=readWords(row.words);
+  if(!words)console.warn('Unreadable refreshed English set kept unchanged',student,day,version);
+  return words;
 }
 export async function dailyEnglish(db,student,day,count,version=0) {
   if(!count)return [];

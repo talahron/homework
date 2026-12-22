@@ -1,35 +1,15 @@
 // Legacy daily rewards remain intact. New rewards are keyed by child, day,
 // set version and subject, so multiple approved sets may grow on one day.
 // Only tiny keys are retained, never answer text.
+import { tables, COMMAND_RETENTION_DAYS } from './schema.mjs';
+import { VISUAL_STAGE_CAP } from './public/progression.js';
 export const SUBJECTS = {math:'חשבון',english:'אנגלית',reading:'שפה'};
-export const MAX_WORLD_LEVEL = 10;
-export const approvalSchema = "CREATE TABLE IF NOT EXISTS world_approvals (student TEXT NOT NULL, day TEXT NOT NULL, subject TEXT NOT NULL CHECK(subject IN ('math','english','reading')), PRIMARY KEY(student,day,subject))";
-export const setApprovalSchema = "CREATE TABLE IF NOT EXISTS world_set_approvals (student TEXT NOT NULL, day TEXT NOT NULL, version INTEGER NOT NULL, subject TEXT NOT NULL CHECK(subject IN ('math','english','reading')), credited INTEGER NOT NULL CHECK(credited IN (0,1)), PRIMARY KEY(student,day,version,subject))";
-// Manual practice awards are independent of submissions: just six possible counters.
-const manualSchema = "CREATE TABLE IF NOT EXISTS world_manual_progress (student TEXT NOT NULL, subject TEXT NOT NULL CHECK(subject IN ('math','english','reading')), count INTEGER NOT NULL CHECK(count>0), PRIMARY KEY(student,subject))";
-const launchSchema = 'CREATE TABLE IF NOT EXISTS world_launch (id INTEGER PRIMARY KEY CHECK(id=1), starts TEXT NOT NULL)';
+// The parent table's visual maximum. Raw totals are never capped.
+export const MAX_WORLD_LEVEL = VISUAL_STAGE_CAP;
+// Kept as named exports for tests that build legacy snapshots.
+export const approvalSchema = tables.world_approvals;
+export const setApprovalSchema = tables.world_set_approvals;
 const pruned = new WeakMap();
-
-export async function initWorld(db, day) {
-  await db.prepare(approvalSchema).run();
-  await db.prepare(setApprovalSchema).run();
-  await db.prepare(manualSchema).run();
-  await db.prepare(launchSchema).run();
-  // A previously reviewed, still-open subject already earned its legacy
-  // reward. Reserve that exact set key without counting the reward twice.
-  // New approvals write the set key atomically with their review flag, so
-  // this is idempotent on every Worker instance and never changes a key.
-  await db.prepare(`INSERT OR IGNORE INTO world_set_approvals(student,day,version,subject,credited)
-    SELECT d.student,d.day,d.version,a.subject,0 FROM daily d JOIN world_approvals a
-      ON a.student=d.student AND a.day=d.day
-    WHERE d.details IS NOT NULL AND d.submitted IS NOT NULL
-      AND (json_type(d.details,'$.reviewedSubjects') IS NULL OR EXISTS
-        (SELECT 1 FROM json_each(d.details,'$.reviewedSubjects') WHERE value=a.subject))`).run();
-  await db.prepare('INSERT OR IGNORE INTO world_launch (id,starts) VALUES (1,?)').bind(day).run();
-  // The owner requested removal of the previous submission history. Begin
-  // approval tracking at first live use; don't award retroactive progress.
-  await db.prepare('DELETE FROM daily WHERE day < (SELECT starts FROM world_launch WHERE id=1)').run();
-}
 
 export async function prunePast(db, day) {
   if (pruned.get(db) === day) return;
@@ -38,6 +18,8 @@ export async function prunePast(db, day) {
   // the day has passed. Never discard a separate unreviewed submission.
   const {results}=await db.prepare('SELECT student,day,version,submitted,score,details FROM daily WHERE day < ? AND details IS NOT NULL').bind(day).all();
   for(const row of results)await finishReview(db,row.student,row.day,day,row.version,true);
+  // Idempotency keys only need to outlive a retry, not the family history.
+  await db.prepare("DELETE FROM parent_commands WHERE day < date(?, ?)").bind(day,'-'+COMMAND_RETENTION_DAYS+' days').run();
   pruned.set(db,day);
 }
 
@@ -61,34 +43,58 @@ export function completeSubmission(saved) {
 }
 
 export const blankProgress = () => ({math:0,english:0,reading:0});
-// All three renderers use the same total. A pre-migration game-only read can
-// safely omit the manual table until the first normal worksheet/parent request.
-const progressRows = (includeManual=true) => `SELECT student,subject,1 AS amount FROM world_approvals
-    UNION ALL SELECT student,subject,1 AS amount FROM world_set_approvals WHERE credited=1
-    ${includeManual ? 'UNION ALL SELECT student,subject,count AS amount FROM world_manual_progress' : ''}`;
-export async function allProgress(db,includeManual=true) {
-  const {results} = await db.prepare(`SELECT student,subject,SUM(amount) AS count FROM (
-    ${progressRows(includeManual)}
-  ) GROUP BY student,subject`).all();
+function collect(results, student) {
   const progress={beginner:blankProgress(),advanced:blankProgress()};
-  for (const row of results) if(Object.hasOwn(progress,row.student) && Object.hasOwn(SUBJECTS,row.subject)) progress[row.student][row.subject] = row.count;
-  return progress;
+  for (const row of results) {
+    if(Object.hasOwn(progress,row.student) && Object.hasOwn(SUBJECTS,row.subject)) progress[row.student][row.subject]+=Number(row.count);
+  }
+  return student ? progress[student] : progress;
 }
-
+// Authoritative totals on a migrated database: at most six counter rows and
+// six manual rows, independent of how long the family has used the app.
+const counterRows = `SELECT student,subject,earned AS count FROM world_progress
+    UNION ALL SELECT student,subject,count FROM world_manual_progress`;
+export async function allProgress(db) {
+  const {results}=await db.prepare(counterRows).all();
+  return collect(results);
+}
 export async function studentProgress(db,student) {
-  const {results} = await db.prepare(`SELECT subject,SUM(amount) AS count FROM (
-    ${progressRows()}
-  ) WHERE student=? GROUP BY subject`).bind(student).all();
-  const result=blankProgress();
-  for(const row of results) if(Object.hasOwn(SUBJECTS,row.subject)) result[row.subject]=row.count;
-  return result;
+  const {results}=await db.prepare(`SELECT student,subject,earned AS count FROM world_progress WHERE student=?
+    UNION ALL SELECT student,subject,count FROM world_manual_progress WHERE student=?`).bind(student,student).all();
+  return collect(results,student);
+}
+// The original ledger computation. Used by the read-only game view on a
+// database that has not been migrated yet, and to audit the counters.
+export async function ledgerProgress(db, {manual=true, sets=true}={}) {
+  const {results} = await db.prepare(`SELECT student,subject,COUNT(*) AS count FROM (
+    SELECT student,subject FROM world_approvals
+    ${sets ? 'UNION ALL SELECT student,subject FROM world_set_approvals WHERE credited=1' : ''}
+  ) GROUP BY student,subject
+  ${manual ? 'UNION ALL SELECT student,subject,count FROM world_manual_progress' : ''}`).all();
+  return collect(results);
+}
+// Returns every (student, subject) whose counter differs from its ledgers.
+export async function auditProgress(db) {
+  const [counted,ledger]=await Promise.all([allProgress(db),ledgerProgress(db)]);
+  const mismatches=[];
+  for(const student of Object.keys(ledger)) for(const subject of Object.keys(SUBJECTS)) {
+    if(counted[student][subject]!==ledger[student][subject])
+      mismatches.push({student,subject,counter:counted[student][subject],ledger:ledger[student][subject]});
+  }
+  return mismatches;
 }
 
-export async function awardManualProgress(db,student,subject) {
-  // An atomic upsert also counts simultaneous explicit awards from both parents.
-  await db.prepare(`INSERT INTO world_manual_progress(student,subject,count) VALUES (?,?,1)
-    ON CONFLICT(student,subject) DO UPDATE SET count=count+1`).bind(student,subject).run();
-  return studentProgress(db,student);
+// A parent +1 is recorded as an idempotent command. The parent_commands
+// trigger increments the aggregate counter in the same statement, so a
+// retried command ID never awards twice and an old Worker's direct upsert
+// still lands in the same six counters during a rolling deploy.
+export async function awardManualProgress(db,student,subject,command,day) {
+  const result=await db.prepare(`INSERT INTO parent_commands(id,kind,student,subject,day)
+    VALUES (?,'manual',?,?,?) ON CONFLICT(id) DO NOTHING`).bind(command,student,subject,day).run();
+  const row=await db.prepare('SELECT kind,student,subject FROM parent_commands WHERE id=?').bind(command).first();
+  const same=row?.kind==='manual' && row.student===student && row.subject===subject;
+  return {applied:same && Number(result?.meta?.changes ?? result?.changes ?? 0)>0, conflict:!same,
+    progress:await studentProgress(db,student)};
 }
 
 export async function approvedFor(db,student,day) {
@@ -100,9 +106,34 @@ export const submittedFor = (db,student,day,version) => db.prepare(
   'SELECT student,day,version,submitted,score,details FROM daily WHERE student=? AND day=? AND version=? AND submitted IS NOT NULL'
 ).bind(student,day,version).first();
 
+const isSubject = s => Object.hasOwn(SUBJECTS,s);
+const optionalArray = (value, valid) => value===undefined || (Array.isArray(value) && value.every(valid));
+// Snapshots are validated on read, leniently enough for every historical
+// shape (math-only array, math+English, +reading, +review/rejection state).
+// A snapshot that cannot be read is reported as damaged and is never
+// overwritten, pruned or silently replaced.
+export function parseSubmission(details) {
+  let saved;
+  try { saved=JSON.parse(details); } catch { return null; }
+  if(Array.isArray(saved)) saved={math:saved,english:[]};
+  if(!saved || typeof saved!=='object') return null;
+  const mathOk=Array.isArray(saved.math) && saved.math.every(q=>q && typeof q==='object' &&
+    typeof q.question==='string' && Number.isSafeInteger(q.expected) &&
+    (q.answer===null || q.answer===undefined || Number.isFinite(q.answer)));
+  const englishOk=optionalArray(saved.english,w=>w && typeof w==='object' && Number.isInteger(w.index));
+  const readingOk=saved.reading==null || (typeof saved.reading==='object' &&
+    (saved.reading.response===undefined || typeof saved.reading.response==='string'));
+  if(!mathOk || !englishOk || !readingOk || !optionalArray(saved.englishPracticed,Number.isInteger)
+    || !optionalArray(saved.reviewedSubjects,isSubject) || !optionalArray(saved.rejectedSubjects,isSubject)) return null;
+  return saved;
+}
+export const damaged = Object.freeze({damaged:true,math:[],english:[],englishPracticed:[],reading:null,reviewedSubjects:[]});
 export function decodeSubmission(row) {
-  const saved=row?.details ? JSON.parse(row.details):null;
-  return Array.isArray(saved)?{math:saved,english:[]}:saved;
+  if(!row?.details) return null;
+  const saved=parseSubmission(row.details);
+  if(saved) return saved;
+  console.warn('Unreadable submission snapshot kept unchanged', row.student, row.day, row.version);
+  return damaged;
 }
 
 // Legacy snapshots used the daily reward as their review flag. New snapshots
@@ -115,7 +146,9 @@ export async function submissionApprovals(db,row,saved=decodeSubmission(row)) {
 export async function finishReview(db,student,reviewDay,today,version,pruning=false) {
   const row=await submittedFor(db,student,reviewDay,version);
   if(!row?.details)return;
-  const saved=decodeSubmission(row), subjects=eligibleSubjects(saved);
+  const saved=decodeSubmission(row);
+  if(saved.damaged)return;
+  const subjects=eligibleSubjects(saved);
   const approved=await submissionApprovals(db,row,saved);
   // A rejection never authorizes discarding an active worksheet. Only
   // the existing past-day pruning pass may retire a closed rejected set.
@@ -138,6 +171,7 @@ export async function pendingReviews(db) {
   const pending=[];
   for(const row of results) {
     const saved=decodeSubmission(row);
+    if(saved.damaged) { pending.push({row,saved,status:{}}); continue; }
     const approved=await submissionApprovals(db,row,saved);
     const subjects=eligibleSubjects(saved).filter(s=>!saved.rejectedSubjects?.includes(s));
     const status=Object.fromEntries(subjects.map(s=>[s,approved.has(s)]));
