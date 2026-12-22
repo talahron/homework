@@ -6,7 +6,7 @@ import {DatabaseSync} from 'node:sqlite';
 import {exercises,handleApi,israelDay,schema} from './app.mjs';
 import {renderWorld} from './public/worlds.js';
 import {READING_BANK} from './reading-bank.mjs';
-import {readingFor} from './reading.mjs';
+import {ADVENTURE_START_DAY,readingFor} from './reading.mjs';
 
 const tokens={beginner:'a'.repeat(64),advanced:'b'.repeat(64),parent:'c'.repeat(64)};
 const hashes=Object.fromEntries(Object.entries(tokens).map(([role,token])=>[createHash('sha256').update(token).digest('hex'),role]));
@@ -213,14 +213,34 @@ test('reading bank: unique IDs, complete content, distinct day-to-day within eac
     assert(bank.length>=20);
     const seen=new Set();
     for(let offset=0;offset<bank.length;offset++) {
-      const d=new Date(Date.UTC(2026,11,19+offset)).toISOString().slice(0,10);
+      const d=new Date(Date.parse(ADVENTURE_START_DAY+'T00:00:00Z')+offset*86400000).toISOString().slice(0,10);
       const item=readingFor(d,level);
-      assert(item.id && item.title && item.passage && item.question.endsWith('?') && item.answer);
+      assert(item.id===bank[offset].id && item.title && item.passage && item.question.endsWith('?') && item.answer);
       assert(!ids.has(item.id));ids.add(item.id);
       assert(!seen.has(item.passage));seen.add(item.passage);
     }
     assert.equal(seen.size,bank.length);
   }
+});
+
+test('adventure rollout leaves an existing worksheet and pending reading answer unchanged',async t=>{
+  const {send,sqlite}=fixture();
+  t.after(()=>sqlite.close());
+  const json=async(...args)=>{const r=await send(...args);assert.equal(r.status,200);return r.json();};
+  const start=new Date(ADVENTURE_START_DAY+'T08:00:00Z');
+  const oldDate=new Date(start.getTime()-86400000);
+  const previous=await json('beginner','today',undefined,oldDate);
+  assert(!previous.reading.id.startsWith('adventure-'));
+  await json('beginner','submit',{day:previous.day,version:previous.version,answers:[null,null,null],
+    englishPracticed:[],readingAnswer:'היא מצאה את החפץ בתיק.'},oldDate);
+  assert.equal((await json('beginner','today',undefined,oldDate)).reading.id,previous.reading.id);
+  const next=await json('beginner','today',undefined,start);
+  assert(next.reading.id.startsWith('adventure-'));
+  assert.notEqual(next.reading.passage,previous.reading.passage);
+  const review=(await json('parent','parent',undefined,start)).reviews.find(x=>x.day===previous.day);
+  assert.equal(review.reading.id,previous.reading.id);
+  assert.equal(review.reading.question,previous.reading.question);
+  assert.equal(review.reading.response,'היא מצאה את החפץ בתיק.');
 });
 
 test('parent approval grows each set once, then erases raw answers',async()=>{

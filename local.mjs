@@ -32,10 +32,12 @@ export function createLocalServer(database, keys) {
     ['/homework-icon.png', ['homework-icon.png', 'image/png']],
     ['/english-pictures.webp', ['english-pictures.webp', 'image/webp']],
     ['/english-audio.js', ['english-audio.js', 'text/javascript; charset=utf-8']],
-    ...['easy', 'medium', 'hard'].map((level) => [
-      '/reading-audio-' + level + '.js',
-      ['reading-audio-' + level + '.js', 'text/javascript; charset=utf-8'],
-    ]),
+    ...['', 'adventure-'].flatMap((prefix) =>
+      ['easy', 'medium', 'hard'].map((level) => [
+        '/reading-audio-' + prefix + level + '.js',
+        ['reading-audio-' + prefix + level + '.js', 'text/javascript; charset=utf-8'],
+      ])
+    ),
     ['/ui.js', ['ui.js', 'text/javascript; charset=utf-8']],
     ['/worlds.js', ['worlds.js', 'text/javascript; charset=utf-8']],
     ['/progression.js', ['progression.js', 'text/javascript; charset=utf-8']],
