@@ -204,7 +204,7 @@ function chick(o) {
     const rows = [];
     for (let i = quills - 1; i >= 0; i--) {
       const f = i / (quills - 1);
-      rows.push({ l: 0.36 - f * 0.12 + (stage - 12) * 0.035, w: 0.066, z: -0.012 + i * 0.004, c: { c: (x, y, z, q) => (q < 0.6 ? blend('#ff9f5f', '#ffc87f', q / 0.6) : blend('#ffc87f', stage > 13 ? '#fff2b4' : '#ffe8b4', (q - 0.6) / 0.4)), glow: 0.2 }, open: [0.1 + 0.1 * (1 - f), 0.02 - f * 0.04, 0.42 - f * 1.5], fold: [0.06, -0.03 + f * 0.03, -0.6 - f * 0.62], late: f * 0.3 });
+      rows.push({ l: 0.36 - f * 0.12 + (stage - 12) * 0.035, w: 0.066, z: -0.022 + i * 0.006, c: { c: (x, y, z, q) => (q < 0.6 ? blend('#ff9f5f', '#ffc87f', q / 0.6) : blend('#ffc87f', stage > 13 ? '#fff2b4' : '#ffe8b4', (q - 0.6) / 0.4)), glow: 0.2 }, open: [0.1 + 0.1 * (1 - f), 0.02 - f * 0.04, 0.42 - f * 1.5], fold: [0.06, -0.03 + f * 0.03, -0.6 - f * 0.62], late: f * 0.3 });
     }
     if (soft)
       for (let i = 3; i >= 0; i--) {
@@ -402,25 +402,26 @@ function bird(o) {
       oval(q, { c: i % 2 ? '#58dcc6' : '#ffb347', glow: 0.55, shine: 1 }, 0, 0.035, 0.016, 0.016, 0.022, 0.012, 8);
     }
   // Wings: primaries on the hand, secondaries on the arm, the teal row, and
-  // shorter rows over their roots.
+  // shorter rows over their roots. Folded, they all lie on each other, so every
+  // feather keeps a layer of its own from the back of the wing to the front.
   const line = [[0, 0], [0.26, 0.22], [0.54, 0.4], [0.86, 0.5], [1.12, 0.42]],
     arm = (s) => { const i = Math.min(3, Math.floor(s * 4)), f = s * 4 - i; return [0, 1].map((k) => line[i][k] + (line[i + 1][k] - line[i][k]) * f); },
     lamp = (q) => 0.18 + tips * 0.55 * clamp((q - 0.66) / 0.26, 0, 1),
     dye = (a, m, e) => (x, y, z, q) => (q < 0.55 ? blend(a, m, q / 0.55) : blend(m, tips && q > 0.7 ? '#fff0a6' : e, (q - 0.55) / 0.45)),
     quills = [],
-    row = (count, s0, s1, l0, l1, width, a0, a1, z, c, glow, fold, extra = {}) => {
+    row = (count, s0, s1, l0, l1, width, a0, a1, z, c, glow, fold, { step = 0.005, ...extra } = {}) => {
       for (let i = count - 1; i >= 0; i--) {
         const f = i / (count - 1),
           [x, y] = arm(s0 + (s1 - s0) * f);
-        quills.push({ l: l0 + (l1 - l0) * f, w: width, z: z + (count - i) * 0.0045, c: { c, glow }, open: [x, y, a0 + (a1 - a0) * f], fold: fold(f), late: 0.7 - f * 0.7, ...extra });
+        quills.push({ l: l0 + (l1 - l0) * f, w: width, z: z + (count - i) * step, c: { c, glow }, open: [x, y, a0 + (a1 - a0) * f], fold: fold(f), late: 0.7 - f * 0.7, ...extra });
       }
     };
-  row(8, 1, 0.72, 1.12, 0.96, 0.112, 0.62, -0.62, -0.05, dye('#d9503a', '#ff8a4c', '#ffd878'), lamp, (f) => [0.16 + 0.05 * f, -0.22 + 0.07 * f, -0.3 + f * 0.1], { lift: 0.1, bow: 0.06, steps: 6 });
-  row(7, 0.7, 0.04, 0.9, 0.56, 0.118, -0.72, -1.62, -0.046, dye('#e2603f', '#ff9a56', '#ffdf8e'), lamp, (f) => [0.14 + 0.16 * f, -0.14 + 0.2 * f, -0.3 + f * 0.14], { late: 0.2 });
-  row(7, 0.98, 0.72, 0.6, 0.54, 0.09, 0.46, -0.64, 0.0, dye('#f07a48', '#ffb066', '#ffe7a4'), lamp, (f) => [0.1 + 0.05 * f, -0.16 + 0.06 * f, -0.28 + f * 0.1]);
-  row(6, 0.68, 0.06, 0.48, 0.36, 0.094, -0.72, -1.58, 0.004, dye('#1c9a94', '#4fd0b8', '#d8fff0'), (q) => 0.25 + 0.2 * q, (f) => [0.12 + 0.15 * f, -0.1 + 0.18 * f, -0.28 + f * 0.14], { late: 0.2 });
-  row(7, 0.96, 0.06, 0.38, 0.28, 0.084, 0.1, -1.5, 0.034, dye('#ff9a58', '#ffbf78', '#fff0c4'), 0.18, (f) => [0.06 + 0.17 * f, -0.1 + 0.19 * f, -0.28 + f * 0.14]);
-  row(6, 0.94, 0.02, 0.24, 0.22, 0.076, 0.25, -1.35, 0.064, dye('#ffb070', '#ffd49a', '#fffbe8'), 0.2, (f) => [0.02 + 0.14 * f, -0.07 + 0.17 * f, -0.28 + f * 0.14]);
+  row(8, 1, 0.72, 1.12, 0.96, 0.112, 0.62, -0.62, -0.13, dye('#d9503a', '#ff8a4c', '#ffd878'), lamp, (f) => [0.16 + 0.05 * f, -0.22 + 0.07 * f, -0.3 + f * 0.1], { lift: 0.1, bow: 0.06, steps: 6 });
+  row(7, 0.7, 0.04, 0.9, 0.56, 0.118, -0.72, -1.62, -0.09, dye('#e2603f', '#ff9a56', '#ffdf8e'), lamp, (f) => [0.14 + 0.16 * f, -0.14 + 0.2 * f, -0.3 + f * 0.14], { late: 0.2, step: 0.0095 });
+  row(7, 0.98, 0.72, 0.6, 0.54, 0.09, 0.46, -0.64, -0.018, dye('#f07a48', '#ffb066', '#ffe7a4'), lamp, (f) => [0.1 + 0.05 * f, -0.16 + 0.06 * f, -0.28 + f * 0.1]);
+  row(6, 0.68, 0.06, 0.48, 0.36, 0.094, -0.72, -1.58, 0.02, dye('#1c9a94', '#4fd0b8', '#d8fff0'), (q) => 0.25 + 0.2 * q, (f) => [0.12 + 0.15 * f, -0.1 + 0.18 * f, -0.28 + f * 0.14], { late: 0.2 });
+  row(7, 0.96, 0.06, 0.38, 0.28, 0.084, 0.1, -1.5, 0.053, dye('#ff9a58', '#ffbf78', '#fff0c4'), 0.18, (f) => [0.06 + 0.17 * f, -0.1 + 0.19 * f, -0.28 + f * 0.14]);
+  row(6, 0.94, 0.02, 0.24, 0.22, 0.076, 0.25, -1.35, 0.091, dye('#ffb070', '#ffd49a', '#fffbe8'), 0.2, (f) => [0.02 + 0.14 * f, -0.07 + 0.17 * f, -0.28 + f * 0.14]);
   for (const d of sides) {
     const joint = group(body, d * 0.19 * w, b + 0.58, 0.02, true);
     joint.rotation.order = 'YXZ';

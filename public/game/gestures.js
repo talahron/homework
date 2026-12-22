@@ -14,7 +14,7 @@ const arc = (f, a, b) => Math.sin(clamp((f - a) / (b - a), 0, 1) * pi);
 
 const moves = {
   // A happy hop with a shake of feathers or ears: the first signature move.
-  hello: { seconds: 1.5, act: (f) => ({ lift: 0.24 * Math.abs(Math.sin(f * pi * 3)) * (1 - f * 0.4), flutter: span(f, 0, 0.1, 0.8, 1), spread: 0.75 * span(f, 0, 0.12, 0.75, 1), tilt: 0.16 * Math.sin(f * tau * 1.5), joy: span(f, 0.12, 0.2, 0.75, 0.85), wag: 1 - f, squash: 0.06 * Math.sin(f * pi * 6) }) },
+  hello: { seconds: 1.5, act: (f) => ({ lift: 0.24 * Math.abs(Math.sin(f * pi * 3)) * (1 - f * 0.4), flutter: span(f, 0, 0.1, 0.8, 1), spread: 0.75 * span(f, 0, 0.12, 0.75, 1), tilt: 0.16 * Math.sin(f * tau * 1.5), joy: span(f, 0.12, 0.2, 0.75, 0.85), wag: span(f, 0, 0.12, 0.6, 1), squash: 0.06 * Math.sin(f * pi * 6) }) },
   // Head cocked to each side, one paw or wing up: "who, me?"
   curious: { seconds: 2, act: (f) => ({ tilt: 0.32 * Math.sin(f * tau), look: 0.25 * Math.sin(f * tau), raise: span(f, 0.3, 0.42, 0.75, 0.9), nod: -0.1 * arc(f, 0, 1), wag: arc(f, 0, 1), flutter: 0.3 * span(f, 0.55, 0.62, 0.72, 0.8) }) },
   // One slow turn in a ring of light.

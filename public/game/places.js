@@ -63,14 +63,14 @@ export const secondRest = [0, -0.984],
 // Garden features that arrive before math 12 float on small terraces that touch
 // the old rim. Each has a neck, so it can be reached without a jump.
 const terraces = {
-  raisedBed: [[-9.5, 12.2, 2.35], [-8.8, 10.7, 1.7]],
+  raisedBed: [[-9.5, 12.2, 2.35], [-7, 12.1, 1.5], [-8.8, 10.7, 1.7]],
   wonderTree: [[16.9, -8.7, 2.1], [15.6, -7.5, 1.6]],
   lagoon: [[12, 11, 2.6], [14.6, 11, 2.6], [11.7, 9.2, 1.7]],
   grotto: [[18, 7.8, 2.1], [17, 6.3, 1.5]],
   swing: [[-2.7, -13.4, 2.5], [-2.7, -11.6, 1.7]],
   lookout: [[12.3, -12, 2.2], [11.3, -10.2, 1.7]],
   fireflies: [[0.2, 13.8, 2.5], [0.2, 11.8, 1.8]],
-  pavilion: [[4.9, -14.1, 3], [4.6, -11.9, 1.9]],
+  pavilion: [[4.9, -14.1, 3], [7.6, -11.4, 1.35], [4.6, -11.9, 1.9]],
 };
 export const terraced = Object.keys(terraces);
 export function landShape(has) {
