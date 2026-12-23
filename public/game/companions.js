@@ -61,7 +61,7 @@ export function visitors(island, id, stages) {
   if (second) homes.push([second, waiting(second)[0], 'visitor2']);
   return homes.map(([pet, x, name], i) => {
     pet.root.position.set(x, 0, -0.984);
-    pet.root.rotation.y = 0.215;
+    pet.root.rotation.y = i && !pet.egg ? facing : 0.215;
     pet.root.scale.setScalar(0.859);
     const spot = { id: name, x, y: 0, z: -0.984, floor: 0, height: 1.1, radius: 1.1, kind: 'greet', label: 'שלום', last: -10 };
     island.spots.push(spot);
