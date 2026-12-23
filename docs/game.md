@@ -47,6 +47,17 @@
 
 אפשר לשאת מתנה אחת בכל פעם. מכל פרח גינה, מזוג הפטריות ומכל זוג גבישים אפשר ליצור מתנה אחת לכל ילדה. יש ארבעה פרחי גינה, שבעה פרחים מוזיקליים ושני זוגות גבישים וזוג פטריות בכל אי. פריטי הגינה המקוריים נשארים במקום, ומתנה שקיבלת לא משנה את השלבים שלך.
 
+## בועות קול
+
+1. כשאחת הבנות מגיעה לשלב 11 במקצוע כלשהו, ליד הגשר בשני העולמות מופיע מפריח בועות. התקרבי אליו ולחצי ״להפריח״. בפעם הראשונה הדפדפן שואל אם מותר להשתמש במיקרופון.
+2. בועה גדלה מהטבעת, ובתוכה המספרים 5, 4, 3, 2, 1. זה הזמן לדבר. בסוף ההקלטה נעצרת ונשלחת לבד. ״לבטל״ עוצר אותה, ושום דבר לא נשלח.
+3. הבועה עפה מעל הגשר ומחכה מעל המפריח של אחותך, גם אם היא לא במשחק עכשיו.
+4. בועה שמחכה לך מרחפת מעל המפריח שלך. לחצי ״להקשיב״ לידו, או געי בבועה. כשהקול נגמר הבועה מתפוגגת וההקלטה נמחקת. אם הפסקת באמצע, היא נשארת ומחכה לך.
+
+בכל רגע מחכה לכל ילדה בועה אחת לכל היותר. עד שאחותך שומעת את שלך, כתוב ליד המפריח שהבועה מחכה לה, ואחר כך אפשר להפריח חדשה. בועות לא מוסיפות דקות ולא נותנות אישורים. המיקרופון פתוח רק בזמן ההקלטה, ורק הילדה שהבועה נשלחה אליה יכולה לשמוע אותה.
+
+הכללים המדויקים, הפרטיות ומה שקורה כשמשהו משתבש מתוארים ב־[Voice bubbles](voice-bubbles.md).
+
 ## מוזיקה
 
 השמעה מתחילה אחרי מגע או מקש. כפתור התו משתיק או מחזיר את המוזיקה והצלילים, והבחירה נשמרת בדפדפן כשאפשר. בהגעה לקצה השני של הגשר הנעימה מתחלפת בהדרגה. הסתרת הלשונית משהה את השמע.
@@ -79,7 +90,7 @@
 
 ### Progress and privacy
 
-The game reads its snapshot via a same-origin authenticated GET to `/api/world?game=1`, and begins a visit with a POST to `/api/game/enter`, which answers the same. The existing Bearer validator chooses the student. Parent and missing credentials are rejected. Without [game time](game-time.md) left, both answers hold only her identity and her time. The ordinary worksheet response keeps its active day, version, review status and counts. The opt-in game view returns the player's identity, untouched counts, three capped visual levels for the other island and a bounded gift snapshot. The other child's homework, detailed counts beyond the last picture (20), history and token stay out of this response.
+The game reads its snapshot via a same-origin authenticated GET to `/api/world?game=1`, and begins a visit with a POST to `/api/game/enter`, which answers the same. The existing Bearer validator chooses the student. Parent and missing credentials are rejected. Without [game time](game-time.md) left, both answers hold only her identity and her time. The ordinary worksheet response keeps its active day, version, review status and counts. The opt-in game view returns the player's identity, untouched counts, three capped visual levels for the other island, a bounded gift snapshot and whether a voice bubble waits. The other child's homework, detailed counts beyond the last picture (20), history and token stay out of this response.
 
 The game requests bypass worksheet setup, migration and pruning. They read the trigger-maintained counters through `allProgress` in `world.mjs`. The totals include legacy daily credits, credited per-set approvals and manual parent awards. Different approved versions on one Israel day can each advance a subject. Approving one version twice or extending a partial submission does not earn a duplicate credit. On an empty database, or one that has not been migrated yet, the answer is that no time is left. A failed query is an error. The client keeps the last good scene in memory on a transient error, retries when visible, online or on demand, and polls every 20 seconds while visible. Only the audio preference uses browser storage in the live game. The synthetic demo can also remember mock gifts on the same browser. No new progress or asset table is created by the game.
 
@@ -92,6 +103,10 @@ The game requests bypass worksheet setup, migration and pruning. They read the t
 - `put` accepts an ID, version, destination island and local ground coordinates. Placement reserves today's and future garden and house footprints, excludes bridge and edges, and checks nearby gifts again inside the conditional SQL update. Movement and bridge crossing are client-side. The server validates custody and the requested ground position without tracking where the child walked.
 - Conditional updates and stable IDs protect against duplicate requests. A lost reply prompts a read. Both clients merge by increasing version on the existing 20-second poll. Gift-only changes update meshes in place. There is no presence transport. At most 28 rows are shared, containing only source and creator IDs, the current holder or placement, and a revision.
 - `music.js` renders the two original 16-bar scores locally into mono Web Audio buffers at 22,050 Hz. Tails wrap across the loop. Arrival cues a 2.05-second fade between the 39-second mountain theme and the 60-second space theme. The game reuses one audio context. Muting and hiding the tab suspend it. Music, effects and gift models require no external service.
+
+### Voice bubbles
+
+`voice_bubbles` holds one recording at most for each child, until she has heard it, and `voice_receipts` the keys that a repeated request needs. Only `/api/game/voice` reads or writes a recording, for the child whose link is used and while her visit runs. Rules, privacy, failures and limits are in [voice-bubbles.md](voice-bubbles.md).
 
 ### Build and check
 
@@ -107,6 +122,7 @@ node scripts/game/preview.mjs game-preview.html
 CHROMIUM=/path/to/chromium node scripts/game/browser.mjs review
 CHROMIUM=/path/to/chromium node scripts/game/family.mjs review
 CHROMIUM=/path/to/chromium node scripts/game/visits.mjs review
+CHROMIUM=/path/to/chromium node scripts/game/bubbles.mjs review
 CHROMIUM=/path/to/chromium node scripts/game/tour.mjs review
 CHROMIUM=/path/to/chromium node scripts/game/gallery.mjs game-preview.html review
 CHROMIUM=/path/to/chromium node scripts/game/offline.mjs game-preview.html review
@@ -130,6 +146,7 @@ The browser harness listens only on loopback and uses a new in-memory SQLite dat
 | Every new thing | The tour walks to each object of stages 11–20 in the real page, uses it with the action button, sees it work and end, and leaves half-way; no writes, no messages in the console |
 | Two companions | Arrival, hatching, the picture of every stage as it appears on her button, switching by button and key, playing together, celebration, a present in flight while switching, unlocks while playing, the egg, visits, the buttons on ten screens (inside, apart, and right under a finger that lands beside the middle) and reduced motion |
 | A visit and its end | Asleep and awake, the direct address, the countdown of the parent, one way of the sun for fifteen minutes, reload, second device, more time, sunset in the middle of an activity or with a present, a night that draws back, no connection, a page in the background, and the family preview |
+| Voice bubbles | With a real recorder and a test signal: both directions with one of them away, both at once, a microphone that is refused, late, missing or in use, a recording that is broken off, a lost answer, no connection, listening that is broken off, two devices, the last seconds and the night, a present in her hands, another companion, from stage 10 to 11, reduced motion, and the preview with both worlds |
 | Movement and bridge | Walkable area, unchanged outdoor speed, edge probes, both seams, no movement on open, pause, rail limits, keyboard and touch round trips, taps on the offline file |
 | Contextual actions | Stage gates, stale targets, repeated use, effect sizes, keyboard and touch cancellation, drink, read, sit, nap, pick, water, swim and opening the bridge while asleep |
 | Gifts | Token and stage checks, conditional races, loss of a write reply, delivery with the other profile closed, pickup, reload, relocation, stale snapshots, bridge continuity and standalone crystal transfer |
@@ -145,7 +162,7 @@ The suites have to be right on a slow computer as well: with software drawing, t
 
 One storybook look covers the worksheet picture and the game: an alpine dawn for שקד and a violet nebula for יובל. Colours are written in display space, so a hex value in a 3D builder is the colour on the screen and matches the same value in the SVG. Both draw the same castle and saucer, the same flower kinds (daisy, rose, bell, star, tulip) and the same faces at every stage. Sizes, positions, routes, touch areas and every unlock range are unchanged by the artwork.
 
-Performance budget for a fully grown island, measured by `lifecycle.mjs`: it opens about as fast as stage 10 did before the second chapter, in at most 40 draw calls (`frame.test.mjs`) and with 15 shader programs in the whole game. Grass, petals and leaves that the camera never sees from behind have one side only. Only what a companion or a visitor sets in motion is animated on the processor: wind, water, clouds, drops and lights move in the shaders, and stand still with reduced motion. How this is done and what it costs is described in [Chapter Two](chapter-two.md#loading-and-drawing).
+Performance budget for a fully grown island, measured by `lifecycle.mjs`: it opens about as fast as stage 10 did before the second chapter, in at most 40 draw calls (`frame.test.mjs`) and with 15 shader programs in the whole game, plus one for the soap of a [voice bubble](voice-bubbles.md) once it is needed. Grass, petals and leaves that the camera never sees from behind have one side only. Only what a companion or a visitor sets in motion is animated on the processor: wind, water, clouds, drops and lights move in the shaders, and stand still with reduced motion. How this is done and what it costs is described in [Chapter Two](chapter-two.md#loading-and-drawing).
 
 ### Extension points
 
@@ -154,5 +171,5 @@ Performance budget for a fully grown island, measured by `lifecycle.mjs`: it ope
 - `scenery.js` paints the skies, planets, mountain and dune ranges and clouds into small canvases, for each world when it first comes into view. The second island is built when the bridge opens. A progress change rebuilds only the island that changed (`play.js` `apply()`), keeping position, bridge, flight and an ongoing activity. Both shores share one coordinate system and camera. The renderer culls distant terrain, caps resolution, lowers it on slow frames and stops rendering in the background. `creature.js`, `home.js`, `garden.js` and `island.js` construct local models from primitives and curved profiles.
 - `daylight.js` is the clock of a visit, and `sundial.js` moves the sun and lets the evening and the night come. The hour of the day is one factor on the light of every shader (`daytime()` and `dusk` in `shape.js`), so a new shader has to use it too. Where there is no server, it is always `noon`.
 - `route.js` defines the walkable ellipses before and after math 12, the bridge corridor and walking routes. `bridge.js` builds its 24 planks along the same height curve. Crossing never reloads the scene. The bridge stays open across progress updates in the same session.
-- `activities.js` checks the current island's unlocked objects and reuses temporary models for drinks, books, bouquets, watering, sleep and swimming. `routines.js` is the table of the activities of the second chapter; a new one is a new row. Actions run locally, finish or fade on movement, and never change progress. Only the existing stage-nine butterfly responds to watering.
+- `activities.js` checks the current island's unlocked objects and reuses temporary models for drinks, books, bouquets, watering, sleep and swimming. `routines.js` is the table of the activities of the second chapter; a new one is a new row. `blower.js` builds the bubble blower and decides when `bubbles.js` (the life of a bubble, the camera), `soap.js` (the film) and `voice.js` (microphone, requests, playing) are loaded. Actions run locally, finish or fade on movement, and never change progress. Only the existing stage-nine butterfly responds to watering.
 - `play.js` separates the controlled actor and visiting-island resident. A future family-only presence transport could feed the resident position, heading and action through an authenticated Worker connection. Keep all rewards and access checks on the existing server and discard movement on disconnect. No live transport is active in this branch.

@@ -81,11 +81,13 @@ app.mjs  HTTP: auth, validation, routing, responses (nosniff, no-store)
   ├ game-world.mjs    game snapshot, for a child who has game time left
   ├ game-gifts.mjs    gift writes (rules in public/game/gift-rules.js)
   ├ game-time.mjs     earned game time: visits, bonus, what is left (docs/game-time.md)
+  ├ game-voice.mjs    voice bubbles: one recording at most waits for each child (docs/voice-bubbles.md)
   └ english-progress.mjs, curriculum.mjs, reading.mjs, vocabulary.mjs   content and SRS
 
 D1: ledgers (world_approvals, world_set_approvals, parent_commands) ─triggers─▶ counters
     (world_progress, world_manual_progress) ; app_schema(version)
     game_time (one row per child), game_bonus ─trigger─▶ game_time.bonus
+    voice_bubbles (at most one row per child, with a BLOB), voice_receipts
 
 public/game/play.js  scene lifecycle: mount() (player change) / apply() (incremental) / rebuild(id)
   ├ shape.js     geometry helpers, shared-resource registry, release(), batch()
@@ -160,6 +162,10 @@ baseline, so that nobody gets time for approvals of the past. Since then a game 
 migration answers that there is no time left, instead of reading the ledgers. See
 [game-time.md](game-time.md#rollout-and-rollback).
 
+**Migration 8, voice bubbles**, adds two empty tables and two indexes in one batch and touches
+nothing else. A game request before it answers as before, without bubbles. See
+[voice-bubbles.md](voice-bubbles.md#rollout-and-rollback).
+
 **Compatibility during rollout.** Old and new Worker versions can run side by side. The old
 version creates nothing new and writes only to the ledgers and `world_manual_progress`, which the
 triggers count. Old cached pages keep working: requests without a command key are accepted.
@@ -177,9 +183,10 @@ npx wrangler d1 export homework-demo --remote --output backup.sql   # keep this 
 node scripts/rehearse-migration.mjs backup.sql
 ```
 
-It prints row counts, per-child totals and minutes only, checks that no row changed or disappeared,
-that counters equal the ledgers and that both children start with 0 minutes of game time, and exits
-non-zero otherwise. Applying the generated files with
+It prints row counts, per-child totals and minutes only, checks that no row changed or disappeared
+(the number of the version is the one thing that has to change), that counters equal the ledgers and,
+coming from a version without game time, that both children start with 0 minutes. It exits non-zero
+otherwise. Applying the generated files with
 `npx wrangler d1 migrations apply homework-demo --remote` is optional and reaches the same state;
 it is not needed because the Worker applies the same steps.
 
@@ -194,7 +201,8 @@ counter differs from its ledgers; the rehearsal script runs it.
 
 **Retention.** Unchanged, except `parent_commands`: one tiny row per parent +1 or new set (child,
 subject, day, set number), deleted after seven days by the existing daily prune. `game_bonus` keeps
-the keys of the five bonus minutes in the same way.
+the keys of the five bonus minutes in the same way, and `voice_receipts` those of delivered voice
+bubbles. The recording of a bubble is deleted when it was heard to the end.
 
 ## 6. Measurements
 
