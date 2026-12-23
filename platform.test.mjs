@@ -88,14 +88,25 @@ test('no public asset contains a link digest; pages load no inline or external s
 });
 
 test('the game page asks for exactly the modules that the game imports, all at once', () => {
-  const found = new Set();
-  (function follow(path) {
-    if (found.has(path)) return;
+  // Everything about voices and soap bubbles waits until it is needed: only the
+  // station knows of it, and asks for it in the middle of the game.
+  const later = 'public/game/bubbles.js',
+    asks = [];
+  const follow = (path, found = new Set()) => {
+    if (found.has(path)) return found;
     found.add(path);
-    if (path.endsWith('/three.js')) return;
+    if (path.endsWith('/three.js')) return found;
     const text = readFileSync(new URL(path, 'file:///x/').pathname.replace('/x/', ''), 'utf8');
-    for (const [, a, b] of text.matchAll(/^import[^;]*?from '([^']+)'|\bimport\('([^']+)'\)/gms)) follow(new URL(a ?? b, 'file:///x/' + path).pathname.replace('/x/', ''));
-  })('public/game/main.js');
+    for (const [, a, b] of text.matchAll(/^import[^;]*?from '([^']+)'|\bimport\('([^']+)'\)/gms)) {
+      const next = new URL(a ?? b, 'file:///x/' + path).pathname.replace('/x/', '');
+      if (next === later) asks.push([path, !!b]);
+      else follow(next, found);
+    }
+    return found;
+  };
+  const found = follow('public/game/main.js');
+  assert.deepEqual(asks, [['public/game/blower.js', true]]);
+  assert.deepEqual([...follow(later)].filter((path) => !found.has(path)).sort(), ['public/game/bubbles.js', 'public/game/soap.js', 'public/game/voice-rules.js', 'public/game/voice.js']);
   const html = readFileSync('public/game/index.html', 'utf8'),
     ahead = [...html.matchAll(/<link rel="modulepreload" href="([^"]+)"/g)].map(([, href]) => new URL(href, 'file:///x/public/game/').pathname.replace('/x/', ''));
   assert.equal(new Set(ahead).size, ahead.length, 'a module is listed twice');

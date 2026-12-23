@@ -12,13 +12,16 @@ import { buildIsland } from '../../public/game/island.js';
 import { back, front, inHome } from '../../public/game/home.js';
 import { nearness, offered } from '../../public/game/routines.js';
 import { onIsland, origin, roomStep } from '../../public/game/route.js';
+import { opens } from '../../public/game/voice-rules.js';
 import { allow, leave, settle, visit } from './playtime.mjs';
 import { frames, painting, photograph, sparing } from './sparing.mjs';
 
 export const all = (n) => ({ math: n, english: n, reading: n });
 // So many shaders are asked for while the page opens (public/game/primer.js).
-// One more would make her wait in the middle of a game.
+// One more would make her wait in the middle of a game. Only the soap bubble
+// has its own, and asks for it as soon as she comes near (bubbles.js).
 export const programs = 15;
+const later = 1;
 const linked = (most) => {
   let n = 0;
   const { linkProgram } = WebGL2RenderingContext.prototype;
@@ -74,7 +77,7 @@ export async function household(stages, { parts = 12 } = {}) {
       wrong = [],
       asked = [];
     if (quick) await page.addInitScript(sparing);
-    await page.addInitScript(linked, programs);
+    await page.addInitScript(linked, programs + later);
     page.setDefaultTimeout(30000);
     page.on('pageerror', (e) => wrong.push(e.message));
     page.on('request', (r) => {
@@ -189,9 +192,9 @@ export async function household(stages, { parts = 12 } = {}) {
 // Where to stand so that the action button offers this thing and nothing else:
 // the walkable point where it wins by the largest margin.
 const islands = new Map();
-export function island(child, progress) {
-  const key = child + Object.values(progress);
-  if (!islands.has(key)) islands.set(key, buildIsland(new T.Scene(), child, progress));
+export function island(child, progress, voice = Object.values(progress).some((n) => n >= opens)) {
+  const key = child + Object.values(progress) + voice;
+  if (!islands.has(key)) islands.set(key, buildIsland(new T.Scene(), child, progress, { voice }));
   return islands.get(key);
 }
 export function vantage(child, land, spot, step = 0.12) {

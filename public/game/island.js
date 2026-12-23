@@ -1,4 +1,5 @@
 import * as T from './three.js';
+import { buildBlower } from './blower.js';
 import { inventory } from './catalog.js';
 import { buildHome } from './home.js';
 import { buildGarden } from './garden.js';
@@ -492,7 +493,9 @@ function motes(world, space, rim) {
   }
 }
 
-export function buildIsland(scene, student, progress) {
+// `voice` says that bubbles can be sent, and then each world has its blower
+// (blower.js). Only the one of the player, `mine`, can be used.
+export function buildIsland(scene, student, progress, { voice = false, mine = true } = {}) {
   const space = student === 'beginner',
     ids = inventory(student, progress);
   const world = group(scene),
@@ -507,9 +510,11 @@ export function buildIsland(scene, student, progress) {
   const house = buildHome(ctx);
   buildGarden(ctx);
   const { rises } = buildGrove(ctx);
+  const blower = voice && buildBlower(ctx, mine);
+  if (blower) ids.add('blower');
   batch(world, student, { ground: true });
   rig(world);
   for (const m of world.children) if (m.userData.baked && m.layers.mask === 1) stretch(m);
   world.position.x = origin[student];
-  return { world, space, house, spots, animations, grass, ids, shape, rises, x: origin[student] };
+  return { world, space, house, spots, animations, grass, ids, shape, rises, blower, x: origin[student] };
 }

@@ -74,6 +74,9 @@ const icons = {
   sun: 'M12 16.5a4.5 4.5 0 1 0-.01 0ZM12 4V2m0 20v-2M4 12H2m20 0h-2M6 6 4.5 4.5M18 6l1.5-1.5M6 18l-1.5 1.5M18 18l1.5 1.5',
   mountain: 'M2 20 9 7l4 7 3-5 6 11ZM6.5 12l2.5 1.5 2-1.5',
   flower: 'M12 14.5a2.5 2.5 0 1 0-.01 0ZM12 9.5c-5-8 5-8 0 0ZM14.5 12c8-5 8 5 0 0ZM12 14.5c5 8-5 8 0 0ZM9.5 12c-8 5-8-5 0 0Z',
+  // Voice bubbles: the ring with a bubble that leaves it, and a voice.
+  bubble: 'M7.5 15.5a4 4 0 1 0-.01 0ZM5.2 14.9 2.5 21.5M16.5 13.5a5 5 0 1 0-.01 0ZM13.6 7.4q.6-2 2.6-2.4M18 20.5a1.8 1.8 0 1 0-.01 0Z',
+  listen: 'M4 10v4M8 6.5v11M12 3.5v17M16 7v10M20 10v4',
 };
 // Kinds that share a drawing with an older one.
 Object.assign(icons, { tend: icons.water, touch: icons.heart, petPlay: icons.heart, nuzzle: icons.heart, highfive: icons.greet, duet: icons.dance });

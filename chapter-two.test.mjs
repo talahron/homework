@@ -45,12 +45,13 @@ const mixed = [
   { math: 12, english: 15, reading: 5 },
   { math: 7, english: 4, reading: 13 },
 ];
-// Each island is built once and only looked at.
+// Each island is built once and only looked at. The bubble blower, which
+// belongs to no stage, stands in every one of them (bubbles.test.mjs).
 const built = new Map();
 const island = (child, progress) => {
   const key = child + Object.values(progress);
   if (!built.has(key)) {
-    const { spots, ids, house, shape } = buildIsland(new T.Scene(), child, progress);
+    const { spots, ids, house, shape } = buildIsland(new T.Scene(), child, progress, { voice: true });
     built.set(key, { spots, ids, house: house && { plan: house.plan }, shape });
   }
   return built.get(key);
@@ -286,7 +287,7 @@ test('the one action button can offer every single thing somewhere', () => {
             if (own < offered) lead = Math.max(lead, Math.min(offered - own, ...rivals.map((q) => nearness(q, p) - own)));
           }
         // Every new thing has a clear step of room around it.
-        assert(lead > (catalog.find((i) => i.id === s.id).chapter === 2 ? 0.29 : 0.15), s.id + ' leads by ' + lead.toFixed(2) + ' for ' + child + ' at ' + Object.values(progress));
+        assert(lead > (catalog.find((i) => i.id === s.id)?.chapter === 1 ? 0.15 : 0.29), s.id + ' leads by ' + lead.toFixed(2) + ' for ' + child + ' at ' + Object.values(progress));
       }
     }
 });

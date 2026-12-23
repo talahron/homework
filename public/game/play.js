@@ -4,6 +4,7 @@ import { children, other } from './catalog.js';
 import { buildIsland, buildSky } from './island.js';
 import { buildBridge } from './bridge.js';
 import { activities as createActivities, choice, samePlace } from './activities.js';
+import { attendant } from './blower.js';
 import { aside, callNames, companion, createSecond, eggSpot, facing, friendSpot, gap, hatched, hostess, pairs, tend, visitors, waiting, wear } from './companions.js';
 import { motion, wake } from './effects.js';
 import { ease as smooth, signature } from './gestures.js';
@@ -149,12 +150,12 @@ export function createGame(sendGift, picture = (name) => './faces/' + name + '.s
     shows[id] = !!on;
     $(id).hidden = !on;
   }
-  function toast(text) {
+  function toast(text, seconds = 3.5) {
     clearTimeout(toastTimer);
     $('toast').textContent = text;
     toastTimer = setTimeout(() => {
       $('toast').textContent = '';
-    }, 3500);
+    }, seconds * 1000);
   }
   function resize() {
     renderer.setPixelRatio(Math.min(quality, 1650 / Math.max(innerWidth, innerHeight)));
@@ -179,7 +180,7 @@ export function createGame(sendGift, picture = (name) => './faces/' + name + '.s
     }
   }
   function addIsland(id) {
-    const island = buildIsland(scene, id, data.islands[id]);
+    const island = buildIsland(scene, id, data.islands[id], { voice: !!data.voice, mine: id === data.player });
     islands[id] = island;
     island.gate = island.spots.find((s) => s.id === 'gate');
     island.beds = island.spots.filter((s) => s.kind === 'sleep');
@@ -192,9 +193,10 @@ export function createGame(sendGift, picture = (name) => './faces/' + name + '.s
     deckMeshes.length = 0;
     bridge = buildBridge(scene, data.player, reduced, deckMeshes, Object.fromEntries(Object.entries(islands).map(([id, { gate }]) => [id, !!gate])));
   }
-  function openBridge(restore = false) {
+  // For a bubble that flies over it the bridge opens by itself, and quietly.
+  function openBridge(restore = false, quiet = false) {
     if (!bridge) {
-      addIsland(other(data.player));
+      if (!islands[other(data.player)]) addIsland(other(data.player));
       raise();
       sky.warm(renderer);
       openedAt = restore ? t - 2 : t;
@@ -203,7 +205,7 @@ export function createGame(sendGift, picture = (name) => './faces/' + name + '.s
       button('travel', 'bridge', 'גשר פתוח');
     }
     // No movement, floor changes, flight changes or queued walk on opening.
-    if (!restore) {
+    if (!restore && !quiet) {
       target = null;
       preview = true;
       pinned = false;
@@ -222,6 +224,7 @@ export function createGame(sendGift, picture = (name) => './faces/' + name + '.s
       // Progress and gift updates are applied incrementally by update().
       sky.dispose();
       dispose(scene);
+      station.drop();
       camera.clear();
       particles.length = 0;
       renderer.renderLists.dispose();
@@ -314,6 +317,7 @@ export function createGame(sendGift, picture = (name) => './faces/' + name + '.s
     // peace, and a present stays in her hands.
     sunset() {
       input.reset();
+      station.sunset();
       fly = preview = false;
       target = null;
       $('hint').textContent = '';
@@ -417,6 +421,7 @@ export function createGame(sendGift, picture = (name) => './faces/' + name + '.s
       $('toast').textContent = '';
     }
     gifts.cancel();
+    station.leave();
     // Whoever leaves a boat in the middle of the lagoon is there, not ashore.
     const ashore = activities.stop(t);
     if (ashore) Object.assign(p, { x: ashore.x, z: ashore.z });
@@ -476,6 +481,12 @@ export function createGame(sendGift, picture = (name) => './faces/' + name + '.s
     load = null;
     clear(s);
     if (routines[s.kind]) used = { spot: s, x: p.x, z: p.z };
+    if (s.kind === 'bubble') {
+      // Whatever is still held down belongs to the way here.
+      input.reset();
+      burst(land.x + s.x, s.y + s.height, s.z);
+      return station.use();
+    }
     if (meal) {
       activities.begin(s, land, t, { kind: 'eat', food: meal });
       engaged = area;
@@ -674,6 +685,9 @@ export function createGame(sendGift, picture = (name) => './faces/' + name + '.s
   function action(id) {
     if (!data || !awake()) return;
     $('hint').textContent = '';
+    // While she speaks or listens there is only one button, and one that was
+    // pressed twice by mistake does not end it at once.
+    if (station.busy && (id !== 'action' || station.young)) return;
     if (id === 'travel') return openBridge();
     if (id === 'camera') {
       skyView = false;
@@ -705,10 +719,12 @@ export function createGame(sendGift, picture = (name) => './faces/' + name + '.s
     }
     if (id === 'gardenAction' && !$('gardenAction').hidden && giftButton?.garden && nearest) {
       target = null;
-      use(nearest);
+      if (nearest.kind === 'bubble') approach(nearest);
+      else use(nearest);
       return;
     }
     if (id !== 'action') return;
+    if (station.watching) return stand();
     if (handleGifts()) return;
     if (activities.current(t) || skyView) {
       const boat = activities.current(t) === 'raft';
@@ -789,9 +805,9 @@ export function createGame(sendGift, picture = (name) => './faces/' + name + '.s
     return destination;
   }
   function tap(x, y) {
-    if (!scene || !awake()) return;
+    if (!scene || !awake() || station.busy) return;
     $('hint').textContent = '';
-    if (skyView) {
+    if (skyView || station.watching) {
       stand();
       return;
     }
@@ -836,6 +852,12 @@ export function createGame(sendGift, picture = (name) => './faces/' + name + '.s
         pinned = false;
         if (p.floor) goFloor(0);
         aim({ x: land.x + picked.x, z: picked.z - 0.85 });
+      } else if (picked.kind === 'bubble' && reach(picked, local()) > offered) {
+        // From afar she only goes there. The microphone is never asked for by a
+        // touch that may have meant the way.
+        if (p.floor) goFloor(0);
+        fly = false;
+        aim(beside(picked));
       } else approach(picked);
       return;
     }
@@ -867,6 +889,46 @@ export function createGame(sendGift, picture = (name) => './faces/' + name + '.s
       else if (!onBridge(p)) aim({ x: land.x + clamp(point.x - land.x, -21, 21), z: point.z });
     }
   }
+  // The bubble blower, and what it may ask of the game (bubbles.js).
+  const station = attendant({
+    renderer,
+    camera,
+    note,
+    still: reduced,
+    say: toast,
+    get scene() {
+      return scene;
+    },
+    get player() {
+      return data.player;
+    },
+    now: () => t,
+    // How much of the visit is left, in seconds.
+    left: () => day.left() / 1000,
+    here: () => p,
+    land: (id) => islands[id],
+    // Quiet moments have come, after the first pictures.
+    settled: () => shown > 45,
+    idle: () => !target && !fly && !activities.current(t),
+    // The width of one point of the picture.
+    pixel: () => distance / canvas.width,
+    tall: () => (pet.egg ? 0 : pet.height),
+    // Nothing else sounds while a voice is recorded or heard.
+    quiet: (on) => awake() && note.fade(on ? 0 : 1, on ? 0.3 : 0.9),
+    begin(voice) {
+      activities.begin(land.blower.spot, land, t, { voice });
+      engaged = area;
+    },
+    end() {
+      if (activities.current(t) === 'bubble') activities.stop(t);
+    },
+    wave() {
+      if (!station.busy && !activities.current(t) && !target) activities.perform('farewell', vec(p.x, 0, p.z), t, { side: -1, long: pet.long });
+    },
+    // The other world is built ahead, in a moment when nothing much moves.
+    prepare: () => islands[other(data.player)] ?? addIsland(other(data.player)),
+    open: () => openBridge(false, true),
+  });
   const input = inputs(
     canvas,
     action,
@@ -943,7 +1005,9 @@ export function createGame(sendGift, picture = (name) => './faces/' + name + '.s
       storey = land.house?.plan[p.floor],
       // The wider ground and a third storey need a little more of the sky.
       tall = land.shape.wide || land.house?.plan.length > 2;
-    const travel = clamp((p.x - west) / span, 0, 1);
+    // Something at the bubble blower may be worth looking at instead of her.
+    const scenery = station.view(aspect);
+    const travel = clamp(((scenery ? mix(p.x, scenery.x, scenery.k) : p.x) - west) / span, 0, 1);
     const blend = travel * travel * (3 - 2 * travel);
     const above = ready() && onBridge(p) ? deck(p.x) : 0;
     const approaching = clamp((Math.min(p.x - west, east - p.x) + 6) / 6, 0, 1);
@@ -999,12 +1063,19 @@ export function createGame(sendGift, picture = (name) => './faces/' + name + '.s
       tilt = mix(pitch, Math.max(0.37, pitch - 0.114), approaching);
     }
     if (!preview && !overview) w *= zoom;
-    const ease = first ? 1 : k;
+    if (scenery) {
+      x = mix(x, scenery.x, scenery.k);
+      y = mix(y, scenery.y, scenery.k);
+      z = mix(z, scenery.z, scenery.k);
+      w = mix(w, scenery.w, scenery.k) + scenery.back;
+      tilt = mix(tilt, scenery.tilt, scenery.k);
+    }
+    const ease = first || scenery?.cut ? 1 : k;
     first = false;
     focus.lerp(vec(x, y, z), ease);
     distance = mix(distance, w, ease);
     cameraPitch = mix(cameraPitch, tilt, ease);
-    cameraYaw = mix(cameraYaw, preview ? 0 : yaw, ease);
+    cameraYaw = mix(cameraYaw, preview ? 0 : scenery ? mix(yaw, scenery.yaw, scenery.k) : yaw, ease);
     const h = distance / aspect;
     camera.left = -distance / 2;
     camera.right = distance / 2;
@@ -1036,6 +1107,8 @@ export function createGame(sendGift, picture = (name) => './faces/' + name + '.s
       dz = -Math.sin(cameraYaw) * sx + Math.cos(cameraYaw) * sz,
       mag = Math.hypot(dx, dz);
     const speed = fly ? 5.86 : indoors(p, land) ? 2.57 : walkingSpeed;
+    // Only a clear push of the stick interrupts a voice.
+    if (mag > 0.111 && station.busy && (mag < 0.6 || station.young)) mag = dx = dz = 0;
     if (mag > 0.111) {
       stand();
       preview = false;
@@ -1120,7 +1193,8 @@ export function createGame(sendGift, picture = (name) => './faces/' + name + '.s
     );
     // To use a thing on her other side she turns round by way of the viewer,
     // and in the middle of the turn her mirror image takes over.
-    facing = reduced ? (pose.mirror ? -1 : 1) : clamp(facing + (pose.mirror ? -1 : 1) * dt * 7, -1, 1);
+    const away = pose.mirror || station.facing ? -1 : 1;
+    facing = reduced ? away : clamp(facing + away * dt * 7, -1, 1);
     const round = (1 - Math.abs(facing)) * (facing < 0 ? -1 : 1) * (pet.long ? 1.35 : 0.6);
     pet.root.scale.x = facing < 0 ? -1 : 1;
     pet.root.rotation.set(0, angle + (pose.drift || 0) * 0.217 + round, pose.tip || 0);
@@ -1140,6 +1214,7 @@ export function createGame(sendGift, picture = (name) => './faces/' + name + '.s
     }
     trail?.update(t, pet.lights ?? (() => [{ x: p.x, y: y + altitude + hop + pet.height * 0.4, z: p.z }]), pet.leap && !inside && (altitude > 0.5 ? mag > 0.1 || fly : hop > 0.25), pet.lights ? 0.14 : 0.4, camera);
     accompany(dt);
+    station.update(dt);
     for (const guest of residents) {
       const spot = guest.spot,
         island = islands[other(data.player)];
@@ -1195,15 +1270,16 @@ export function createGame(sendGift, picture = (name) => './faces/' + name + '.s
     const near = fly || load ? null : nearest,
       list = active || skyView ? [] : options(near),
       chosen = list.length ? (near.pick ?? 0) % list.length : 0;
-    const icon = load ? 'eat' : near === meeting && list.length ? list[chosen] : choice(near, pet.egg);
+    const icon = load ? 'eat' : near === meeting && list.length ? list[chosen] : near?.icon ?? choice(near, pet.egg);
     const actionLabel =
       load ? 'לאכול'
       : icon === 'stir' ? 'לערבב'
       : icon === 'float' ? 'לצוף'
       : near?.kind === 'sink' ? words[list[chosen]] ?? near.label
       : near?.label || 'לקפוץ';
-    const endLabel = leaving[active] ?? (skyView ? 'לחזור' : 'לסיים');
-    const live = active || skyView;
+    const { watching } = station,
+      endLabel = watching ? leaving.scope : active === 'bubble' ? station.ending : leaving[active] ?? (skyView ? 'לחזור' : 'לסיים');
+    const live = active || skyView || watching;
     giftButton = gifts.draw({
       t,
       area,
@@ -1217,9 +1293,14 @@ export function createGame(sendGift, picture = (name) => './faces/' + name + '.s
       active: live || load,
       spot: near,
     });
+    // A present beside the bubble blower does not take its button away.
+    if (giftButton && near?.kind === 'bubble' && !gifts.held && !gifts.pending) giftButton.garden = true;
     offer(giftButton ? [] : list, chosen);
     show('gardenAction', giftButton?.garden);
     if (giftButton?.garden) button('gardenAction', near.id.startsWith('border') ? 'music' : icon, actionLabel);
+    const { mine = '', hers = '' } = station.state;
+    tell('bubble', mine);
+    tell('letter', hers);
     if (giftButton) button('action', giftButton.icon, giftButton.label);
     else button('action', live ? (active === 'raft' ? 'splash' : 'exit') : icon || 'jump', live ? endLabel : actionLabel);
     tell('holding', gifts.held?.id || '');
@@ -1302,9 +1383,11 @@ export function createGame(sendGift, picture = (name) => './faces/' + name + '.s
     const guest = other(data.player);
     // The other island exists only while the bridge is open; otherwise it is
     // built from the latest data when the bridge opens.
-    if (islands[guest] && !sameStages(previous.islands[guest], next.islands[guest])) rebuild(guest);
+    const arrives = !previous.voice !== !next.voice;
+    if (!next.voice) station.drop();
+    if (islands[guest] && (arrives || !sameStages(previous.islands[guest], next.islands[guest]))) rebuild(guest);
     const own = data.player;
-    if (!sameStages(previous.islands[own], next.islands[own])) {
+    if (arrives || !sameStages(previous.islands[own], next.islands[own])) {
       rebuild(own);
       const before = previous.islands[own].math,
         now = next.islands[own].math;
@@ -1335,6 +1418,10 @@ export function createGame(sendGift, picture = (name) => './faces/' + name + '.s
   return {
     setGifts(snapshot) {
       gifts.merge(snapshot);
+    },
+    // Which voice bubbles wait, and when the server was asked for that.
+    setVoice(signs, asked) {
+      station.set(signs, asked?.[0]);
     },
     set(next) {
       apply(next);

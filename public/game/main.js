@@ -30,7 +30,7 @@ function home() {
   $('night').classList.toggle('morning', over);
   setTimeout(() => location.replace('/#' + new URLSearchParams({ key })), over ? 700 : 0);
 }
-function show(next, changed) {
+function show(next, changed, when) {
   if (changed) {
     try {
       game.set(next);
@@ -38,6 +38,7 @@ function show(next, changed) {
       return give('התצוגה התלת־ממדית לא עלתה. נסי לפתוח בדפדפן שתומך ב־WebGL.');
     }
   } else game.setGifts(next.gifts);
+  game.setVoice(next.voice, when);
   if (inside || day.left()) {
     inside = true;
     state.hidden = true;
@@ -76,7 +77,7 @@ const refresh = watchWorld(
       state.hidden = false;
       return home();
     }
-    if (game) show(next, changed);
+    if (game) show(next, changed, when);
     else first = next;
   },
   (link, loaded) => {
