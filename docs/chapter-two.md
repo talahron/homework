@@ -99,11 +99,11 @@ beside it. Medians; Shaked's world. These numbers compare versions. They are not
 | Download, gzip | 232 KB | 330 KB | 338 KB |
 
 Before the work on loading, stage 20 opened in 949 ms and needed 175 draw calls for one island.
-The opening was measured once more after the phoenix got her new face, wings and flight: 685 ms for the
-old stage 10, 524 ms at stage 10 and 641 ms at stage 20 now, and also 641 ms for the version just before
-her. With a processor four times slower it is 2.37, 2.39 and 2.39 s for the old stage 10, the version
-before her and now. Her flight takes the same draw calls and no new shader program, and at most 1 ms more
-of our own code per picture on that slower processor.
+The opening was measured once more on the finished phoenix, with her new face, wings and flight: 698 ms
+for the old stage 10, 552 ms at stage 10 and 691 ms at stage 20 now. With a processor four times slower
+it is 2.55, 1.86 and 2.48 s. She opens as fast as the version just before her (641 ms both, in one
+session). Her flight takes the same draw calls and no new shader program, and about 1 ms more of our own
+code per picture on that slower processor.
 
 What stays heavier at stage 20: twice the triangles, because there is twice as much to see, and
 106 KB more to download the first time. Software drawing charges far more for triangles than a
