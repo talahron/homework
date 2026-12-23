@@ -71,6 +71,23 @@ test('no public asset contains a link digest; pages load no inline or external s
   }
 });
 
+test('the game page asks for exactly the modules that the game imports, all at once', () => {
+  const found = new Set();
+  (function follow(path) {
+    if (found.has(path)) return;
+    found.add(path);
+    if (path.endsWith('/three.js')) return;
+    const text = readFileSync(new URL(path, 'file:///x/').pathname.replace('/x/', ''), 'utf8');
+    for (const [, a, b] of text.matchAll(/^import[^;]*?from '([^']+)'|\bimport\('([^']+)'\)/gms)) follow(new URL(a ?? b, 'file:///x/' + path).pathname.replace('/x/', ''));
+  })('public/game/main.js');
+  const html = readFileSync('public/game/index.html', 'utf8'),
+    ahead = [...html.matchAll(/<link rel="modulepreload" href="([^"]+)"/g)].map(([, href]) => new URL(href, 'file:///x/public/game/').pathname.replace('/x/', ''));
+  assert.equal(new Set(ahead).size, ahead.length, 'a module is listed twice');
+  assert.deepEqual([...ahead, 'public/game/main.js'].sort(), [...found].sort());
+  // The first request needs the small modules only: it never waits for the game.
+  const main = readFileSync('public/game/main.js', 'utf8');
+  assert.deepEqual([...main.matchAll(/^import[^;]*?from '([^']+)'/gms)].map(([, from]) => from), ['./progress.js']);
+});
 test('a painted shape is a light note until it is baked', () => {
   const root = group(),
     arm = group(root, 1, 0, 0, true);

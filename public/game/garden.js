@@ -239,15 +239,16 @@ export function current(space, kind) {
   const key = space + '/' + kind,
     fall = kind === true;
   if (water.has(key)) return water.get(key);
-  const [deep, clear, foam] = space
-    ? [[0.36, 0.35, 0.86], [0.56, 0.83, 1.0], [1.0, 0.9, 1.0]]
-    : [[0.2, 0.6, 0.76], [0.55, 0.91, 0.92], [1.0, 1.0, 0.97]];
+  // The colours are numbers handed over, so both worlds share the programs.
+  const [deep, clear, foam, sheen, gleam] = space
+    ? [[0.36, 0.35, 0.86], [0.56, 0.83, 1.0], [1.0, 0.9, 1.0], [0.72, 0.5, 0.92], [1.0, 0.86, 0.95]]
+    : [[0.2, 0.6, 0.76], [0.55, 0.91, 0.92], [1.0, 1.0, 0.97], [1.0, 0.82, 0.74], [1.0, 0.9, 0.6]];
   const material = share(
     new ShaderMaterial({
-      uniforms: { time: clock, deep: { value: deep }, clear: { value: clear }, foam: { value: foam } },
+      uniforms: { time: clock, deep: { value: deep }, clear: { value: clear }, foam: { value: foam }, sheen: { value: sheen }, gleam: { value: gleam } },
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
       fragmentShader:
-        'uniform float time; uniform vec3 deep; uniform vec3 clear; uniform vec3 foam; varying vec2 vUv; void main(){' +
+        'uniform float time; uniform vec3 deep; uniform vec3 clear; uniform vec3 foam; uniform vec3 sheen; uniform vec3 gleam; varying vec2 vUv; void main(){' +
         (fall
           ? `float x = vUv.x * 6.283; float y = vUv.y * 9.0 - time * 1.5;
           float s = sin(x * 2.0 + sin(y * 0.7)) * 0.5 + sin(x * 5.0 + y * 0.35) * 0.35 + sin(y * 1.9 + x) * 0.25;
@@ -258,10 +259,10 @@ export function current(space, kind) {
             ? `vec2 p = (vUv - 0.5) * 2.0; float r = length(p);
           float w = sin(p.x * 13.0 + time * 0.9 + sin(p.y * 9.0 - time * 0.7)) + sin(p.y * 17.0 - time * 0.8 + p.x * 5.0);
           vec3 c = mix(clear, deep, smoothstep(1.0, 0.1, r));
-          c = mix(c, ${space ? 'vec3(0.72, 0.5, 0.92)' : 'vec3(1.0, 0.82, 0.74)'}, smoothstep(-0.3, 1.0, p.y) * 0.5);
+          c = mix(c, sheen, smoothstep(-0.3, 1.0, p.y) * 0.5);
           float column = exp(-pow((p.x + 0.12 + 0.05 * sin(p.y * 22.0 + time * 1.6)) * 5.0, 2.0));
           float bands = 0.5 + 0.5 * sin(p.y * 36.0 + sin(p.x * 21.0 + time) * 1.4 - time * 1.2);
-          c += ${space ? 'vec3(1.0, 0.86, 0.95)' : 'vec3(1.0, 0.9, 0.6)'} * column * smoothstep(0.2, 0.95, bands) * 0.62 * smoothstep(1.0, 0.45, r);
+          c += gleam * column * smoothstep(0.2, 0.95, bands) * 0.62 * smoothstep(1.0, 0.45, r);
           c += (foam - c) * smoothstep(1.55, 1.85, w) * 0.55;
           c = mix(c, foam, smoothstep(0.9, 0.985, r + 0.012 * w) * 0.5); gl_FragColor = vec4(c, 1.0);`
           : `vec2 p = (vUv - 0.5) * 2.0; float r = length(p);

@@ -8,6 +8,7 @@ import { aside, callNames, companion, createSecond, eggSpot, friendSpot, gap, ha
 import { motion, wake } from './effects.js';
 import { ease as smooth, signature } from './gestures.js';
 import { portraits } from './portraits.js';
+import { primer } from './primer.js';
 import { tray } from './props.js';
 import { footing, nearness, offered, routines } from './routines.js';
 import { captions } from './vistas.js';
@@ -51,6 +52,11 @@ export function createGame(sendGift) {
   const canvas = document.querySelector('canvas');
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'low-power' });
   const camera = new T.OrthographicCamera(-10, 10, 6, -6, 0.1, 400);
+  // Shaders are asked for now, while the first look at the world is still on
+  // its way. Asking each one whether it worked would mean waiting for it, so
+  // that is left to the tests (scripts/game/browser.mjs).
+  renderer.debug.checkShaderErrors = false;
+  const rest = primer(renderer, camera);
   const pointer = new T.Vector2(),
     ray = new T.Raycaster(),
     plane = new T.Plane(vec(0, 1, 0), 0);
@@ -80,6 +86,9 @@ export function createGame(sendGift) {
     trail,
     facing = 1,
     faded = false,
+    // Whose portrait is waiting to be drawn, and how many frames were shown.
+    unseen = [],
+    shown = 0,
     used = null,
     turns = 0;
   const meeting = friendSpot();
@@ -162,7 +171,7 @@ export function createGame(sendGift) {
     if (!bridge) {
       addIsland(other(data.player));
       raise();
-      sky.warm(renderer);
+      for (const paint of sky.warm) paint(renderer);
       openedAt = restore ? t - 2 : t;
       $('map').hidden = false;
       $('travel').setAttribute('aria-pressed', 'true');
@@ -182,6 +191,8 @@ export function createGame(sendGift) {
     const fresh = !data || next.player !== data.player;
     const restore = !fresh && !!bridge;
     data = next;
+    // A world of the second chapter draws with a few programs more.
+    if (subjects.some((s) => next.islands[next.player][s] > CHAPTER_ONE_STAGES)) rest();
     if (scene) {
       // Full teardown only when the player changes (demo profile switch).
       // Progress and gift updates are applied incrementally by update().
@@ -285,25 +296,30 @@ export function createGame(sendGift) {
     faded = true;
   }
   const friend = () => crew[1 - lead];
-  // The two portraits, drawn again after she has grown or dressed up.
+  // The two buttons with their portraits, named again after she has grown or
+  // dressed up. The pictures follow one at a time: each makes the page wait for
+  // the graphics chip, and the first look at the world should not.
   function faces() {
     faded = false;
+    unseen = playable() ? [0, 1] : [];
     $('pets').hidden = !playable();
-    if (!playable()) return;
-    crew.forEach(({ pet }, i) => {
-      const { label } = signature(pet.stage ?? 14),
+    for (const i of unseen) {
+      const { pet } = crew[i],
         b = $('pet' + i);
-      let face = b.firstElementChild;
-      if (!face) {
-        face = document.createElement('canvas');
-        face.width = face.height = 128;
-        face.setAttribute('aria-hidden', 'true');
-        b.append(face);
-      }
-      picture(pet, face, data.player === 'beginner' ? '#4a3f96' : '#5f86c4');
-      b.title = callNames[pet.kind] + ' · ' + label;
+      b.title = callNames[pet.kind] + ' · ' + signature(pet.stage ?? 14).label;
       b.setAttribute('aria-label', callNames[pet.kind]);
-    });
+    }
+  }
+  function portrait(i) {
+    const b = $('pet' + i);
+    let face = b.firstElementChild;
+    if (!face) {
+      face = document.createElement('canvas');
+      face.width = face.height = 128;
+      face.setAttribute('aria-hidden', 'true');
+      b.append(face);
+    }
+    picture(crew[i].pet, face, data.player === 'beginner' ? '#4a3f96' : '#5f86c4');
   }
   const playable = () => crew.length > 1 && !crew[1].pet.egg;
   const shapes = {};
@@ -1186,6 +1202,9 @@ export function createGame(sendGift) {
     t += dt;
     update(dt);
     if (faded && !activities.current(t)) faces();
+    // Not in the very first frames, and never in the middle of an activity.
+    if (++shown > 2 && unseen.length && !activities.current(t)) portrait(unseen.shift());
+    if (shown === 40) rest();
     renderer.render(scene, camera);
   }
   const sameStages = (a, b) => subjects.every((s) => a?.[s] === b?.[s]);

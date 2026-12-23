@@ -15,6 +15,9 @@ const js = await build({
 });
 const html = read('../../public/game/index.html')
   .replace('<title>שני איים</title>', '<title>שני איים · הדגמה</title>')
+  // One file holds everything, so there is nothing to fetch ahead.
+  .replace(/\s*<!-- Every module[\s\S]*?-->/, '')
+  .replace(/\s*<link rel="modulepreload"[^>]*>/g, '')
   .replace(
     /<link rel="stylesheet" href="\.\/game\.css"\s*\/?>/,
     () => '<style>' + read('../../public/game/game.css') + read('review.css') + '</style>'
@@ -28,7 +31,7 @@ const html = read('../../public/game/index.html')
       js.outputFiles[0].text.replaceAll('</script', '<\\/script') +
       '</script>'
   );
-if (!html.includes('<style>') || !html.includes('<script>') || html.includes('/api/world')) {
+if (!html.includes('<style>') || !html.includes('<script>') || html.includes('modulepreload') || html.includes('/api/world')) {
   throw Error('Incomplete standalone build or live endpoint included');
 }
 writeFileSync(process.argv[2] ?? 'game-preview.html', html);

@@ -425,41 +425,53 @@ function tufts(world, space, random, rim, { wide }) {
 
 // Blend the two skies as the player crosses. Both landscapes are tied to a
 // single orthographic camera. No scene reconstruction at either landing.
+// Each world is painted when it first comes into view, so a visit that stays
+// at home never waits for the pictures of the other one.
 export function buildSky(scene, camera) {
   let ratio = innerWidth / innerHeight;
-  const mountains = backdrop(camera, false),
-    orbit = backdrop(camera, true);
-  scene.background = skyTexture(false, ratio);
-  const stars = new T.Sprite(
-    new T.SpriteMaterial({ map: skyTexture(true, ratio), depthWrite: false, transparent: true }),
-  );
-  stars.renderOrder = -10;
-  stars.position.z = -366;
-  camera.add(stars);
+  const worlds = [false, true].map((space) => ({ space }));
+  function paint(world) {
+    if (world.dome) return world;
+    const dome = (world.dome = new T.Sprite(
+      new T.SpriteMaterial({ map: skyTexture(world.space, ratio), depthWrite: false, transparent: true }),
+    ));
+    dome.renderOrder = world.space ? -10 : -11;
+    dome.position.z = -366;
+    camera.add(dome);
+    world.rig = backdrop(camera, world.space);
+    return world;
+  }
   return {
     resize(width, height, yaw, blend, pitch = 0.504) {
       const aspect = width / height;
       if (Math.abs(aspect - ratio) > 0.17) {
-        scene.background.dispose();
-        stars.material.map.dispose();
         ratio = aspect;
-        scene.background = skyTexture(false, ratio);
-        stars.material.map = skyTexture(true, ratio);
+        for (const { space, dome } of worlds) {
+          if (!dome) continue;
+          dome.material.map.dispose();
+          dome.material.map = skyTexture(space, ratio);
+        }
       }
-      stars.visible = blend > 0;
-      stars.material.opacity = blend;
-      stars.scale.set(width * 1.01, height * 1.01, 1);
-      orbit.place(width, height, yaw, blend, pitch);
-      mountains.place(width, height, yaw, 1 - blend, pitch);
+      for (const world of worlds) {
+        const shown = world.space ? blend : 1 - blend;
+        if (shown > 0) paint(world);
+        if (!world.dome) continue;
+        // The night fades in over the day, which stays solid behind it.
+        world.dome.visible = shown > 0;
+        world.dome.material.opacity = world.space ? blend : 1;
+        world.dome.scale.set(width, height, 1).multiplyScalar(world.space ? 1.01 : 1);
+        world.rig.place(width, height, yaw, shown, pitch);
+      }
     },
-    // Hand both skies to the graphics chip while the bridge is being built, so
-    // the first step onto it does not wait for four large pictures.
-    warm(renderer) {
-      for (const map of [scene.background, stars.material.map, ...mountains.maps, ...orbit.maps]) renderer.initTexture(map);
-    },
+    // Paint what is missing and hand it to the graphics chip while the bridge
+    // is being built, one world at a time, so that the first step onto it does
+    // not wait for large pictures.
+    warm: worlds.map((world) => (renderer) => {
+      paint(world);
+      for (const map of [world.dome.material.map, ...world.rig.maps]) renderer.initTexture(map);
+    }),
     dispose() {
-      scene.background.dispose();
-      stars.material.map.dispose();
+      for (const { dome } of worlds) dome?.material.map.dispose();
     },
   };
 }
