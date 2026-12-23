@@ -48,6 +48,8 @@ function egg(g, cat, has) {
   const wave = (a) => 0.066 * Math.cos(5 * a);
   const band = (from, to, off, c) => {
     const strip = lathe(g, c, Array.from({ length: 5 }, (_, i) => [0.61, i / 4]), 60);
+    // Bent into a wave, so it cannot be the shared form.
+    strip.geometry = strip.geometry.clone();
     for (let k = 0; k <= 60; k++)
       for (let i = 0; i < 5; i++) {
         const a = (tau * k) / 60;

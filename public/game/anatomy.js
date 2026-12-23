@@ -13,15 +13,32 @@ export function coat(tones, belly = () => 0) {
     return blend(out, tones.belly, clamp(belly(p, n), 0, 1));
   };
 }
-// Find where a ray meets a sculpted head, so that eyes, lips and nostrils lie
-// in the skin instead of floating in front of it.
+// Find where a level ray meets a sculpted head, so that eyes, lips and nostrils
+// lie in the skin instead of floating in front of it. One face asks a thousand
+// times, so the triangles are sorted by height first and a ray only looks at
+// those of its own layer.
 export function skin(mesh) {
   const p = mesh.geometry.attributes.position.array,
     index = mesh.geometry.index.array;
+  let low = Infinity,
+    high = -Infinity;
+  for (let i = 1; i < p.length; i += 3) {
+    if (p[i] < low) low = p[i];
+    if (p[i] > high) high = p[i];
+  }
+  const rows = 48,
+    layers = Array.from({ length: rows }, () => []),
+    row = (y) => clamp(Math.floor(((y - low) / (high - low)) * rows), 0, rows - 1);
+  for (let i = 0; i < index.length; i += 3) {
+    const a = p[index[i] * 3 + 1],
+      b = p[index[i + 1] * 3 + 1],
+      c = p[index[i + 2] * 3 + 1];
+    for (let k = row(Math.min(a, b, c) - 1e-5), end = row(Math.max(a, b, c) + 1e-5); k <= end; k++) layers[k].push(i);
+  }
   return ([ox, oy, oz], [dx, dy, dz], far = false) => {
     let best = far ? -Infinity : Infinity,
       out = null;
-    for (let i = 0; i < index.length; i += 3) {
+    for (const i of layers[row(oy)]) {
       const a = index[i] * 3,
         b = index[i + 1] * 3,
         c = index[i + 2] * 3;

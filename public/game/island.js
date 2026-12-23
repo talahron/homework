@@ -3,7 +3,7 @@ import { inventory } from './catalog.js';
 import { buildHome } from './home.js';
 import { buildGarden } from './garden.js';
 import { backdrop, clouds, haze, puff, skyTexture } from './scenery.js';
-import { batch, blade, blend, clamp, dice, group, halo, leaf, oval, pi, prism, rock, share, solid, tau, tube } from './shape.js';
+import { batch, blend, clamp, dice, group, halo, leaf, oval, pi, prism, rock, share, solid, tau, tube, turf } from './shape.js';
 import { buildGrove } from './grove.js';
 import { clearGround, groveSites, landShape } from './places.js';
 import { rx, rz, origin, wideZ, walkZ } from './route.js';
@@ -384,6 +384,7 @@ function tufts(world, space, random, rim, { wide }) {
   const pair = space
     ? [['#9a7fe0', '#f0d8ff'], ['#8f7fe0', '#b5f0ff'], ['#a583e2', '#ffc9ec']]
     : [['#69bd8b', '#dcf5a8'], ['#74c68f', '#f6fbbb'], ['#5fb78c', '#b9ea9f']];
+  const grow = turf(world, { sway: 0.9, glow: 0.6 });
   let made = 0;
   // The wider ground keeps its walkways and new garden plots free of grass.
   const plots = wide ? Object.values(groveSites) : [];
@@ -405,9 +406,10 @@ function tufts(world, space, random, rim, { wide }) {
       const lean = (k - (n - 1) / 2) * 0.15 + (random() - 0.5) * 0.1,
         bx = x + lean * 0.5,
         h = tall * (1 - Math.abs(k - (n - 1) / 2) * 0.17);
-      blade(world, { c: pair[(made + k) % 3], sway: 0.9, glow: 0.6 }, [bx, 0, z], [bx + lean * 1.5, h, z + 0.05], 0.052);
+      grow(pair[(made + k) % 3], [bx, 0, z], [bx + lean * 1.5, h, z + 0.05], 0.052);
     }
   }
+  grow.done();
   // Pebbles, some with a pale face to the light.
   for (let i = 0; i < (wide ? 56 : 40); i++) {
     const a = random() * tau,
