@@ -9,7 +9,7 @@ import { motion, wake } from './effects.js';
 import { ease as smooth, signature } from './gestures.js';
 import { portraits } from './portraits.js';
 import { tray } from './props.js';
-import { footing, routines } from './routines.js';
+import { footing, nearness, offered, routines } from './routines.js';
 import { captions } from './vistas.js';
 import {
   origin,
@@ -379,8 +379,7 @@ export function createGame(sendGift) {
   // How near she is to something. What she has just used stays hers for as long
   // as she remains where she stood for it, even beside the next thing.
   function reach(s, here) {
-    if (s === used?.spot && dist(used, p) < 0.3) return -9;
-    return dist(s, here) - (s.reach ?? s.radius * 0.512);
+    return s === used?.spot ? -9 : nearness(s, here);
   }
   // Where she stands to use something.
   function beside(s) {
@@ -489,12 +488,13 @@ export function createGame(sendGift) {
     jump = { ...own, start: t, seconds: height ? own.seconds * (pet.leap && !pet.egg ? 1.18 : 1) : own.seconds, height: height ? Math.max(height, own.height * 1.25) : own.height };
   }
   // The friend makes room when something is about to happen where she stands,
-  // and gets up when it is her own place that is wanted.
-  function clear(s) {
+  // and gets up when it is her own place that is wanted. A show of wings and
+  // light needs a wider stage than a thing to use.
+  function clear(s, wide = 1) {
     const other = friend();
     if (!other || other.pet.egg || other.p.floor !== p.floor || side(other.p.x) !== area) return;
     const room = indoors(other.p, land),
-      near = room ? 1.15 : 2.5,
+      near = (room ? 1.15 : 2.5) * wide,
       thing = { x: land.x + s.x, z: s.z };
     if (other.rest && other.rest.spot !== s) return;
     if (Math.min(dist(other.p, p), dist(other.p, thing)) > near) return;
@@ -543,6 +543,7 @@ export function createGame(sendGift) {
     const { moves } = signature(pet.stage ?? 14),
       name = moves[turns++ % moves.length];
     note(5);
+    clear({ x: p.x - land.x, z: p.z }, 1.5);
     activities.perform(name, vec(p.x, 0, p.z), t, { side: 1, long: pet.long });
     engaged = area;
   }
@@ -1068,8 +1069,9 @@ export function createGame(sendGift) {
         island = islands[other(data.player)];
       if (island.world.visible) hostess(guest, t, 1 - clamp((Math.hypot(p.x - island.x - spot.x, p.z - spot.z) - 1.6) / 2.2, 0, 1), reduced);
     }
+    if (used && dist(used, p) > 0.3) used = null;
     nearest = null;
-    let best = 1.088;
+    let best = offered;
     for (const s of land.spots) {
       if (s.floor !== p.floor) continue;
       const score = reach(s, here);

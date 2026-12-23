@@ -657,3 +657,7 @@ export function footing(spot, long = 0, room = false) {
   const [dx, dz] = spot.stand ?? routines[spot.kind].stand ?? [0, 0.6];
   return [dx + Math.sign(dx) * long * (room ? 1 : 1 / 0.536), dz];
 }
+// How near somebody is to a thing. The action button offers the nearest one
+// below `offered`.
+export const offered = 1.088;
+export const nearness = (spot, here) => Math.hypot(spot.x - here.x, spot.z - here.z) - (spot.reach ?? spot.radius * 0.512);

@@ -10,7 +10,7 @@ import { group, release } from './public/game/shape.js';
 import { buildIsland } from './public/game/island.js';
 import { createCreature } from './public/game/creature.js';
 import { createSecond, waiting } from './public/game/companions.js';
-import { footing, routines } from './public/game/routines.js';
+import { footing, nearness, offered, routines } from './public/game/routines.js';
 import { back, front, inHome } from './public/game/home.js';
 import { buildBridge } from './public/game/bridge.js';
 import { catalog, inventory, visible } from './public/game/catalog.js';
@@ -263,6 +263,31 @@ test('whoever uses a thing stands in the same room, on free ground and close to 
         }
     }
   }
+});
+
+test('the one action button can offer every single thing somewhere', () => {
+  for (const child of girls)
+    for (const progress of [all(10), all(14), all(15), all(16), all(20), { math: 0, english: 0, reading: 20 }]) {
+      const land = island(child, progress),
+        c = origin[child];
+      for (const s of land.spots) {
+        const rivals = land.spots.filter((q) => q !== s && q.floor === s.floor),
+          plan = land.house?.plan[s.floor];
+        let lead = -1;
+        for (let x = s.x - 2.4; x <= s.x + 2.4; x += 0.12)
+          for (let z = s.z - 2.4; z <= s.z + 2.4; z += 0.12) {
+            const p = { x, z };
+            if (s.floor) {
+              const at = roomStep(plan, p, p, back, front);
+              if (at.x !== x || at.z !== z || (plan.wall && x < plan.wall.x !== s.x < plan.wall.x)) continue;
+            } else if (!onIsland(c + x, z, child, land.shape)) continue;
+            const own = nearness(s, p);
+            if (own < offered) lead = Math.max(lead, Math.min(offered - own, ...rivals.map((q) => nearness(q, p) - own)));
+          }
+        // Every new thing has a clear step of room around it.
+        assert(lead > (catalog.find((i) => i.id === s.id).chapter === 2 ? 0.29 : 0.15), s.id + ' leads by ' + lead.toFixed(2) + ' for ' + child + ' at ' + Object.values(progress));
+      }
+    }
 });
 
 test('each half of the bridge follows the reading of its own girl, and the way across never changes', () => {

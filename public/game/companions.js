@@ -149,7 +149,8 @@ export function tend(who, { t, dt, base, inside, slope = 0, lead, close, reduced
   pet.update(time, { walk, altitude: who.altitude, inside, slope, rest: was && !swim ? was.kind : '', weight: settled, swim, act });
 }
 // A free place beside somebody who is about to do something: as near as
-// possible to where she already is, and never between the player and the thing.
+// possible to where she already is, never between the player and the thing, and
+// rather at the side than in front of her, where she would hide her friend.
 export function aside(from, points, room, reach) {
   const away = Math.atan2(from.z - points[0].z, from.x - points[0].x);
   let best = null,
@@ -158,7 +159,7 @@ export function aside(from, points, room, reach) {
     const to = room({ x: points[0].x + Math.cos(away + turn) * reach, z: points[0].z + Math.sin(away + turn) * reach * 0.8 }),
       free = Math.min(...points.map((q) => Math.hypot(q.x - to.x, q.z - to.z)));
     // Far enough is enough; after that the shortest way wins.
-    const value = Math.min(free, reach * 0.8) * 3 - Math.hypot(to.x - from.x, to.z - from.z) * 0.4;
+    const value = Math.min(free, reach * 0.8) * 3 - Math.hypot(to.x - from.x, to.z - from.z) * 0.4 - Math.max(0, to.z - points[0].z - 0.3) * 0.6;
     if (value > score) {
       score = value;
       best = to;
