@@ -93,11 +93,14 @@ beside it. Medians; Shaked's world. These numbers compare versions. They are not
 | … of it in our own code | 1.1 / 1.5 ms | 0.9 / 1.1 ms | 1.4 / 2.2 ms |
 | Pause when the sister's island grows | 109 ms | 76 ms | 116 ms |
 | Memory kept by the page, one island / both | 11 / 19 MB | 14 / 25 MB | 21 / 40 MB |
-| Download, gzip | 232 KB | 325 KB | 325 KB |
+| Download, gzip | 232 KB | 325 KB | 339 KB |
 
 Before the work on loading, stage 20 opened in 949 ms and needed 175 draw calls for one island.
+The opening was measured once more with the ready pictures on the buttons: 754, 570 and 702 ms in
+a slower session, the same relation. Beside the version that photographed the models, stage 20 opens in
+the same time, and both faces are there about a quarter of a second earlier.
 
 What stays heavier at stage 20: twice the triangles, because there is twice as much to see, and
-94 KB more to download the first time. Software drawing charges far more for triangles than a
+107 KB more to download the first time. Software drawing charges far more for triangles than a
 graphics chip does. The resolution is limited (1.35 on phones) and drops by itself when pictures
 take too long. A real older Android phone has not been tested.
