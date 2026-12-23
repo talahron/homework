@@ -1,4 +1,5 @@
 import { almond, calm, coat, fan, gold, lids, ovum, plume, sides, skin, smiles } from './anatomy.js';
+import { rig } from './rig.js';
 import { batch, blend, clamp, diamond, group, halo, leaf, lit, oval, pi, sculpt, shadow, spark, sweep, tau, vec } from './shape.js';
 
 // Shaked's phoenix. A peach-and-gold chick grows into a tall sunset bird. Teal
@@ -466,6 +467,7 @@ export function createPhoenix(parent, stage) {
     if (stage >= 16) for (const [x, y, z, s] of [[-0.62, 0.75, 0.1, 0.13], [0.6, 0.42, 0.2, 0.1]]) spark(o.head, x, y, z, s, '#fff0b0');
   }
   batch(root, 'actor');
+  rig(root, [root], 4);
   const wings = o.wings.map(({ joint, d, ready }) => ({ joint, d, pose: ready() }));
   const { head, neck, crest: tuft, tail, legs, blink } = o,
     happy = o.face?.happy,

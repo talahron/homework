@@ -131,7 +131,7 @@ export function jets(parent, rings, { tone = ['#8fe9ff', '#ffffff'], size = 0.07
         const a = turn + (i / n) * Math.PI * 2;
         points.push({ x: Math.cos(a) * r, y, z: Math.sin(a) * r, c, out, up, a, phase: k / per + i * 0.137 });
       }
-  const uniforms = { time: clock, power: { value: 0.5 }, hue: { value: new T.Vector3(1, 1, 1) } };
+  const uniforms = { time: clock, size: { value: size }, power: { value: 0.5 }, hue: { value: new T.Vector3(1, 1, 1) } };
   const mesh = new T.Mesh(
     quads(points, (p) => [p.a, p.phase % 1, p.out, p.up]),
     new T.ShaderMaterial({
@@ -144,7 +144,7 @@ export function jets(parent, rings, { tone = ['#8fe9ff', '#ffffff'], size = 0.07
 attribute vec3 at;
 attribute vec3 tone;
 attribute vec4 trait;
-uniform float time, power;
+uniform float time, power, size;
 uniform vec3 hue;
 varying vec2 vP;
 varying vec3 vTone;
@@ -158,7 +158,7 @@ void main() {
   vTone = tone * hue;
   vP = position.xy;
   vec4 p = modelViewMatrix * vec4(c, 1.0);
-  p.xy += position.xy * vec2(${size.toFixed(3)}, ${(size * 1.5).toFixed(3)}) * (0.75 + 0.5 * power);
+  p.xy += position.xy * vec2(size, size * 1.5) * (0.75 + 0.5 * power);
   gl_Position = projectionMatrix * p;
 }`,
     }),

@@ -63,10 +63,17 @@ test('the two skies crossfade in a fixed order, without a jump anywhere on the b
   let before;
   for (let i = 0; i <= 200; i++) {
     sky.resize(12.95, 28, 0.3, i / 200, 0.45);
-    const seen = new Map();
+    const seen = new Map(),
+      domes = [];
     camera.traverseVisible((m) => {
-      if (m.isMesh) seen.set(m, m.material.opacity);
+      if (!m.isMesh) return;
+      if (m.renderOrder > -10) seen.set(m, m.material.opacity);
+      else domes.push(m);
     });
+    // The night comes in over the day, which stays solid until it is covered.
+    const [day, night] = [-11, -10].map((order) => domes.find((m) => m.renderOrder === order));
+    assert.ok(day ? day.material.opacity === 1 : night.material.opacity === 1, 'there is always a sky');
+    if (i) assert.ok(Math.abs(night.material.opacity - i / 200) < 0.001, 'the night fades in evenly');
     const orders = [...seen.keys()].filter((m) => m.scale.x > 12.95).map((m) => m.renderOrder);
     assert.ok(orders.length > 0, 'a landscape is always in view');
     assert.equal(new Set(orders).size, orders.length, 'each landscape has its own place in the order');

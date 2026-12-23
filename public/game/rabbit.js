@@ -1,6 +1,7 @@
 import * as T from './three.js';
 import { almond, calm, coat, gold, lids, ovum, plume, sides, skin, smiles } from './anatomy.js';
-import { batch, blend, clamp, diamond, group, halo, leaf, lit, oval, paint, pi, relief, ring, sculpt, shadow, spark, sweep, tau, vec } from './shape.js';
+import { rig } from './rig.js';
+import { batch, blend, clamp, diamond, group, halo, leaf, lit, oval, paint, pi, relief, ring, sculpt, shadow, spark, sweep, tau, thin, vec } from './shape.js';
 
 // Yuval's moon rabbit. Silver fur with a breath of ice blue, violet eyes with a
 // star in them, a crescent on the brow and a plush star for a tail. She has no
@@ -253,12 +254,7 @@ function ear(parent, d, { long, wide, glow = 0, crown = 0, tones }) {
     for (let i = grid; i < count; i++) normal[i * 3 + 2] = 1;
     geo.attributes.position.needsUpdate = geo.attributes.normal.needsUpdate = true;
     // Only an open sail is see-through.
-    const clear = open > 0.04;
-    material.uniforms.opacity.value = 1 - 0.24 * open;
-    if (material.transparent !== clear) {
-      material.transparent = clear;
-      material.needsUpdate = true;
-    }
+    thin(material, open > 0.04 ? 1 - 0.24 * open : 1);
   };
 }
 const rgbOf = (c) => blend(c, c, 0);
@@ -541,12 +537,12 @@ export function createRabbit(parent, stage) {
   // The ribbons of the comet are light, so they get a clear paint of their own.
   const mist = o.trail && batch(o.trail, 'actor', { own: true });
   if (mist) {
-    mist.uniforms.opacity.value = 0.72;
-    mist.transparent = true;
+    thin(mist, 0.72);
     mist.depthWrite = false;
   }
   o.trail?.removeFromParent();
   batch(root, 'actor');
+  rig(root, [root], 4);
   if (o.trail) body.add(o.trail);
   const { head, neck, tail, trail, legs, arms, blink } = o,
     happy = o.face?.happy,

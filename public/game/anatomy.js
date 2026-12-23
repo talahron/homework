@@ -198,6 +198,8 @@ export function plume(g, c, points, width, { face = [0, 0, 1], steps = 14, cup =
 // `quills` are { l, w, c, z, open: [x, y, angle], fold: [x, y, angle], late }.
 export function fan(parent, quills, d) {
   const g = group(parent, 0, 0, 0, true);
+  // Its points move nearly all the time, so it is always drawn by itself.
+  g.userData.loose = true;
   for (const q of quills) {
     const made = leaf(g, q.c, [0, 0, q.z * d], [q.l, q.l * (q.lift ?? 0.05), q.z * d], q.w, {
       steps: q.steps ?? 5,

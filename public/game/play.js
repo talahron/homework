@@ -9,6 +9,7 @@ import { motion, wake } from './effects.js';
 import { ease as smooth, signature } from './gestures.js';
 import { portraits } from './portraits.js';
 import { primer } from './primer.js';
+import { backstage } from './rig.js';
 import { tray } from './props.js';
 import { footing, nearness, offered, routines } from './routines.js';
 import { captions } from './vistas.js';
@@ -31,7 +32,7 @@ import {
 } from './route.js';
 import { back, front, ground, inHome, left, step, width as houseWidth } from './home.js';
 import { createCreature } from './creature.js';
-import { clamp, clock, dispose, mood, pi, release, spark, tau, vec } from './shape.js';
+import { clamp, clock, dispose, joints, mood, pi, release, spark, tau, vec } from './shape.js';
 import { CHAPTER_ONE_STAGES, subjects } from '../progression.js';
 import { $, button, inputs, sound } from './controls.js';
 
@@ -56,10 +57,16 @@ export function createGame(sendGift) {
   // its way. Asking each one whether it worked would mean waiting for it, so
   // that is left to the tests (scripts/game/browser.mjs).
   renderer.debug.checkShaderErrors = false;
-  const rest = primer(renderer, camera);
+  // The places of forty parts need 120 vectors. The oldest chips have room for
+  // little more in a shader, and there every part is drawn by itself.
+  if (renderer.capabilities.maxVertexUniforms < 200) joints.most = 0;
+  const prime = primer(renderer, camera);
+  prime('world');
   const pointer = new T.Vector2(),
     ray = new T.Raycaster(),
     plane = new T.Plane(vec(0, 1, 0), 0);
+  // The boards of the bridge are touched where they are, not where they are drawn.
+  ray.layers.enable(backstage);
   const note = sound();
   const picture = portraits(renderer);
   motion.reduced = reduced;
@@ -123,7 +130,21 @@ export function createGame(sendGift) {
     started = false,
     page = 0;
   const deckMeshes = [],
-    glow = {};
+    glow = {},
+    told = {},
+    shows = {};
+  // Whoever helps a child, and every test, can read from the page where she is
+  // and what goes on. It is written down only when it has changed.
+  function tell(name, value, element = canvas) {
+    if (told[name] === value) return false;
+    element.dataset[name] = told[name] = value;
+    return true;
+  }
+  function show(id, on) {
+    if (shows[id] === !!on) return;
+    shows[id] = !!on;
+    $(id).hidden = !on;
+  }
   function toast(text) {
     clearTimeout(toastTimer);
     $('toast').textContent = text;
@@ -171,7 +192,7 @@ export function createGame(sendGift) {
     if (!bridge) {
       addIsland(other(data.player));
       raise();
-      for (const paint of sky.warm) paint(renderer);
+      sky.warm(renderer);
       openedAt = restore ? t - 2 : t;
       $('map').hidden = false;
       $('travel').setAttribute('aria-pressed', 'true');
@@ -191,8 +212,7 @@ export function createGame(sendGift) {
     const fresh = !data || next.player !== data.player;
     const restore = !fresh && !!bridge;
     data = next;
-    // A world of the second chapter draws with a few programs more.
-    if (subjects.some((s) => next.islands[next.player][s] > CHAPTER_ONE_STAGES)) rest();
+    if (subjects.some((s) => next.islands[next.player][s] > CHAPTER_ONE_STAGES)) prime('family');
     if (scene) {
       // Full teardown only when the player changes (demo profile switch).
       // Progress and gift updates are applied incrementally by update().
@@ -203,6 +223,8 @@ export function createGame(sendGift) {
       renderer.renderLists.dispose();
     }
     scene = new T.Scene();
+    // It never moves, and if it says so, only what moves is worked out again.
+    scene.matrixAutoUpdate = false;
     scene.add(camera);
     sky = buildSky(scene, camera);
     islands = {};
@@ -973,7 +995,8 @@ export function createGame(sendGift) {
       island.world.visible =
         Math.abs((island.x - focus.x) * Math.cos(cameraYaw) + focus.z * Math.sin(cameraYaw)) < distance * 0.5 + 31;
     }
-    $('camera').setAttribute('aria-pressed', String(overview && !preview));
+    const wide = overview && !preview;
+    if (told.wide !== wide) $('camera').setAttribute('aria-pressed', String((told.wide = wide)));
   }
   function update(dt) {
     clock.value = reduced ? 1 : t;
@@ -1024,16 +1047,16 @@ export function createGame(sendGift) {
       note(7);
     }
     const crossingNow = ready() && onBridge(p);
-    canvas.dataset.area = area;
-    canvas.dataset.x = p.x.toFixed(3);
-    canvas.dataset.z = p.z.toFixed(3);
-    canvas.dataset.surface = crossingNow ? 'bridge' : 'island';
-    canvas.dataset.bridge = ready() ? 'open' : bridge ? 'opening' : 'closed';
+    tell('area', area);
+    tell('x', p.x.toFixed(3));
+    tell('z', p.z.toFixed(3));
+    tell('surface', crossingNow ? 'bridge' : 'island');
+    tell('bridge', ready() ? 'open' : bridge ? 'opening' : 'closed');
     if (bridge) {
       for (const id of Object.keys(islands)) glow[id] = islands[id].gate?.lit;
       bridge(t, clamp((t - openedAt) / 1.6, 0, 1), glow);
-      $('marker').style.transform =
-        'translate(' + (100 * p.x) / 60 + 'px,' + p.z * (land.shape.wide ? 1.02 : 1.51) + 'px)';
+      const spot = 'translate(' + ((100 * p.x) / 60).toFixed(1) + 'px,' + (p.z * (land.shape.wide ? 1.02 : 1.51)).toFixed(1) + 'px)';
+      if (told.marker !== spot) $('marker').style.transform = told.marker = spot;
     }
     if (mag > 0.111) angle = mix(angle, clamp(dx, -1, 1) * 0.965, 1 - Math.exp(-dt * 9));
     const here = local();
@@ -1073,7 +1096,7 @@ export function createGame(sendGift) {
     const slope = crossingNow ? Math.atan((deck(p.x + 0.4) - deck(p.x - 0.4)) / 0.8) : 0;
     pet.root.visible = !pose.lens;
     pet.update(reduced ? 1 : t, { walk: Math.min(mag, 1), fly, altitude, inside, hop, air: jump.flutter || jump.float ? air : 0, slope, ...pose });
-    pet.root.updateMatrixWorld(true);
+    pet.root.updateMatrixWorld();
     activities.render(pose, { inside });
     carry(load, pet, (inside ? 1 : 1 / 0.536) * pet.reach, reduced ? 0 : Math.sin(t * 5) * mag);
     // Those with their own light leave some of it behind in the air.
@@ -1125,12 +1148,12 @@ export function createGame(sendGift) {
     const storeys = land.house?.plan.length ?? 1,
       stairs = inside && storeys > 1,
       up = p.floor < storeys - 1;
-    $('floor').hidden = !stairs;
+    show('floor', stairs);
     if (stairs) button('floor', up || storeys < 3 ? 'stairs' : 'down', up ? 'לעלות' : 'לרדת');
     // Only the middle floor of three leads both ways.
-    $('floorDown').hidden = !(stairs && up && p.floor);
+    show('floorDown', stairs && up && p.floor);
     if (stairs && up && p.floor) button('floorDown', 'down', 'לרדת');
-    $('flight').hidden = !pet.canFly || !!p.floor;
+    show('flight', pet.canFly && !p.floor);
     if (pet.canFly) button('flight', 'wing', fly ? 'לנחות' : 'לעוף');
     const near = fly || load ? null : nearest,
       list = active || skyView ? [] : options(near),
@@ -1158,22 +1181,17 @@ export function createGame(sendGift) {
       spot: near,
     });
     offer(giftButton ? [] : list, chosen);
-    $('gardenAction').hidden = !giftButton?.garden;
+    show('gardenAction', giftButton?.garden);
     if (giftButton?.garden) button('gardenAction', near.id.startsWith('border') ? 'music' : icon, actionLabel);
     if (giftButton) button('action', giftButton.icon, giftButton.label);
     else button('action', live ? (active === 'raft' ? 'splash' : 'exit') : icon || 'jump', live ? endLabel : actionLabel);
-    const heldId = gifts.held?.id || '';
-    if (canvas.dataset.holding !== heldId) canvas.dataset.holding = heldId;
-    const onGround = gifts.rows.filter((row) => row.island === area).length;
-    if (canvas.dataset.placed !== String(onGround)) canvas.dataset.placed = String(onGround);
-    canvas.dataset.activity = active || (skyView ? 'look' : '');
-    $('action').dataset.item = near?.id ?? '';
-    if (canvas.dataset.pet !== pet.kind) {
-      canvas.dataset.pet = pet.kind;
-      for (const i of [0, 1]) $('pet' + i).setAttribute('aria-pressed', String(i === lead));
-    }
-    canvas.dataset.floor = p.floor;
-    canvas.dataset.load = load ?? '';
+    tell('holding', gifts.held?.id || '');
+    tell('placed', gifts.rows.filter((row) => row.island === area).length);
+    tell('activity', active || (skyView ? 'look' : ''));
+    tell('item', near?.id ?? '', $('action'));
+    if (tell('pet', pet.kind)) for (const i of [0, 1]) $('pet' + i).setAttribute('aria-pressed', String(i === lead));
+    tell('floor', p.floor);
+    tell('load', load ?? '');
     syncCamera(1 - Math.exp(-dt * 5.37));
   }
   function frame(now) {
@@ -1204,7 +1222,9 @@ export function createGame(sendGift) {
     if (faded && !activities.current(t)) faces();
     // Not in the very first frames, and never in the middle of an activity.
     if (++shown > 2 && unseen.length && !activities.current(t)) portrait(unseen.shift());
-    if (shown === 40) rest();
+    // Quiet moments to get ready for what may come.
+    if (shown === 30) prime('family');
+    if (shown === 45) prime('play');
     renderer.render(scene, camera);
   }
   const sameStages = (a, b) => subjects.every((s) => a?.[s] === b?.[s]);

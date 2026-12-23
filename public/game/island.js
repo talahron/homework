@@ -3,9 +3,10 @@ import { inventory } from './catalog.js';
 import { buildHome } from './home.js';
 import { buildGarden } from './garden.js';
 import { backdrop, clouds, haze, puff, skyTexture } from './scenery.js';
-import { batch, blend, clamp, dice, group, halo, leaf, oval, pi, prism, rock, share, solid, tau, tube, turf } from './shape.js';
+import { batch, blend, clamp, dice, group, halo, leaf, oval, pi, picture, prism, rock, share, sheet, solid, tau, tube, turf } from './shape.js';
 import { buildGrove } from './grove.js';
 import { clearGround, groveSites, landShape } from './places.js';
+import { rig, stretch } from './rig.js';
 import { rx, rz, origin, wideZ, walkZ } from './route.js';
 
 // The turf reaches a little past the walkable ellipse with an uneven lip. It
@@ -112,7 +113,6 @@ function meadowTexture(space, wide) {
   });
   ctx.globalAlpha = 1;
   const map = share(new T.CanvasTexture(c));
-  map.colorSpace = T.SRGBColorSpace;
   map.anisotropy = 4;
   return map;
 }
@@ -135,7 +135,7 @@ function meadow(world, space, wide, rim) {
   geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
   geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
   geo.setIndex(index);
-  world.add(new T.Mesh(geo, new T.MeshBasicMaterial({ map })));
+  solid(world, geo, picture(map, { opaque: true }));
   return map;
 }
 // The cliff: faceted columns that step inwards on ledges and end in a point.
@@ -432,12 +432,8 @@ export function buildSky(scene, camera) {
   const worlds = [false, true].map((space) => ({ space }));
   function paint(world) {
     if (world.dome) return world;
-    const dome = (world.dome = new T.Sprite(
-      new T.SpriteMaterial({ map: skyTexture(world.space, ratio), depthWrite: false, transparent: true }),
-    ));
-    dome.renderOrder = world.space ? -10 : -11;
-    dome.position.z = -366;
-    camera.add(dome);
+    world.dome = solid(camera, sheet(), picture(skyTexture(world.space, ratio)), 0, 0, -366);
+    world.dome.renderOrder = world.space ? -10 : -11;
     world.rig = backdrop(camera, world.space);
     return world;
   }
@@ -448,8 +444,9 @@ export function buildSky(scene, camera) {
         ratio = aspect;
         for (const { space, dome } of worlds) {
           if (!dome) continue;
-          dome.material.map.dispose();
-          dome.material.map = skyTexture(space, ratio);
+          const { map } = dome.material.uniforms;
+          map.value.dispose();
+          map.value = skyTexture(space, ratio);
         }
       }
       for (const world of worlds) {
@@ -464,14 +461,13 @@ export function buildSky(scene, camera) {
       }
     },
     // Paint what is missing and hand it to the graphics chip while the bridge
-    // is being built, one world at a time, so that the first step onto it does
-    // not wait for large pictures.
-    warm: worlds.map((world) => (renderer) => {
-      paint(world);
-      for (const map of [world.dome.material.map, ...world.rig.maps]) renderer.initTexture(map);
-    }),
+    // is being built, so that the first step onto it does not wait for large
+    // pictures.
+    warm(renderer) {
+      for (const world of worlds) for (const map of [paint(world).dome.material.uniforms.map.value, ...world.rig.maps]) renderer.initTexture(map);
+    },
     dispose() {
-      for (const { dome } of worlds) dome?.material.map.dispose();
+      for (const { dome } of worlds) dome?.material.uniforms.map.value.dispose();
     },
   };
 }
@@ -512,6 +508,8 @@ export function buildIsland(scene, student, progress) {
   buildGarden(ctx);
   const { rises } = buildGrove(ctx);
   batch(world, student, { ground: true });
+  rig(world);
+  for (const m of world.children) if (m.userData.baked && m.layers.mask === 1) stretch(m);
   world.position.x = origin[student];
   return { world, space, house, spots, animations, grass, ids, shape, rises, x: origin[student] };
 }

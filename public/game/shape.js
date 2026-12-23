@@ -9,8 +9,57 @@ export const pi = Math.PI,
   tau = pi * 2;
 export const vec = (x, y, z) => new T.Vector3(x, y, z);
 export const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
+// three.js works out the place of every object again before every picture, and
+// with it the places of all objects below. Hardly anything in a world moves at
+// any one moment, so these look first whether they have been moved at all. The
+// scene itself must stand still for that (see `mount` in play.js).
+const calm = (Base) =>
+  class extends Base {
+    updateMatrix() {
+      const { position: p, quaternion: q, scale: s, parent } = this,
+        k = (this.known ??= new Float64Array(10));
+      if (
+        this.under === parent &&
+        k[0] === p.x && k[1] === p.y && k[2] === p.z &&
+        k[3] === q.x && k[4] === q.y && k[5] === q.z && k[6] === q.w &&
+        k[7] === s.x && k[8] === s.y && k[9] === s.z
+      )
+        return;
+      this.under = parent;
+      k[0] = p.x;
+      k[1] = p.y;
+      k[2] = p.z;
+      k[3] = q.x;
+      k[4] = q.y;
+      k[5] = q.z;
+      k[6] = q.w;
+      k[7] = s.x;
+      k[8] = s.y;
+      k[9] = s.z;
+      super.updateMatrix();
+    }
+  };
+const Mesh = calm(T.Mesh);
+class Group extends calm(T.Group) {
+  // Most groups only held shapes that were baked into a larger mesh. An empty
+  // one is taken out of the tree, so that nobody visits it before every picture.
+  // It still knows where it belongs, and is back as soon as it holds something.
+  rest() {
+    const { children } = this.parent,
+      i = children.indexOf(this);
+    if (i >= 0) children.splice(i, 1);
+    this.away = true;
+  }
+  add(...things) {
+    if (this.away) {
+      this.away = false;
+      this.parent.children.push(this);
+    }
+    return super.add(...things);
+  }
+}
 export function group(parent, x = 0, y = 0, z = 0, live = false) {
-  const g = new T.Group();
+  const g = new Group();
   g.position.set(x, y, z);
   g.userData.live = live;
   parent?.add(g);
@@ -85,9 +134,46 @@ export function mood(name, k) {
   for (const [key, u] of Object.entries(theme(name)))
     u.value = blend(moods.advanced[key], moods.beginner[key], k);
 }
+// Parts that move by themselves can still share one draw call (rig.js). Each
+// point then carries the number of its part, and the places of all parts are
+// handed over together, three rows for each. Every other mesh has one place.
+export const joints = { most: 40 };
+const placing = `
+#ifdef PARTS
+uniform vec4 pose[PARTS * 3];
+vec4 across, up, along;
+void join(float part) {
+  int i = int(part + 0.5) * 3;
+  across = pose[i];
+  up = pose[i + 1];
+  along = pose[i + 2];
+}
+vec3 place(vec3 p) {
+  vec4 q = vec4(p, 1.0);
+  return vec3(dot(across, q), dot(up, q), dot(along, q));
+}
+vec3 aim(vec3 n) { return vec3(dot(across.xyz, n), dot(up.xyz, n), dot(along.xyz, n)); }
+float scale() { return length(vec3(across.x, up.x, along.x)); }
+#else
+#define join(part)
+vec3 place(vec3 p) { return (modelMatrix * vec4(p, 1.0)).xyz; }
+vec3 aim(vec3 n) { return mat3(modelMatrix) * n; }
+float scale() { return length(modelMatrix[0].xyz); }
+#endif
+`;
+// With `pose` a material draws a rig, otherwise an ordinary mesh.
+const brush = (vertexShader, fragmentShader, uniforms, look, pose) =>
+  new T.ShaderMaterial({
+    vertexShader: placing + vertexShader,
+    fragmentShader,
+    uniforms: pose ? { ...uniforms, pose: { value: pose } } : uniforms,
+    defines: pose ? { PARTS: joints.most } : {},
+    ...look,
+  });
 const vertex = `
 attribute vec4 tone;
 attribute vec4 fx;
+attribute vec4 facing;
 uniform float time;
 varying vec4 vTone;
 varying vec4 vLit;
@@ -95,7 +181,9 @@ varying float vShine;
 const vec3 sun = vec3(-0.42, 0.72, 0.55);
 const vec3 back = vec3(0.62, 0.34, -0.71);
 void main() {
-  vec4 w = modelMatrix * vec4(position, 1.0);
+  // The fourth byte of the normal is free, so it holds the number of the part.
+  join(facing.w * 127.0);
+  vec4 w = vec4(place(position), 1.0);
   if (fx.x > 0.0) {
     float a = time * 1.6 + w.x * 0.55 + w.z * 0.35 + fx.y * 6.3;
     w.x += fx.x * (sin(a) + 0.35 * sin(a * 2.3 + 1.0)) * 0.7;
@@ -105,9 +193,9 @@ void main() {
   if (fx.w < 0.998) {
     float flow = 1.0 - fx.w,
       b = time * 2.1 - flow * 5.2 + fx.y * 6.3;
-    w.xyz += flow * length(modelMatrix[0].xyz) * vec3(0.09 * sin(b * 0.7 + 1.0), 0.16 * sin(b), 0.11 * cos(b * 0.8));
+    w.xyz += flow * scale() * vec3(0.09 * sin(b * 0.7 + 1.0), 0.16 * sin(b), 0.11 * cos(b * 0.8));
   }
-  vec3 n = normalize(mat3(modelMatrix) * normal);
+  vec3 n = normalize(aim(normal));
   vec3 v = normalize((viewMatrix * vec4(n, 0.0)).xyz);
   vTone = tone;
   vLit = vec4(dot(n, sun), n.y, v.z, dot(n, back));
@@ -133,13 +221,17 @@ void main() {
   c += vec3(1.0, 0.98, 0.94) * s * s * 0.85;
   gl_FragColor = vec4(mix(c, vTone.rgb, vTone.a), opacity);
 }`;
-function art(name, own) {
-  const make = () =>
-    new T.ShaderMaterial({
-      vertexShader: vertex,
-      fragmentShader: fragment,
-      uniforms: { ...theme(name), time: clock, opacity: { value: 1 } },
-    });
+// three.js writes into the program itself whether paint is solid, unless it is
+// told not to blend at all. That way solid and see-through paint are drawn by
+// the same program, and nothing has to be prepared when a wall fades.
+const [solidly, blended] = [0, 1];
+export function thin(material, opacity) {
+  material.uniforms.opacity.value = opacity;
+  material.transparent = opacity < 1;
+  material.blending = opacity < 1 ? blended : solidly;
+}
+function art(name, own, pose) {
+  const make = () => brush(vertex, fragment, { ...theme(name), time: clock, opacity: { value: 1 } }, { blending: solidly }, pose);
   return own ? make() : cached('art/' + name, make);
 }
 // The same paint for a mesh that a model shapes by itself every frame.
@@ -150,25 +242,77 @@ export function veil(root, opacity) {
     // Its contact shadows and lights share materials with the island, so they
     // step aside while the walls are see-through.
     if (m.userData.soft) m.visible = opacity === 1;
-    if (m.isSprite) m.material.opacity = (m.userData.full ??= m.material.opacity) * opacity;
-    if (!m.isMesh || !m.material.isShaderMaterial || shared.has(m.material)) return;
-    m.material.uniforms.opacity.value = opacity;
-    m.material.transparent = opacity < 1;
+    if (!m.isMesh || !m.material.uniforms.opacity || shared.has(m.material)) return;
+    if (m.userData.lamp) {
+      m.material.opacity = (m.userData.full ??= m.material.opacity) * opacity;
+      return;
+    }
+    thin(m.material, opacity);
     m.material.depthWrite = opacity === 1;
   });
 }
+
+// ---- Pictures -----------------------------------------------------------
+// Painted pictures, soft spots, lamps and plain colours are one short program.
+// The materials of three.js would be five long ones, and the graphics chip has
+// to prepare every program before its first use.
+const pictureVertex = `
+uniform float front;
+varying vec2 vUv;
+void main() {
+  vUv = uv;
+  vec4 p = modelViewMatrix * vec4(position, 1.0);
+  // The light of a lamp faces the player from every side.
+  if (front > 0.5) {
+    p = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+    p.xy += position.xy * vec2(length(modelMatrix[0].xyz), length(modelMatrix[1].xyz));
+  }
+  gl_Position = projectionMatrix * p;
+}`;
+const pictureFragment = `
+uniform sampler2D map;
+uniform vec3 ink;
+uniform float opacity, plain;
+varying vec2 vUv;
+void main() {
+  gl_FragColor = mix(texture2D(map, vUv), vec4(1.0), plain) * vec4(ink, opacity);
+}`;
+// Without a map it is a plain colour. The opacity can be changed like that of
+// any material of three.js.
+export function picture(map, { color = '#ffffff', opacity = 1, opaque = false, front = false, bright = false } = {}) {
+  const uniforms = { map: { value: map }, ink: { value: rgb(color) }, opacity: { value: opacity }, front: { value: +front }, plain: { value: +!map } };
+  const material = new T.ShaderMaterial({
+    vertexShader: pictureVertex,
+    fragmentShader: pictureFragment,
+    uniforms,
+    transparent: !opaque,
+    depthWrite: opaque,
+    blending: opaque ? solidly : bright ? T.AdditiveBlending : blended,
+  });
+  return Object.defineProperty(material, 'opacity', {
+    get: () => uniforms.opacity.value,
+    set: (v) => {
+      uniforms.opacity.value = v;
+    },
+  });
+}
+// An upright sheet of paper, one wide and one high. `floor` repeats the last
+// row of the picture below it.
+export const sheet = (floor = 0) =>
+  form('sheet' + floor, () => {
+    const geo = new T.BufferGeometry(),
+      rows = [[-0.5 - floor, 0], [-0.5, 0], [0.5, 1]].slice(floor ? 0 : 1);
+    geo.setAttribute('position', new T.Float32BufferAttribute(rows.flatMap(([y]) => [-0.5, y, 0, 0.5, y, 0]), 3));
+    geo.setAttribute('uv', new T.Float32BufferAttribute(rows.flatMap(([, v]) => [0, v, 1, v]), 2));
+    geo.setIndex([0, 1, 3, 0, 3, 2, 2, 3, 5, 2, 5, 4].slice(0, floor ? 12 : 6));
+    return geo;
+  });
 export function flat(color, opacity = 1) {
-  return cached(
-    color + '/' + opacity,
-    () =>
-      new T.MeshBasicMaterial({
-        color,
-        opacity,
-        transparent: opacity < 1,
-        depthWrite: opacity === 1,
-        side: T.DoubleSide,
-      }),
-  );
+  return cached(color + '/' + opacity, () => {
+    const material = picture(null, { color, opacity, opaque: opacity === 1 });
+    material.userData.flat = opacity === 1 && color;
+    return material;
+  });
 }
 
 // ---- Forms --------------------------------------------------------------
@@ -219,7 +363,7 @@ export function solid(g, geo, c, x = 0, y = 0, z = 0, w = 1, h = 1, d = 1) {
     g.children.push(part);
     return part;
   }
-  const m = new T.Mesh(geo.real?.() ?? geo, c);
+  const m = new Mesh(geo.real?.() ?? geo, c);
   m.position.set(x, y, z);
   m.scale.set(w, h, d);
   g.add(m);
@@ -990,13 +1134,9 @@ function radial() {
   return glowMap;
 }
 export function glow(g, c, x, y, z, size, opacity = 0.5) {
-  const sprite = new T.Sprite(
-    new T.SpriteMaterial({ map: radial(), color: c, opacity, depthWrite: false, blending: T.AdditiveBlending }),
-  );
-  sprite.position.set(x, y, z);
-  sprite.scale.set(size, size, 1);
-  g.add(sprite);
-  return sprite;
+  const lamp = solid(g, sheet(), picture(radial(), { color: c, opacity, front: true, bright: true }), x, y, z, size, size);
+  lamp.userData.lamp = true;
+  return lamp;
 }
 // Soft painted light: camera-facing motes that batch() merges into one draw.
 // `drift` lets a mote wander and twinkle, like pollen or fireflies.
@@ -1009,15 +1149,17 @@ const haloVertex = `
 attribute vec3 centre;
 attribute vec4 tone;
 attribute float drift;
+attribute float part;
 uniform float time;
 varying vec2 vUv;
 varying vec4 vTone;
 void main() {
-  vec4 w = modelMatrix * vec4(centre, 1.0);
+  join(part);
+  vec4 w = vec4(place(centre), 1.0);
   float a = time * (0.35 + 0.3 * fract(centre.x * 7.13)) + centre.x * 5.0 + centre.z * 3.0;
   w.xyz += drift * vec3(sin(a), 0.55 * sin(a * 1.31 + 1.0), 0.6 * cos(a * 0.83));
   vec4 p = viewMatrix * w;
-  p.xy += position.xy * length(modelMatrix[0].xyz);
+  p.xy += position.xy * scale();
   vUv = uv;
   vTone = tone;
   if (drift > 0.0) vTone.a *= 0.62 + 0.38 * sin(a * 3.1);
@@ -1031,30 +1173,13 @@ void main() {
   float a = d * d * (0.55 + 0.9 * d * d);
   gl_FragColor = vec4(vTone.rgb * a * vTone.a * 1.6, 1.0);
 }`;
-function haloMaterial() {
-  return cached(
-    'halo',
-    () =>
-      new T.ShaderMaterial({
-        vertexShader: haloVertex,
-        fragmentShader: haloFragment,
-        uniforms: { time: clock },
-        transparent: true,
-        depthWrite: false,
-        blending: T.AdditiveBlending,
-      }),
-  );
+function haloMaterial(pose) {
+  const make = () => brush(haloVertex, haloFragment, { time: clock }, { transparent: true, depthWrite: false, blending: T.AdditiveBlending }, pose);
+  return pose ? make() : cached('halo', make);
 }
 // A soft contact shadow. Static ones are merged into one draw per island.
 export function shadow(g, x, z, w, d, y = 0.019, strength = 0.42) {
-  const mat = new T.MeshBasicMaterial({
-    color: '#2a2052',
-    transparent: true,
-    opacity: strength,
-    depthWrite: false,
-    map: radial(),
-  });
-  const mesh = solid(g, form('disc', () => new T.CircleGeometry(1, 24)), mat, x, y, z, w, d, 1);
+  const mesh = solid(g, form('disc', () => new T.CircleGeometry(1, 24)), picture(radial(), { color: '#2a2052', opacity: strength }), x, y, z, w, d, 1);
   mesh.rotation.x = -pi / 2;
   return mesh;
 }
@@ -1065,10 +1190,12 @@ export function shades(g, x, z, w, d, y = 0.019, strength = 0.42) {
 }
 const shadeVertex = `
 attribute float strength;
+attribute float part;
 varying vec3 vShade;
 void main() {
   vShade = vec3(uv, strength);
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  join(part);
+  gl_Position = projectionMatrix * viewMatrix * vec4(place(position), 1.0);
 }`;
 const shadeFragment = `
 varying vec3 vShade;
@@ -1076,18 +1203,13 @@ void main() {
   float d = clamp(1.0 - length(vShade.xy), 0.0, 1.0);
   gl_FragColor = vec4(0.17, 0.11, 0.33, vShade.z * d * d * (3.0 - 2.0 * d));
 }`;
-function shadeMaterial() {
-  return cached(
-    'shade',
-    () =>
-      new T.ShaderMaterial({
-        vertexShader: shadeVertex,
-        fragmentShader: shadeFragment,
-        transparent: true,
-        depthWrite: false,
-      }),
-  );
+function shadeMaterial(pose) {
+  const make = () => brush(shadeVertex, shadeFragment, {}, { transparent: true, depthWrite: false }, pose);
+  return pose ? make() : cached('shade', make);
 }
+// What a rig is drawn with: the same paint, shade or light. `pose` holds the
+// places of its parts.
+export const jointed = (kind, name, pose) => (kind === 'paint' ? art(name, true, pose) : kind === 'shade' ? shadeMaterial(pose) : haloMaterial(pose));
 function quads(rows) {
   const geo = new T.BufferGeometry(),
     index = [];
@@ -1293,16 +1415,19 @@ let inkpot = new Float64Array(12288);
 export function batch(root, name = 'both', { own = false, ground = false } = {}) {
   const parts = [],
     halos = [],
-    marks = [];
+    marks = [],
+    holders = [];
   let material;
   (function collect(obj) {
     for (const child of [...obj.children]) {
       if (child.userData.live) batch(child, name, { own, ground });
       else if (child.userData.halo) halos.push(child);
       else if (child.userData.shade) marks.push(child);
-      else if (child.isMesh && (child.userData.tint || (child.material.isMeshBasicMaterial && !child.material.transparent && !child.material.map)))
-        parts.push(child);
-      else if (child.isGroup) collect(child);
+      else if (child.isMesh && (child.userData.tint || child.material.userData.flat)) parts.push(child);
+      else if (child.isGroup) {
+        collect(child);
+        holders.push(child);
+      }
     }
   })(root);
   root.updateWorldMatrix(true, true);
@@ -1315,7 +1440,7 @@ export function batch(root, name = 'both', { own = false, ground = false } = {})
       windy = false;
     const baked = parts.map((part) => {
       const t = part.userData.tint,
-        look = t && !Array.isArray(t) && typeof t === 'object' ? t : { c: t ?? '#' + part.material.color.getHexString(), glow: t ? 0 : 1 };
+        look = t && !Array.isArray(t) && typeof t === 'object' ? t : { c: t ?? part.material.userData.flat, glow: t ? 0 : 1 };
       const mesh = look.facet ? cut(part.geometry) : raw(part.geometry);
       total += mesh.count;
       indices += mesh.index?.length ?? mesh.count;
@@ -1376,6 +1501,8 @@ export function batch(root, name = 'both', { own = false, ground = false } = {})
     material = art(name, own);
     const mesh = new T.Mesh(merged, material);
     mesh.userData.baked = true;
+    mesh.userData.kind = 'paint/' + name;
+    mesh.matrixAutoUpdate = false;
     root.add(mesh);
   }
   if (marks.length) {
@@ -1399,6 +1526,8 @@ export function batch(root, name = 'both', { own = false, ground = false } = {})
     geo.setAttribute('strength', new T.Float32BufferAttribute(strength, 1));
     const mesh = new T.Mesh(geo, shadeMaterial());
     mesh.userData.soft = true;
+    mesh.userData.kind = 'shade';
+    mesh.matrixAutoUpdate = false;
     root.add(mesh);
   }
   if (halos.length) {
@@ -1427,10 +1556,13 @@ export function batch(root, name = 'both', { own = false, ground = false } = {})
     geo.setAttribute('drift', new T.Float32BufferAttribute(drift, 1));
     const mesh = new T.Mesh(geo, haloMaterial());
     mesh.userData.soft = true;
+    mesh.userData.kind = 'halo';
+    mesh.matrixAutoUpdate = false;
     mesh.frustumCulled = false;
     mesh.renderOrder = 2;
     root.add(mesh);
   }
+  for (const g of holders) if (!g.children.length) g.rest?.();
   return material;
 }
 // Remove a model and dispose only what it owns, so a single island or
@@ -1440,13 +1572,12 @@ export function release(root) {
     mats = new Set(),
     textures = new Set();
   root.traverse((obj) => {
-    // Sprites use one geometry owned by three.js itself.
-    if (obj.geometry && !obj.isSprite && !shared.has(obj.geometry)) geometries.add(obj.geometry);
-    for (const m of [obj.material].flat()) {
-      if (!m || shared.has(m)) continue;
-      mats.add(m);
-      if (m.map && !shared.has(m.map)) textures.add(m.map);
-    }
+    if (obj.geometry && !shared.has(obj.geometry)) geometries.add(obj.geometry);
+    const m = obj.material,
+      map = m?.uniforms?.map?.value;
+    if (!m || shared.has(m)) return;
+    mats.add(m);
+    if (map && !shared.has(map)) textures.add(map);
   });
   root.removeFromParent();
   for (const g of geometries) g.dispose();
@@ -1459,7 +1590,7 @@ export function dispose(root) {
   const geometries = new Set(),
     mats = new Set();
   root.traverse((obj) => {
-    if (obj.geometry && !obj.isSprite) geometries.add(obj.geometry);
+    if (obj.geometry) geometries.add(obj.geometry);
     if (obj.material) mats.add(obj.material);
   });
   for (const geometry of forms.values()) geometries.add(geometry);

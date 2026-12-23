@@ -10,6 +10,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { chromium } from 'playwright-core';
 import { createLocalServer } from '../../local.mjs';
 import { subjects } from '../../public/game/catalog.js';
+import { programs } from './household.mjs';
 const out = resolve(process.argv[2] || 'review');
 mkdirSync(out, { recursive: true });
 const roles = ['beginner', 'advanced', 'parent'];
@@ -141,6 +142,45 @@ try {
     if (!part.endsWith('math')) assert.equal(counts[0], models[part.split(' ')[0] + ' english'][0]);
   }
   console.log('126 3D builds, finite vertices, floor assignments and action gates passed');
+  // The game never asks a shader whether it worked, because that would mean to
+  // wait for it. Here each one is asked. And whatever a grown world draws, the
+  // primer has asked for its program beforehand.
+  const shaders = await page.evaluate(async () => {
+    const T = await import('/game/three.js');
+    const { primer } = await import('/game/primer.js');
+    const { buildIsland, buildSky } = await import('/game/island.js');
+    const { buildBridge } = await import('/game/bridge.js');
+    const { createCreature } = await import('/game/creature.js');
+    const { createSecond } = await import('/game/companions.js');
+    const { veil } = await import('/game/shape.js');
+    const wrong = [],
+      renderer = new T.WebGLRenderer({ canvas: document.createElement('canvas') }),
+      camera = new T.OrthographicCamera(-60, 60, 36, -36, 0.1, 400);
+    renderer.debug.onShaderError = (gl, ...rest) => wrong.push(rest.map((x) => gl.getProgramInfoLog(rest[0]) + (x === rest[0] ? '' : gl.getShaderInfoLog(x))).join(' '));
+    const ask = primer(renderer, camera);
+    for (const name of ['world', 'family', 'play']) ask(name);
+    const ready = renderer.info.programs.length,
+      scene = new T.Scene(),
+      all = { math: 20, english: 20, reading: 20 };
+    camera.position.set(30, 45, 80);
+    camera.lookAt(30, 0, 0);
+    scene.add(camera);
+    buildSky(scene, camera).resize(120, 72, 0, 0.5);
+    for (const child of ['advanced', 'beginner']) {
+      const { house } = buildIsland(scene, child, all);
+      house.fade(true);
+      createCreature(scene, child, all);
+      veil(createSecond(scene, child, 20).root, 0.5);
+    }
+    buildBridge(scene, 'advanced', false, [], { advanced: true, beginner: true })(10, 1, { advanced: true, beginner: true });
+    renderer.render(scene, camera);
+    for (const program of renderer.info.programs) program.getUniforms();
+    return { wrong, ready, all: renderer.info.programs.length, uniforms: renderer.capabilities.maxVertexUniforms };
+  });
+  assert.deepEqual(shaders.wrong, []);
+  assert.equal(shaders.ready, programs, 'keep the number in household.mjs');
+  assert.equal(shaders.all, shaders.ready, 'a shader is missing in primer.js');
+  console.log(shaders.ready + ' shaders compile and link; the primer asks for all of them');
   await page.keyboard.down('ArrowRight');
   await page.waitForTimeout(850);
   await page.keyboard.up('ArrowRight');

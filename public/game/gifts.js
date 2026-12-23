@@ -1,6 +1,8 @@
 import { flower, kindOf, mushroom } from './garden.js';
 import { children, flowerColor } from './catalog.js';
-import { batch, blend, flat, group, halo, leaf, lit, oval, prism, ring, spark } from './shape.js';
+import { rig } from './rig.js';
+import { origin } from './route.js';
+import { batch, blend, flat, group, halo, leaf, lit, oval, prism, release, ring, spark } from './shape.js';
 import { sources, giftId, freePoint, validateGifts } from './gift-rules.js';
 
 // A tied stem or a single cut crystal, with the creator's ribbon. A gold
@@ -47,6 +49,7 @@ export function giftsLayer(send, toast, note, reduced) {
   let player,
     scene,
     marker,
+    skin,
     offered,
     pending = false,
     rows = [],
@@ -63,15 +66,30 @@ export function giftsLayer(send, toast, note, reduced) {
     }
     rows = [...byId.values()];
     held = rows.find((g) => g.holder === player);
-    for (const row of rows) if (!meshes.has(row.id)) meshes.set(row.id, model(scene, row));
+    const fresh = rows.filter((row) => !meshes.has(row.id));
+    if (!fresh.length) return;
+    for (const row of fresh) {
+      const present = model(scene, row);
+      if (row.island) present.root.position.set(origin[row.island] + row.x, 0, row.z);
+      meshes.set(row.id, present);
+    }
+    // All presents share a few draw calls. They are carried from one island to
+    // the other, so together they are never out of view.
+    if (skin) {
+      skin.userData.undo();
+      release(skin);
+    }
+    skin = rig(scene, rows.map(({ id }) => meshes.get(id).root));
+    for (const mesh of skin.children) mesh.frustumCulled = false;
   }
   function mount(nextScene, next) {
     if (player !== next.player) byId.clear();
     player = next.player;
     scene = nextScene;
     meshes.clear();
+    skin = null;
     offered = selected = null;
-    marker = ring(scene, flat('#fff3a4', 0.89), 0, 0.05, 0, 0.617, 0.043, 1, true);
+    marker = ring(scene, flat('#fff3a4', 0.99), 0, 0.05, 0, 0.617, 0.043, 1, true);
     marker.visible = false;
     merge(next.gifts ?? []);
   }

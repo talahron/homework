@@ -26,6 +26,7 @@ import {
 import { BufferGeometry, CatmullRomCurve3, Float32BufferAttribute, Vector3 } from './three.js';
 
 import { left, width, back, front, walks } from './places.js';
+import { rig } from './rig.js';
 import { doorway, furnish, topStorey, wallAt, wide } from './rooms.js';
 export { left, width, back, front };
 export const step = 3.015,
@@ -606,13 +607,14 @@ export function buildHome({ world, space, has, spots, animations }) {
   furnish({ has, space, floors, put, animations, house: { look, width, depth, bed: first } });
   // The house has its own material, so it alone can fade.
   for (const part of [...floors, cap]) batch(part, name, { own: true });
+  const skin = rig(world, [...floors, cap]);
   // The expanded rear lawn can put the whole house between the player
   // and the camera. Fade its batched meshes only when they obstruct her.
   let faded = false;
   function fade(behind) {
     if (behind === faded) return;
     faded = behind;
-    for (const part of [...floors, cap]) veil(part, behind ? 0.16 : 1);
+    for (const part of [...floors, cap, skin]) veil(part, behind ? 0.16 : 1);
   }
   return { floors, plan, cap, fade };
 }

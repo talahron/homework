@@ -1,5 +1,6 @@
 import { inventory } from './catalog.js';
 import { almond, calm, coat, gold, lids, sides, skin, smiles } from './anatomy.js';
+import { rig } from './rig.js';
 import * as T from './three.js';
 import {
   batch,
@@ -743,6 +744,7 @@ export function createCreature(parent, student, progress) {
       }
   }
   batch(body, 'actor');
+  rig(root, [body], 4);
   const lean = shade.quaternion.clone(),
     upright = vec(0, 1, 0),
     across = vec(0, 0, 1);

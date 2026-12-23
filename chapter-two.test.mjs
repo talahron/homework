@@ -13,6 +13,7 @@ import { createSecond, waiting } from './public/game/companions.js';
 import { footing, nearness, offered, routines } from './public/game/routines.js';
 import { back, front, inHome } from './public/game/home.js';
 import { buildBridge } from './public/game/bridge.js';
+import { backstage } from './public/game/rig.js';
 import { catalog, inventory, visible } from './public/game/catalog.js';
 import { gardenSites, groveSites, gateSite, lagoonDepth, landShape, terraced } from './public/game/places.js';
 import { change, freePoint, sources, validPoint } from './public/game/gift-rules.js';
@@ -311,6 +312,8 @@ test('each half of the bridge follows the reading of its own girl, and the way a
     // What a tap or a foot finds from above, all over the walkway.
     const ray = new T.Raycaster(),
       boards = [];
+    // The game touches the boards where they are, not where they are drawn.
+    ray.layers.enable(backstage);
     for (let x = west + 0.4; x < east; x += 0.7)
       for (const z of [-1.45, -0.6, 0.35, 1.45]) {
         ray.set(new T.Vector3(x, 9, z), new T.Vector3(0, -1, 0));

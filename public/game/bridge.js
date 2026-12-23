@@ -1,5 +1,6 @@
 import { batch, blend, box, clamp, cone, diamond, group, halo, lathe, leaf, lit, oval, pi, prism, relief, ring, spark, tube } from './shape.js';
 import { crescent, heart, starShape } from './grove.js';
+import { rig } from './rig.js';
 import { west, east, span, deck, side } from './route.js';
 
 const gold = { c: ['#d9944a', '#ffeaa0'], shine: 0.5 };
@@ -147,6 +148,7 @@ export function buildBridge(scene, from, reduced, meshes, gates = {}) {
   // A soft pool of light marks each landing, without adding garden unlocks.
   for (const x of [west, east]) halo(root, '#ffd9a0', x, 0.143, 0, 4.4, 0.34);
   batch(root, 'bridge');
+  rig(root, [root], 2);
   // `glow` holds how brightly the entrance of each side burns, from 0 to 1.
   function draw(t, progress, glow = {}) {
     for (const [id, f] of Object.entries(flames)) {

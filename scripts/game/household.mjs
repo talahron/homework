@@ -15,6 +15,23 @@ import { onIsland, origin, roomStep } from '../../public/game/route.js';
 import { frames, painting, photograph, sparing } from './sparing.mjs';
 
 export const all = (n) => ({ math: n, english: n, reading: n });
+// So many shaders are asked for while the page opens (public/game/primer.js).
+// One more would make her wait in the middle of a game.
+export const programs = 15;
+const linked = (most) => {
+  let n = 0;
+  const { linkProgram } = WebGL2RenderingContext.prototype;
+  WebGL2RenderingContext.prototype.linkProgram = function (program) {
+    if (++n > most) {
+      const text = this.getAttachedShaders(program).map((shader) => this.getShaderSource(shader)).join('\n'),
+        about = [...new Set(text.match(/#define (?:OPAQUE|PARTS)|(?<=uniform \w+ )\w+/g))].join(' ');
+      setTimeout(() => {
+        throw Error('a shader was made while playing: ' + about);
+      });
+    }
+    return linkProgram.call(this, program);
+  };
+};
 
 export async function household(stages) {
   const roles = ['beginner', 'advanced', 'parent'],
@@ -52,6 +69,7 @@ export async function household(stages) {
       wrong = [],
       asked = [];
     if (quick) await page.addInitScript(sparing);
+    await page.addInitScript(linked, programs);
     page.setDefaultTimeout(30000);
     page.on('pageerror', (e) => wrong.push(e.message));
     page.on('request', (r) => {
@@ -116,7 +134,9 @@ export async function household(stages) {
       await painting(page, true);
       await page.evaluate(() => window.dispatchEvent(new Event('online')));
       await answer;
+      // Long enough for a new model and, one frame after another, the portraits.
       await page.waitForTimeout(250);
+      await frames(page, 6);
       await painting(page, !quick);
     }
     return Object.assign(page, { state, until, walk, step, photo, refresh, wrong, asked, host });

@@ -142,7 +142,7 @@ function dreams(g) {
   };
 }
 function ripples(g) {
-  const arcs = Array.from({ length: 3 }, () => ring(g, flat('#e0ffff', 0.77), 0, 0, 0, 1, 0.022, 0.55, true));
+  const arcs = Array.from({ length: 3 }, () => ring(g, flat('#e0ffff', 0.95), 0, 0, 0, 1, 0.022, 0.55, true));
   const drops = Array.from({ length: 10 }, () => oval(g, flat('#bdedff'), 0, 0, 0, 0.031, 0.064, 0.036, 8));
   return ({ point, age, weight, reduced }) => {
     g.position.copy(point);
