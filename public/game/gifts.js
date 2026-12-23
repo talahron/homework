@@ -1,6 +1,6 @@
-import { flower, mushroom } from './garden.js';
+import { flower, kindOf, mushroom } from './garden.js';
 import { children, flowerColor } from './catalog.js';
-import { batch, box, cone, diamond, flat, group, oval, ring, spark } from './shape.js';
+import { batch, blend, flat, group, halo, leaf, lit, oval, prism, ring, spark } from './shape.js';
 import { sources, giftId, freePoint, validateGifts } from './gift-rules.js';
 
 // A tied stem or a single cut crystal, with the creator's ribbon. A gold
@@ -10,26 +10,36 @@ function model(scene, gift) {
     root = group(scene),
     g = group(root);
   if (sources[gift.source] === 'flower') {
-    flower(g, flowerColor(gift.source, space));
+    const bloom = group(g);
+    bloom.scale.setScalar(1.22);
+    flower(bloom, flowerColor(gift.source, space), kindOf(gift.source));
   } else if (sources[gift.source] === 'mushroom') {
-    mushroom(group(g, -0.273, 0, 0), space, 1);
+    mushroom(group(g, -0.3, 0, 0), space, 1);
   } else {
-    const c = gift.source === 'geodes' ? '#d0b9df' : space ? '#91dcd6' : '#9abbdc';
-    cone(g, c, 0, 0.42, 0, 0.304, 0.24, 0.69, 6);
-    cone(g, c, 0, 0.935, 0, 0.001, 0.304, 0.35, 6);
-    diamond(g, '#e0fafa', 0.11, 0.576, 0.228, 0.056, 0.164, 0.061);
+    const c = gift.source === 'geodes' ? '#d79bf0' : space ? '#6fe6ea' : '#7fb4f5';
+    const cut = { c: [blend(c, '#4a35a8', 0.45), blend(c, '#ffffff', 0.35)], glow: 0.3, shine: 0.45 };
+    prism(g, cut, [0, 0, 0], [0.02, 1.14, 0], 0.26);
+    prism(g, cut, [0.16, 0, 0.05], [0.33, 0.62, 0.1], 0.14);
+    prism(g, cut, [-0.16, 0, 0.05], [-0.32, 0.5, 0.1], 0.12);
+    halo(g, c, 0, 0.6, -0.1, 1.7, 0.3);
   }
-  const ribbon = space ? '#9871da' : '#e4679b';
+  // A satin bow with two tails and a golden knot.
+  const ribbon = space ? ['#6f45c4', '#c9a2ff'] : ['#d93f86', '#ffa3c6'];
   for (const d of [-1, 1]) {
-    oval(g, ribbon, 0.134 * d, 0.303, 0.276, 0.167, 0.086, 0.06).rotation.z = d * 0.44;
-    box(g, ribbon, d * 0.081, 0.188, 0.26, 0.081, 0.223, 0.035, 0.015).rotation.z = d * 0.536;
+    leaf(g, { c: ribbon, glow: 0.15 }, [0, 0.31, 0.29], [0.36 * d, 0.42, 0.24], 0.13, { steps: 4, shape: 1.3, cup: 0.6 });
+    leaf(g, { c: [ribbon[1], ribbon[0]], glow: 0.15 }, [0, 0.29, 0.3], [0.2 * d, -0.02, 0.33], 0.06, { steps: 3, shape: 0.7, blunt: 0.6 });
   }
-  oval(g, '#ffe8a3', 0, 0.303, 0.33, 0.089, 0.089, 0.061);
+  oval(g, { c: ['#d9944a', '#ffeaa0'], shine: 1 }, 0, 0.31, 0.32, 0.085, 0.085, 0.06, 10);
   batch(g);
+  // A gold halo on the ground marks a present.
   const base = group(root);
-  ring(base, flat('#ffed9c', 0.92), 0, 0.038, 0, 0.485, 0.026, 1, true);
-  ring(base, flat('#fff9ec', 0.71), 0, 0.036, 0, 0.557, 0.012, 1, true);
-  const twinkle = spark(root, 0.368, 1.01, 0, 0.092);
+  ring(base, lit('#ffe680'), 0, 0.038, 0, 0.52, 0.026, 1, true, 4, 28);
+  ring(base, lit('#fffbe8'), 0, 0.036, 0, 0.6, 0.011, 1, true, 4, 28);
+  halo(base, '#ffd978', 0, 0.12, 0, 1.9, 0.3);
+  batch(base);
+  const twinkle = group(root, 0.42, 1.12, 0);
+  spark(twinkle, 0, 0, 0, 0.12);
+  batch(twinkle);
   return { root, g, base, twinkle };
 }
 

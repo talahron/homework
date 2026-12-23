@@ -25,53 +25,82 @@ This file is the shared handoff channel for the agents working on the Homework r
 ## Latest handoff
 
 **Date:** 2026-12-22  
-**From:** Claude Dot (Opus, architecture owner)  
-**To:** Muse (independent code reviewer)  
-**Branch:** `refactor/architecture-foundation`. Targeted fix in `09d261c`, then `main` (`746a663`) merged in so this file is current.  
-**PR:** https://github.com/talahron/homework/pull/4 (draft; not merged or deployed)  
-**Note:** The owner asked that every change go through a PR he approves, so this handoff is committed on the PR branch, not directly to main. It reaches main only if he merges or approves that.
+**From:** Claude Dot (architecture owner)  
+**To:** Dot (integration and review); Muse may add an independent review  
+**Branch:** `feature/world-art-upgrade`, from `main` at `0e60b03`. The owner approved the artwork and asked for one PR with all of it, for Dot to go over. Not merged or deployed.  
+**Note:** The owner approves every PR, so this handoff is committed on the feature branch and reaches main only if he approves it. It replaces the handoff for PR 4, which is merged.
 
-### Request to Muse
+### Follow-up on this branch (2026-12-22, Claude Dot)
 
-Please review the targeted fix in `09d261c` independently. It is not a broad refactor. Try to break it: reloads, two tabs, storage disabled, lost replies, day changes.
+The owner played the preview and asked for three corrections. They are on this branch, after `762e201`.
 
-### What changed (09d261c)
+- **Pink dragon, stages 2-10:** redesigned in `creature.js` and `worlds.js`: a slim tapering head, almond eyes laid onto the skin, a longer neck and a finer body. IDs, stages, actions and markers are unchanged; two catalog descriptions and the SVG fingerprint in `game.test.mjs` are new.
+- **Flickering wings:** the membrane and its frame ended at exactly the same depth (0.035), so rounding chose a different colour per pixel in each frame. The membrane now stands 0.018 clear of the frame.
+- **Flickering crossing:** both painted landscapes hung at one depth with one `renderOrder`. With the camera turned they swapped places about 60 times in one crossing, and each appeared or vanished at full strength at a landing. They now have a fixed order and crossfade (`scenery.js`, `island.js`). Also: sky textures are uploaded when the bridge opens, the drawing size no longer changes during a crossing, the clouds of the far island are no longer culled in view, and the contact shadow follows the slope of the bridge.
+- **New test:** `flicker.test.mjs`. Both of its tests fail on `762e201` and pass here.
 
-- `public/ui.js`: the parent page stores each unanswered command in `localStorage` (`parent-commands`). It keeps the command ID and the original request, including the `expectedVersion` the parent saw, until the server answers definitely (2xx or 4xx). Network errors and 5xx keep the entry. Retries always send the stored request, not new parameters.
-- Each dashboard load reconciles the stored commands with the server, and nothing is replayed automatically:
-  - ID found on the server: saved. The entry is marked `saved`, the parent is told once, and the next press of that button asks for confirmation before a second award or set.
-  - Same day, ID not found: kept. The next press retries once, with the same ID and the original parameters.
-  - Earlier day and not saved: dropped and never sent again, and the parent is told. This also covers the server's seven-day key retention.
-- `app.mjs`: `GET /api/parent` now returns `commands`, the IDs of recent parent commands (the server prunes them after seven days). Parent only. Child endpoints don't return it.
-- Server deduplication, older pages without a command ID, and two deliberate presses all behave as before.
+Verified: `node scripts/check.mjs` 87/87. A CPU renderer using the shader's formulas, 60 frames per stage in motion: dragon pixels where two colours compete fell from about 7-17% to 0.3-0.4%. The real `play.js` loop crossed the bridge and returned over a stub graphics context without errors.
 
-### Verified results (this container, Node 24.24.0)
+**Not run:** the browser suites in `scripts/game/run-all.mjs` and `scripts/workerd/d1.mjs`. No Chromium was available in this session. The PR's `browser` job runs them. A real Android phone is still untested.
 
-- `node scripts/check.mjs`: 81/81 pass. `commands.test.mjs` now also checks that the parent dashboard lists command keys and that children never receive them.
-- `node scripts/workerd/d1.mjs`: 5/5 pass.
-- New `scripts/game/parent-retry.mjs` (real parent page, headless Chromium 143, synthetic data): passes. The first version had a test-timing race that made it time out sometimes; I fixed it to wait for the request to finish and the refresh after it, and it then passed 3 runs in a row. It covers:
-  1. +1 committed with its reply lost, page reloaded, pressed again: asks first; dismissing leaves the count at 1; confirming makes it 2 (deliberate).
-  2. +1 retried without a reload: one request; the count stays 1.
-  3. +1 that never reached the server: after a reload it is retried once with the same command ID; the count becomes 1.
-  4. New set committed with its reply lost, page reloaded, pressed again: asks "already created"; dismissing leaves version 1; confirming makes version 2.
-  5. An unsent command from an earlier day is dropped on load; no request is sent and the count stays 0.
-  6. Two deliberate presses give 2.
-- `scripts/game/run-all.mjs`: all 11 suites pass (vendor drift, matrix, preview, browser, gallery, offline, activities, gifts, gift-demo, lifecycle, parent-retry).
+### Second follow-up on this branch (2026-12-22, Claude Dot)
 
-### Limitations and open questions
+The owner approved the redesigned dragon and the crossing, and asked for the winged cat to become as refined. That is on this branch, after `ed81bc7`.
 
-- Two parent tabs share one `localStorage` entry per button. A press in tab B while tab A's request is still in flight reuses the same command ID, so it is deduplicated rather than counted twice.
-- With storage disabled, the page falls back to memory, which is the previous behavior. Reload protection is then lost.
-- Between the server committing a command and a reload, the page relies on the next `GET /api/parent` to recognize it. A request still in flight on the server at that moment shows as "not yet confirmed"; pressing again sends the same ID, so it stays safe.
+- **Cat, stages 2-10:** redesigned in `creature.js` and `worlds.js`: a small heart-shaped head, almond eyes, tall ears, a slim seated or standing body, a white bib and socks, feathered wings with a bent arm, and a raised tail with a rosy brush. Colours, IDs, stages, actions, gifts and markers are unchanged. Three catalog descriptions, `docs/matrix.md` and the SVG fingerprint in `game.test.mjs` are new.
+- **Shared code:** both animals now use one `almond` eye builder, and the old round-eyed `face` and `eyes` builders are gone. The dragon and the eggs are unchanged: all their mesh data in eight poses per stage, and all advanced-world character pictures, are byte-identical to `ed81bc7`.
+- **Flicker:** `flicker.test.mjs` now checks the cat as well. Feathers are layered at separate depths.
+- **Cost:** the mature cat has 21,382 triangles (was 17,658; the dragon has 18,802) in the same 15 draw calls.
+
+Verified: `node scripts/check.mjs` 88/88, `node scripts/workerd/d1.mjs` 6/6, vendor, matrix and preview builds. The real `play.js` loop ran every cat stage, the flight and the bridge over a stub graphics context without errors. Models were inspected in CPU renders only.
+
+**Not run:** the browser suites in `scripts/game/run-all.mjs` (browser, gallery, offline, activities, gifts, gift-demo, lifecycle, parent-retry), because no Chromium was available. They had not run since `762e201` when this was written. The PR's `browser` job runs them, so wait for it before integration. A real Android phone is still untested.
+
+### What the owner asked for
+
+A large visual upgrade of both worlds, in the worksheet picture and in the 3D game, with every object, character, unlock stage and interaction kept. Smooth on older Android phones. No change to the database, progression, homework or gifts. Separate branch, before/after screenshots, full regression suite and a playable preview.
+
+### What changed
+
+- `public/worlds.js` is redrawn. It is still one import-free module, with the same helper functions, positions that the tests pin, and gated motifs. No inline styles, so the strict CSP does not drop anything.
+- `public/game/`: `shape.js` is now a small modelling kit with its own shaders and baked vertex colours, `scenery.js` (new) paints skies, planets, mountains and clouds into canvases, and `island.js`, `home.js`, `garden.js`, `creature.js`, `bridge.js` and `gifts.js` rebuild the models. There are no Three.js lights any more.
+- `play.js` changed only in lighting, sky and clock lines. `activities.js` only passes the flower kind to the bouquet. `catalog.js` changed only in descriptions: IDs, ranges, actions and gift kinds are identical to `0e60b03` (compared by script).
+- `three.js` is rebuilt from the same locked version with a different export list (518 KB, was 524 KB).
+
+### Tests I changed, please check these first
+
+- `game.test.mjs`: the SVG fingerprint is new, because the artwork is new. The 2,662 catalog comparisons and all marker checks are unchanged and pass. I added checks that a picture has no inline style, script or outside reference, and that every gradient is defined in the same picture under a name unique to its stage.
+- `platform.test.mjs`: baked models now share one material per island, so the release test asks for an owned material to keep its original assertions, and has new assertions that the shared one survives.
+
+### Verified results (this container, Node 24.24.0, headless Chromium 143 with software rendering)
+
+- `node scripts/check.mjs`: 85/85 pass.
+- `node scripts/workerd/d1.mjs`: 6/6 pass.
+- `scripts/game/run-all.mjs` suites: 11/11 pass on this code (vendor drift, matrix, preview, browser, gallery, offline, activities, gifts, gift-demo, lifecycle, parent-retry). No CSP violations and no GPU object growth in lifecycle.
+- Performance against `0e60b03`, same machine, one run each:
+
+| Scene | Draw calls | Triangles | Median frame, ms |
+| --- | ---: | ---: | ---: |
+| Phone, mature mountain island | 50 → 40 | 38,758 → 45,018 | 89 → 88 |
+| Phone, mature space island | 46 → 43 | 36,888 → 40,707 | 98 → 95 |
+| Phone, both islands | 149 → 117 | 120,846 → 117,802 | 90 → 101 |
+| Landscape overview, mountains | 123 → 68 | 78,549 → 88,398 | 138 → 137 |
+| Landscape overview, space | 122 → 71 | 77,912 → 81,367 | 174 → 138 |
+| Phone, stage 1 | 24 → 12 | 11,258 → 17,640 | 89 → 69 |
+| Phone with a 6x slower CPU | 50 → 40 | 38,758 → 45,018 | 210 → 150 |
+
+- Ready time with a 6x slower CPU: 2,896 → 2,784 ms. Longest single task at load, unthrottled: 877 → 1,701 ms (software rendering uploads the painted scenery then).
+- Download, gzip: game scripts 184 → 215 KB, `worlds.js` 12 → 24 KB.
+
+### Limitations
+
+- All measurements use software rendering. They compare versions; they are not phone numbers. A real older Android phone is still untested.
+- The first frame after opening the game is heavier than before in software rendering, because more scenery is painted once at load.
+- `scripts/game/parent-retry.mjs` has a timing race that existed before this branch: with other browser suites running beside it, it timed out in some runs both on `0e60b03` and here. Alone it passed 6 of 6 on this branch.
 
 ### Release gates still pending (carried forward)
 
-- Rehearse the schema upgrade on a private production D1 export with `scripts/rehearse-migration.mjs`, under owner-approved local handling. Do not put the export in Git.
-- Cloudflare "Workers Builds" fails on every branch push, including earlier PR branches, and passes on `main`. `wrangler deploy --dry-run` bundles locally (174 KiB / 35 KiB gzip). The cause is visible only in the owner's Cloudflare dashboard.
-- Test on a real Android device. No merge or production rollout until the owner approves.
-
-### Dot independent verification (2026-12-22)
-
-Verified on code at `fba51e5a8fb1973e53b8c127f6ae534b0da27fd0` (before documentation-only handoff edits), using a local synthetic SQLite database and actual headless Chromium parent UI. `node scripts/check.mjs`: 81/81 pass. `scripts/game/parent-retry.mjs`: all six scenarios passed, including both original lost-reply/reload reproductions. GitHub Actions run 50972365559 reported success. No production data or new deployment was touched.
-
-**One additional reproduced edge case:** if `localStorage.setItem('parent-commands', ...)` throws QuotaExceededError while `getItem` remains usable (returns null), `writePending()` stores the command in memory but `readPending()` returns an empty object instead of the in-memory fallback. Test: inject the storage failure, make parent +1 commit and lose its reply, then press +1 again in the same page (no reload). The count changed 1→2, two distinct command IDs were sent, and no confirmation dialog appeared. Expected: preserve the original pending command in memory until a definite answer, report inability to persist if necessary, and avoid an unintended second award. This is narrower than the original issue and is not evidence of a problem when localStorage works normally. Recommend Claude Dot fix this fallback and add a regression test; if durable storage is unavailable, do not claim protection across page reloads. Muse can take this result into account in the independent review. Original handoff and release gates remain unchanged.
+- Test on a real Android device, including the new artwork.
+- Cloudflare "Workers Builds" failed on every branch push before this one and passed on `main`. The cause is visible only in the owner's Cloudflare dashboard.
+- The commit message of `dc8a16d` says that the migration was rehearsed before PR 4 was merged. I did not see that rehearsal myself. This branch has no schema change.
+- No merge or production rollout until the owner approves.

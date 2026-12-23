@@ -2,183 +2,354 @@ import * as T from './three.js';
 import { inventory } from './catalog.js';
 import { buildHome } from './home.js';
 import { buildGarden } from './garden.js';
-import { batch, cone, flat, glow, group, oval, ring, share, solid, tau } from './shape.js';
-
+import { backdrop, clouds, haze, puff, skyTexture } from './scenery.js';
+import { batch, blade, blend, clamp, dice, group, halo, leaf, oval, pi, prism, rock, share, solid, tau, tube } from './shape.js';
+import { clearGround } from './places.js';
 import { rx, rz, origin } from './route.js';
 
-// Paint faint bands and speckling into the ground itself. The zero level
+// The turf reaches a little past the walkable ellipse with an uneven lip. It
+// is narrow at both ends, where the bridge lands.
+const wobble = (a) =>
+  0.016 * Math.sin(3 * a + 1) + 0.013 * Math.sin(7 * a + 2.2) + 0.009 * Math.sin(13 * a) + 0.005 * Math.sin(29 * a);
+export function rim(a) {
+  const dock = Math.abs(Math.sin(a)) < 0.2 ? 1 - Math.abs(Math.sin(a)) / 0.2 : 0;
+  const k = 1 + (1 - dock) * (0.018 + wobble(a));
+  return [Math.cos(a) * (rx + 0.32 * (1 - dock)) * k, Math.sin(a) * (rz + 0.4) * k];
+}
+
+// Paint light, mown bands and speckling into the ground itself. The zero level
 // remains an empty platform with no paths, plants or other rewards.
 // The painted ground is deterministic per island style. Draw it once per page
 // and share it, so rebuilding an island after an unlock repaints nothing.
 const meadows = new Map();
+const extent = [rx * 1.07, rz * 1.1];
+const ground = {
+  advanced: { light: '#d6efac', mid: '#9ad79c', edge: '#62b892', deep: '#3f9184', blades: ['#f1f7b4', '#c5eba2', '#5fb584', '#4aa283'] },
+  beginner: { light: '#d3bcf6', mid: '#a98ae2', edge: '#7d62c6', deep: '#54409f', blades: ['#f0d2ff', '#c9a9f7', '#8266cf', '#77d4ea'] },
+};
+function meadowTexture(space) {
+  const c = document.createElement('canvas');
+  c.width = 1024;
+  c.height = 576;
+  const ctx = c.getContext('2d'),
+    tones = ground[space ? 'beginner' : 'advanced'],
+    random = dice(77);
+  const X = (x) => (x / extent[0] / 2 + 0.5) * 1280,
+    Z = (z) => (z / extent[1] / 2 + 0.5) * 720;
+  haze(ctx, (ctx) => {
+    ctx.scale(0.8, 0.8);
+    ctx.fillStyle = tones.mid;
+    ctx.fillRect(0, 0, 1280, 720);
+    // Sunlight falls across the middle, cool shade gathers at the edge.
+    const g = ctx.createRadialGradient(0, 0, 0.1, 0, 0, 1);
+    g.addColorStop(0, tones.light);
+    g.addColorStop(0.42, tones.mid);
+    g.addColorStop(0.8, tones.edge);
+    g.addColorStop(1, tones.deep);
+    ctx.save();
+    ctx.translate(600, 330);
+    ctx.scale(680, 400);
+    ctx.fillStyle = g;
+    ctx.fillRect(-1.2, -1.2, 2.4, 2.4);
+    ctx.restore();
+    for (let i = 0; i < 64; i++) {
+      const x = random() * 1280,
+        y = random() * 720;
+      puff(ctx, x, y, 40 + random() * 100, i % 3 ? tones.light : tones.edge, 0.24, 0.42, random() * 0.6 - 0.3);
+    }
+  });
+  // Everything below is laid out on a 1280 x 720 sheet.
+  ctx.scale(0.8, 0.8);
+  if (space) {
+    // Shallow craters with a lit lower lip, and patches of star dust.
+    for (const [x, z, r] of [[-3, -8.2, 1.5], [6.4, -4.3, 0.9], [-17, 3.1, 1.1], [1.9, 5, 0.75], [-9.6, 8.6, 1.2], [18.4, -0.9, 0.85], [-5.6, 4.6, 0.6], [9.3, 9.6, 1], [-1.5, -3.4, 0.55], [-17.6, -4.2, 0.8]]) {
+      const w = (r / extent[0]) * 640,
+        px = X(x),
+        py = Z(z);
+      puff(ctx, px, py, w * 1.5, '#6a4fc0', 0.5, 0.6);
+      for (const [dy, tone, a] of [[-0.05, '#6a4fc0', 0.75], [0.07, '#fbe6ff', 0.95]]) {
+        ctx.strokeStyle = tone;
+        ctx.globalAlpha = a;
+        ctx.lineWidth = w * 0.13;
+        ctx.beginPath();
+        ctx.ellipse(px, py + dy * w, w, w * 0.6, 0, dy < 0 ? pi : 0.12, dy < 0 ? tau : pi - 0.12);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+    }
+    for (let i = 0; i < 12; i++) puff(ctx, random() * 1280, random() * 720, 60 + random() * 60, i % 2 ? '#8fe3f4' : '#ff9fd8', 0.2, 0.5);
+  }
+  // Short brushed blades in loose clumps, one stroke per colour.
+  ctx.lineCap = 'round';
+  ctx.globalAlpha = 0.3;
+  ctx.lineWidth = 2.4;
+  const strokes = tones.blades.map(() => new Path2D());
+  for (let i = 0; i < 480; i++) {
+    const x = random() * 1280,
+      y = random() * 720,
+      path = strokes[i % 4];
+    for (let k = 0; k < 6; k++) {
+      const dx = (random() - 0.5) * 40,
+        dy = (random() - 0.5) * 15,
+        lean = (random() - 0.5) * 7;
+      path.moveTo(x + dx, y + dy);
+      path.quadraticCurveTo(x + dx, y + dy - 5, x + dx + lean, y + dy - 8 - random() * 6);
+    }
+  }
+  strokes.forEach((path, i) => {
+    ctx.strokeStyle = tones.blades[i];
+    ctx.stroke(path);
+  });
+  ctx.globalAlpha = 1;
+  const map = share(new T.CanvasTexture(c));
+  map.colorSpace = T.SRGBColorSpace;
+  map.anisotropy = 4;
+  return map;
+}
 function meadow(world, space) {
   const map = meadows.get(space) ?? meadowTexture(space);
   meadows.set(space, map);
-  const mesh = solid(
-    world,
-    new T.CircleGeometry(1, 96),
-    new T.MeshBasicMaterial({ map }),
-    0,
-    0.004,
-    0,
-    rx - 0.45,
-    ((rx - 0.45) * rz) / rx,
-    1,
-  );
-  mesh.rotation.x = -Math.PI / 2;
+  const n = 128,
+    pos = [0, 0.004, 0],
+    uv = [0.5, 0.5],
+    index = [];
+  for (let i = 0; i < n; i++) {
+    const [x, z] = rim((i / n) * tau);
+    pos.push(x, 0.004, z);
+    uv.push(x / extent[0] / 2 + 0.5, 0.5 - z / extent[1] / 2);
+    index.push(0, ((i + 1) % n) + 1, i + 1);
+  }
+  const geo = new T.BufferGeometry();
+  geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
+  geo.setIndex(index);
+  world.add(new T.Mesh(geo, new T.MeshBasicMaterial({ map })));
   return map;
 }
-function meadowTexture(space) {
-  const canvas = document.createElement('canvas');
-  canvas.width = 1024;
-  canvas.height = 576;
-  const ctx = canvas.getContext('2d');
-  ctx.scale(1024 / 2, 576 / 2);
-  ctx.translate(1, 1);
-  const g = ctx.createRadialGradient(-0.116, -0.087, 0.105, 0, 0, 1);
-  g.addColorStop(0, space ? '#c9bada' : '#c6d6b7');
-  g.addColorStop(0.72, space ? '#b6a7cf' : '#b4c9b1');
-  g.addColorStop(1, space ? '#a69ac6' : '#9ab7a3');
-  ctx.fillStyle = g;
-  ctx.fillRect(-1, -1, 2, 2);
-  let seed = 77;
-  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  for (let i = 0; i < 99; i++) {
-    ctx.fillStyle = i % 2 ? '#fff6da15' : space ? '#796ba30d' : '#6792820f';
-    ctx.beginPath();
-    ctx.ellipse(
-      random() * 2 - 1,
-      random() * 2 - 1,
-      0.04 + random() * 0.19,
-      0.03 + random() * 0.073,
-      random() * 0.7 - 0.35,
-      0,
-      tau,
-    );
-    ctx.fill();
-  }
-  for (let i = 0; i < 1600; i++) {
-    ctx.fillStyle = i % 3 ? '#fffbd233' : space ? '#6f649e26' : '#4b826635';
-    const x = random() * 2 - 1,
-      y = random() * 2 - 1;
-    ctx.beginPath();
-    ctx.ellipse(x, y, 0.001 + random() * 0.005, 0.001 + random() * 0.003, random() - 0.5, 0, tau);
-    ctx.fill();
-  }
-  const map = share(new T.CanvasTexture(canvas));
-  map.colorSpace = T.SRGBColorSpace;
-  return map;
+// The cliff: faceted columns that step inwards on ledges and end in a point.
+function cliff(world, n, seed, bands) {
+  const levels = [[-0.05, 0.975], [-0.9, 0.97], [-1.05, 1], [-2.5, 0.965], [-2.7, 0.9], [-4.4, 0.8], [-4.7, 0.73], [-6.6, 0.55], [-7.1, 0.47], [-10, 0.22], [-13.8, 0.012]];
+  const random = dice(seed),
+    columns = Array.from({ length: n }, (_, i) => ({
+      a: ((i + (random() - 0.5) * 0.6) / n) * tau,
+      out: (random() - 0.5) * 0.05,
+      drop: 0.82 + random() * 0.36,
+      tone: (random() - 0.5) * 0.1,
+    }));
+  const at = (i, k) => {
+    const { a, out, drop } = columns[i % n],
+      [y, f] = levels[k],
+      [x, z] = rim(a);
+    const big = 0.07 * Math.sin(a * 5 + seed) + 0.05 * Math.sin(a * 9 + seed * 2);
+    const r = Math.min(k < 5 ? 0.985 : 1, f + (k > 1 ? out + big * Math.min(1, k / 5) : 0) * f);
+    const settle = k === 10 ? 0 : k > 8 ? 0.75 : 1;
+    return [x * r, k < 2 ? y : y * (1 + (drop - 1 + (k > 4 ? big * 1.4 : 0)) * settle), z * r];
+  };
+  const pos = [],
+    tones = [];
+  for (let k = 0; k < levels.length - 1; k++)
+    for (let i = 0; i < n; i++) {
+      const a = at(i, k),
+        b = at(i + 1, k),
+        c = at(i, k + 1),
+        d = at(i + 1, k + 1);
+      for (const t of (i + k) % 2 ? [[a, d, c], [a, b, d]] : [[a, b, c], [b, d, c]]) {
+        pos.push(...t.flat());
+        const y = (t[0][1] + t[1][1] + t[2][1]) / 3,
+          f = clamp(-y / 9, 0, 1) * (bands.length - 1),
+          j = Math.min(bands.length - 2, Math.floor(f));
+        // Ledges catch the light, the faces between keep their own tone.
+        const ledge = k > 0 && k % 2 ? 0.06 : 0;
+        const tone = blend(bands[j], bands[j + 1], f - j).map((q) => q + columns[i].tone * 0.8 + ledge);
+        tones.push(...tone, ...tone, ...tone);
+      }
+    }
+  const geo = new T.BufferGeometry();
+  geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
+  geo.computeVertexNormals();
+  geo.userData.tones = tones;
+  return solid(world, geo, { c: '#ffffff', plain: true });
 }
 function platform(world, space) {
-  // Rounded shelf and three tapered stone bands. The top is a flat walkable oval.
-  function layer(c, y, h, top, bottom, n = 64) {
-    const m = cone(world, c, 0, y, 0, top, bottom, h, n);
-    m.scale.z = rz / rx;
-    return m;
+  const random = dice(space ? 31 : 17),
+    tones = ground[space ? 'beginner' : 'advanced'];
+  const map = meadow(world, space);
+  // Turf rolls over the edge in scallops.
+  const n = 168,
+    pos = [],
+    normal = [],
+    index = [],
+    skin = [];
+  for (let i = 0; i <= n; i++) {
+    const a = (i / n) * tau,
+      [x, z] = rim(a);
+    const hang = 0.36 + 0.24 * Math.abs(Math.sin(i * 0.75)) + 0.17 * Math.sin(i * 0.31);
+    const nx = Math.cos(a) * 0.5,
+      nz = Math.sin(a);
+    for (const [out, y, ny, c] of [
+      [1, 0.004, 1, blend(tones.edge, tones.deep, 0.45)],
+      [1.011, -0.1, 0.45, tones.edge],
+      [1.006, -hang * 0.62, 0, blend(tones.edge, tones.deep, 0.7)],
+      [0.992, -hang, -0.4, tones.deep],
+    ]) {
+      pos.push(x * out, y, z * out);
+      normal.push(nx, ny, nz);
+      skin.push(...blend(c, c, 0));
+    }
+    if (i < n)
+      for (let k = 0; k < 3; k++) {
+        const b = i * 4 + k;
+        index.push(b, b + 4, b + 1, b + 4, b + 5, b + 1);
+      }
   }
-  layer(space ? '#49416e' : '#38495d', -2.054, 1.342, rx - 2.345, rx - 6.052, 32);
-  layer(space ? '#786aa6' : '#657c92', -1.008, 0.802, rx - 0.86, rx - 2.345, 32);
-  layer(space ? '#9f87c5' : '#788fa2', -0.472, 0.294, rx - 0.082, rx - 0.86);
-  layer(space ? '#c7b9dd' : '#849ea4', -0.262, 0.153, rx, rx - 0.082);
-  layer(space ? '#a293c3' : '#a3bdb0', -0.141, 0.187, rx - 0.061, rx);
-  layer(space ? '#b6a7cf' : '#b4c9b1', -0.062, 0.124, rx - 0.449, rx - 0.018);
-  ring(world, space ? '#c7b9dd' : '#ccd5b6', 0, -0.033, 0, rx - 0.363, 0.028, rz / rx, true);
-  oval(world, flat('#363652', 0.19), 0, -3.38, 0, 17.449, 0.051, 8.289, 36);
-  return meadow(world, space);
+  const lip = new T.BufferGeometry();
+  lip.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
+  lip.setAttribute('normal', new T.Float32BufferAttribute(normal, 3));
+  lip.setIndex(index);
+  lip.userData.tones = skin;
+  solid(world, lip, { c: '#ffffff', plain: true });
+
+  const bands = space
+    ? ['#d3b5f5', '#b592e8', '#9270d2', '#7253b8', '#573d9d', '#43327f']
+    : ['#ecd3c2', '#cdb5c6', '#aaa0cc', '#8a8ac0', '#6d78b0', '#58659f'];
+  cliff(world, 72, space ? 5 : 3, bands);
+  // Stones along the lip, outside the walkable ellipse and off the landings.
+  for (let i = 0; i < 46; i++) {
+    const a = random() * tau;
+    if (Math.abs(Math.sin(a)) < 0.27 || (a > 0.72 && a < 1.12)) continue;
+    const [x, z] = rim(a),
+      s = 0.16 + random() ** 2 * 0.42;
+    rock(world, space ? ['#8f79d2', '#e0cdfa'] : ['#8f8fb8', '#ece1dc'], x * 0.993, s * 0.18 - 0.05, z * 0.993, s * 1.25, s * 0.8, s, i);
+  }
+  // Loose blocks break from the cliff and float beside it.
+  for (const [a, f, y, s] of [[2.25, 1.06, -2.7, 1.05], [2.55, 1.13, -4.6, 0.62], [0.8, 1.12, -3.9, 0.8], [0.52, 1.13, -1.9, 0.5], [1.45, 0.93, -7.6, 0.75], [3.6, 1.14, -2.2, 0.8], [5.7, 1.12, -2.6, 0.9]]) {
+    const [x, z] = rim(a);
+    rock(world, [bands[4], bands[1]], x * f, y, z * f, s * 1.1, s * 0.8, s, Math.round(a * 9));
+    oval(world, [tones.deep, tones.mid], x * f, y + s * 0.6, z * f, s * 1.22, s * 0.5, s * 1.12, 10);
+  }
+  if (space) {
+    // Clusters of glowing crystal grow from the ledges.
+    for (let i = 0; i < 13; i++) {
+      const a = 0.3 + (i / 12) * (pi - 0.6) + (random() - 0.5) * 0.12,
+        k = random();
+      const [x, z] = rim(a),
+        r = 0.97 - k * 0.13,
+        y = -1.7 - k * 2.3,
+        c = ['#6fe3f7', '#ff9ede', '#b9a2ff'][i % 3],
+        s = 0.55 + random() * 0.65;
+      for (let q = 0; q < 3; q++) {
+        const w = a + (q - 1) * 0.5,
+          reach = s * (q === 1 ? 1.5 : 1);
+        prism(
+          world,
+          { c: [blend(c, '#5b3fae', 0.45), blend(c, '#ffffff', 0.45)], glow: 0.62 },
+          [x * r + (q - 1) * s * 0.3, y, z * r],
+          [x * r + Math.cos(w) * reach + (q - 1) * s * 0.3, y + reach * 0.62, z * r + Math.sin(a) * reach * 0.8],
+          s * (q === 1 ? 0.26 : 0.18),
+          5,
+        );
+      }
+      halo(world, c, x * r, y + s * 0.4, z * r + s * 0.6, s * 5, 0.42);
+    }
+  } else {
+    // Ivy trails from the turf in a few loose curtains.
+    for (let i = 0; i < 26; i++) {
+      const curtain = Math.floor(i / 3.3),
+        a = 0.3 + (curtain / 7.6) * (pi - 0.5) + (random() - 0.5) * 0.16,
+        [x, z] = rim(a),
+        len = 0.9 + random() ** 2 * 3.1,
+        swing = (random() - 0.5) * 0.7,
+        steps = Math.ceil(len * 3.4);
+      const at = (f) => [x * 1.014 + swing * f * f, -0.15 - len * f, z * (1.016 - f * f * 0.03)];
+      tube(world, ['#4d9a7c', '#7fcf98'], 0.03, [0, 0.4, 0.75, 1].map(at), 4, 3);
+      for (let k = 0; k <= steps; k++) {
+        const p = at(k / steps),
+          d = k % 2 ? 1 : -1,
+          s = 0.19 - 0.06 * (k / steps);
+        leaf(
+          world,
+          { c: k % 3 ? ['#58ad84', '#c2eda4'] : ['#4b9f86', '#98dba0'] },
+          p,
+          [p[0] + d * s * 1.15, p[1] - s * 0.75, p[2] + 0.1],
+          s * 0.6,
+          { steps: 2, shape: 0.7, single: true },
+        );
+      }
+    }
+  }
+  tufts(world, space, random);
+  const c = space ? ['#c79fe6', '#8f86e0', '#e6a6d4', '#7f79d0'] : ['#ffffff', '#ffe9e4', '#e3e6ff', '#fff4ea'];
+  clouds(
+    world,
+    [
+      [-19, -7.2, -6, 13, 0, 0.8],
+      [20, -7.8, -4, 14, 1, 0.8],
+      [-12, -14.6, -5, 14, 2, 0.9],
+      [9, -16.2, -6, 15, 3, 0.92],
+      [-1, -17.6, -6, 17, 0, 0.9],
+      [22.5, -6.4, 7, 10, 2, 0.9],
+      [-23, -5.6, 5, 9, 3, 0.9],
+      [3, -14.6, 9, 20, 1, 0.75],
+    ],
+    c,
+  );
+  return map;
+}
+// Grass as real blades in a breeze. They keep off the reserved paths, plots
+// and house, so nothing has to be removed when those unlock.
+const lanes = [
+  [[-20.6, 0], [-14.3, -0.3], [-10.4, -1.5], [-7.1, 0.5], [-3.4, 2.4], [1.3, 2.9], [5.8, 1.7], [9.8, 1.4], [14.6, 0.1], [20.6, 0]],
+  [[-7.1, 0.5], [-5.1, 4.8], [-0.2, 7.1], [6, 7.8], [11.6, 6.8], [14.6, 4.9], [14.6, 0.1], [13, -3.5], [12.7, -5.3], [8.3, -6.1], [3.8, -3.5], [1.3, 2.9]],
+];
+function offPath(x, z) {
+  for (const line of lanes)
+    for (let i = 1; i < line.length; i++) {
+      const [ax, az] = line[i - 1],
+        [bx, bz] = line[i],
+        dx = bx - ax,
+        dz = bz - az;
+      const f = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz), 0, 1);
+      if (Math.hypot(x - ax - dx * f, z - az - dz * f) < 0.95) return false;
+    }
+  return true;
+}
+function tufts(world, space, random) {
+  const pair = space
+    ? [['#9a7fe0', '#f0d8ff'], ['#8f7fe0', '#b5f0ff'], ['#a583e2', '#ffc9ec']]
+    : [['#69bd8b', '#dcf5a8'], ['#74c68f', '#f6fbbb'], ['#5fb78c', '#b9ea9f']];
+  let made = 0;
+  for (let i = 0; made < 330 && i < 1500; i++) {
+    const a = random() * tau,
+      near = i % 4 === 0,
+      f = near ? 0.955 + random() * 0.05 : Math.sqrt(random()) * 0.95;
+    const [ex, ez] = rim(a),
+      x = ex * f,
+      z = ez * f;
+    if (Math.abs(z) < 2.1 && Math.abs(x) > 19) continue;
+    if (!near && (!clearGround(x, z) || !offPath(x, z))) continue;
+    made++;
+    const n = 3 + Math.floor(random() * 3),
+      tall = (near ? 0.42 : 0.3) + random() * 0.24;
+    for (let k = 0; k < n; k++) {
+      const lean = (k - (n - 1) / 2) * 0.15 + (random() - 0.5) * 0.1,
+        bx = x + lean * 0.5,
+        h = tall * (1 - Math.abs(k - (n - 1) / 2) * 0.17);
+      blade(world, { c: pair[(made + k) % 3], sway: 0.9, glow: 0.6 }, [bx, 0, z], [bx + lean * 1.5, h, z + 0.05], 0.052);
+    }
+  }
+  // Pebbles, some with a pale face to the light.
+  for (let i = 0; i < 40; i++) {
+    const a = random() * tau,
+      f = Math.sqrt(random()) * 0.94,
+      [ex, ez] = rim(a),
+      x = ex * f,
+      z = ez * f,
+      s = 0.06 + random() * 0.09;
+    if (!clearGround(x, z) || !offPath(x, z)) continue;
+    rock(world, space ? ['#8f77d6', '#efe0ff'] : ['#9a99b4', '#f6efe6'], x, s * 0.3, z, s * 1.4, s * 0.7, s, i, 0);
+  }
 }
 
-function skyTexture(space, aspect = innerWidth / innerHeight) {
-  const c = document.createElement('canvas');
-  c.width = Math.min(1536, Math.max(366, Math.round(768 * aspect)));
-  c.height = 768;
-  const ctx = c.getContext('2d'),
-    grad = ctx.createLinearGradient(c.width * 0.252, -17, c.width * 0.62, 633);
-  const palette = space ? ['#11172d', '#383268', '#ca8ba9'] : ['#26345c', '#6675a2', '#f0b9a7'];
-  for (const [i, k] of [0, 0.52, 1].entries()) grad.addColorStop(k, palette[i]);
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, c.width, c.height);
-  // A fine dither keeps the twilight gradients soft on low bit-depth displays.
-  const img = ctx.getImageData(0, 0, c.width, c.height);
-  for (let i = 0; i < img.data.length; i += 4) {
-    const noise = 1.54 * Math.sin(i * i * 1.5143);
-    for (let k = 0; k < 3; k++) img.data[i + k] += noise;
-  }
-  ctx.putImageData(img, 0, 0);
-  for (let i = 0; i < 48; i++) {
-    const x = ((12 + ((i * 97) % 618)) * c.width) / 640,
-      y = (9 + ((i * 53) % 158)) * 1.92;
-    const color = i % 4 === 0 ? '#f9dca8' : '#ffffff';
-    if (i % 7 === 0) {
-      const halo = ctx.createRadialGradient(x, y, 0, x, y, 7);
-      halo.addColorStop(0, color + '8a');
-      halo.addColorStop(1, color + '00');
-      ctx.fillStyle = halo;
-      ctx.fillRect(x - 8, y - 8, 16, 16);
-    }
-    ctx.beginPath();
-    ctx.ellipse(x, y, i % 7 === 0 ? 1.92 : 0.87, i % 7 === 0 ? 1.92 : 0.87, 0, 0, tau);
-    ctx.fillStyle = color + (i % 4 === 0 ? 'ec' : 'ae');
-    ctx.fill();
-  }
-  const texture = new T.CanvasTexture(c);
-  texture.colorSpace = T.SRGBColorSpace;
-  return texture;
-}
-const clampAspect = (aspect) => Math.min(1, aspect * 1.16);
-function backdrop(camera, space) {
-  const sky = group(camera, 0, 0, -222);
-  const large = group(sky, 0, 3.296, 1);
-  const small = group(sky, 0, 3.162, 1);
-  if (space) {
-    oval(large, '#d7a1bd', 0, 0, 0, 0.819, 0.819, 0.817, 28);
-    const orbit = ring(large, flat('#f4d0bc', 0.84), 0, 0, 0, 1.391, 0.083, 1);
-    orbit.rotation.set(1.301, -0.24, 0.343, 'ZXY');
-    glow(large, '#fbd1e2', 0, 0, -0.864, 4, 0.39);
-    oval(small, '#add3d9', 0, 0, 0, 0.483, 0.483, 0.483, 20);
-    glow(small, '#add3d9', 0, 0, -0.541, 2.238, 0.47);
-  } else {
-    oval(small, flat('#ffe2ad'), 0, 0, 0, 0.874, 0.874, 0.874, 36);
-    glow(small, '#ffd5a4', 0, 0, -0.991, 5.663, 0.63);
-  }
-  const horizon = group(sky, 0, 0, 3);
-  if (space) {
-    for (const [x, y, w] of [
-      [-8, -3.186, 6.523],
-      [-0.53, -2.794, 5.14],
-      [7.434, -3.08, 5.66],
-    ]) {
-      oval(horizon, '#706998', x, y, 0, w, 3.374, 1.461, 24);
-    }
-  } else {
-    for (const [x, y, w, snow] of [
-      [-9, 0.32, 3.91],
-      [-6.79, 1.38, 3.375],
-      [0.011, 2.492, 3.363, true],
-      [3.769, 1.472, 4.224],
-      [7.361, 2.169, 3.062, true],
-    ]) {
-      const h = 5.01 + y;
-      const mountain = cone(horizon, '#64779c', x, y - h / 2, 0, 0, w, h, 7);
-      mountain.rotation.y = 0.312;
-      if (snow) cone(horizon, '#e0e3ed', x, y - 0.507, 0, 0, (w * 1.09) / h, 1.031, 7).rotation.y = 0.312;
-    }
-    for (const x of [-10, -4.481, 1.793, 8.436]) cone(horizon, '#8297ad', x, -2.754, 1.646, 0, 5.194, 6.21, 8);
-  }
-  return (width, height, yaw, offset) => {
-    sky.visible = Math.abs(offset) < 1;
-    sky.scale.setScalar(height / 10);
-    sky.position.x = offset * width * 1.2;
-    const aspect = width / height;
-    small.scale.setScalar(clampAspect(aspect));
-    large.scale.setScalar(clampAspect(aspect));
-    large.position.x = -(aspect < 1 ? 3.096 : 3.886) * aspect - yaw * 0.34;
-    small.position.x = 3.16 * aspect - yaw * 0.267;
-    horizon.scale.x = Math.max(0.76, aspect / 1.81);
-    // Portrait horizons extend well beyond the narrow viewport. Move them
-    // independently so the mountains clear the alien sky at the far shore.
-    horizon.position.x = -yaw * 0.831 + offset * Math.max(0, 13.1 - 6.4 * aspect);
-  };
-}
 // Blend the two skies as the player crosses. Both landscapes are tied to a
 // single orthographic camera. No scene reconstruction at either landing.
 export function buildSky(scene, camera) {
@@ -193,7 +364,7 @@ export function buildSky(scene, camera) {
   stars.position.z = -366;
   camera.add(stars);
   return {
-    resize(width, height, yaw, blend) {
+    resize(width, height, yaw, blend, pitch = 0.504) {
       const aspect = width / height;
       if (Math.abs(aspect - ratio) > 0.17) {
         scene.background.dispose();
@@ -205,8 +376,13 @@ export function buildSky(scene, camera) {
       stars.visible = blend > 0;
       stars.material.opacity = blend;
       stars.scale.set(width * 1.01, height * 1.01, 1);
-      orbit(width, height, yaw, 1 - blend);
-      mountains(width, height, yaw, -blend);
+      orbit.place(width, height, yaw, blend, pitch);
+      mountains.place(width, height, yaw, 1 - blend, pitch);
+    },
+    // Hand both skies to the graphics chip while the bridge is being built, so
+    // the first step onto it does not wait for four large pictures.
+    warm(renderer) {
+      for (const map of [scene.background, stars.material.map, ...mountains.maps, ...orbit.maps]) renderer.initTexture(map);
     },
     dispose() {
       scene.background.dispose();
@@ -215,17 +391,38 @@ export function buildSky(scene, camera) {
   };
 }
 
+// Pollen in the sun, or star dust over the moon meadow.
+function motes(world, space) {
+  const random = dice(space ? 8 : 3);
+  for (let i = 0; i < 34; i++) {
+    const a = random() * tau,
+      f = Math.sqrt(random()) * 0.9,
+      [x, z] = rim(a);
+    halo(
+      world,
+      space ? ['#9ff2ff', '#ffb3e6', '#fff0b8'][i % 3] : ['#fff0b0', '#ffffff', '#ffd9a0'][i % 3],
+      x * f,
+      0.5 + random() * 3.2,
+      z * f,
+      0.2 + random() * 0.16,
+      0.8,
+      0.7,
+    );
+  }
+}
+
 export function buildIsland(scene, student, progress) {
   const space = student === 'beginner',
     ids = inventory(student, progress);
   const world = group(scene),
     spots = [],
     animations = [];
-  const ctx = { world, space, has: (id) => ids.has(id), spots, animations };
+  const ctx = { world, space, theme: student, has: (id) => ids.has(id), spots, animations };
   const grass = platform(world, space);
+  motes(world, space);
   const house = buildHome(ctx);
   buildGarden(ctx);
-  batch(world);
+  batch(world, student, { ground: true });
   world.position.x = origin[student];
   return { world, house, spots, animations, grass, ids, x: origin[student] };
 }

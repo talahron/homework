@@ -1,4 +1,4 @@
-import {renderWorld} from './worlds.js?v=3';
+import {renderWorld} from './worlds.js?v=4';
 import {baseStages} from './progression.js?v=1';
 // The offline English clips (~330 KB) are only needed on a child page with
 // English cards, and only when no local English voice is available. Load them

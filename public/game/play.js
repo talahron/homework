@@ -21,7 +21,7 @@ import {
 } from './route.js';
 import { back, front, ground, inHome, left, step, width as houseWidth } from './home.js';
 import { createCreature } from './creature.js';
-import { clamp, dispose, pi, release, spark, tau, vec } from './shape.js';
+import { clamp, clock, dispose, mood, pi, release, spark, tau, vec } from './shape.js';
 import { subjects } from '../progression.js';
 import { $, button, inputs, sound } from './controls.js';
 
@@ -140,6 +140,7 @@ export function createGame(sendGift) {
     if (!bridge) {
       addIsland(other(data.player));
       bridge = buildBridge(scene, data.player, reduced, deckMeshes);
+      sky.warm(renderer);
       openedAt = restore ? t - 2 : t;
       $('map').hidden = false;
       $('travel').setAttribute('aria-pressed', 'true');
@@ -171,12 +172,6 @@ export function createGame(sendGift) {
     scene = new T.Scene();
     scene.add(camera);
     sky = buildSky(scene, camera);
-    const hemi = new T.HemisphereLight('#fff5fa', '#ad8ebc', 1.82);
-    const sun = new T.DirectionalLight('#ffe8d2', 2.148);
-    sun.position.set(-6, 10, 6);
-    const rim = new T.DirectionalLight('#e3e7ff', 1.285);
-    rim.position.set(4, 6, -7);
-    scene.add(hemi, sun, rim);
     islands = {};
     deckMeshes.length = 0;
     resident = bridge = null;
@@ -579,15 +574,18 @@ export function createGame(sendGift) {
     camera.lookAt(focus);
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
-    sky.resize(distance, h, cameraYaw, blend);
+    sky.resize(distance, h, cameraYaw, blend, cameraPitch);
+    mood('actor', blend);
     // Keep the active area and the approaches visible, cull the distant island.
+    // The margin clears its outermost clouds, so nothing vanishes in view.
     for (const island of Object.values(islands)) {
       island.world.visible =
-        Math.abs((island.x - focus.x) * Math.cos(cameraYaw) + focus.z * Math.sin(cameraYaw)) < distance * 0.5 + 24;
+        Math.abs((island.x - focus.x) * Math.cos(cameraYaw) + focus.z * Math.sin(cameraYaw)) < distance * 0.5 + 31;
     }
     $('camera').setAttribute('aria-pressed', String(overview && !preview));
   }
   function update(dt) {
+    clock.value = reduced ? 1 : t;
     const [sx, sz] = input();
     let dx = Math.cos(cameraYaw) * sx + Math.sin(cameraYaw) * sz,
       dz = -Math.sin(cameraYaw) * sx + Math.cos(cameraYaw) * sz,
@@ -667,7 +665,9 @@ export function createGame(sendGift) {
       p.z,
     );
     pet.root.rotation.y = angle + (pose.drift || 0) * 0.217;
-    pet.update(reduced ? 1 : t, { walk: Math.min(mag, 1), fly, altitude, inside, hop, ...pose });
+    // On the arched bridge the contact shadow leans with the boards.
+    const slope = crossingNow ? Math.atan((deck(p.x + 0.4) - deck(p.x - 0.4)) / 0.8) : 0;
+    pet.update(reduced ? 1 : t, { walk: Math.min(mag, 1), fly, altitude, inside, hop, slope, ...pose });
     activities.render(pose);
     if (resident) {
       const guest = islands[other(data.player)];
@@ -750,7 +750,10 @@ export function createGame(sendGift) {
     if (last && delta < 0.45) {
       elapsed += delta;
       if (++frames >= 36) {
-        if (elapsed > 1.847 && quality > 0.719) {
+        // A new drawing size blanks the canvas for a moment on some phones, so
+        // it waits until the bridge has opened and the player is off it.
+        const steady = !bridge || (ready() && !onBridge(p));
+        if (steady && elapsed > 1.847 && quality > 0.719) {
           quality = Math.max(0.7, quality * 0.797);
           resize();
         }
