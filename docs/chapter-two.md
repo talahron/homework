@@ -15,8 +15,11 @@ adapted. What appears at each stage, with its action, is listed in the generated
 
 - `phoenix.js` and `rabbit.js` each build ten stages: egg (11), hatchling (12–14), juvenile (15–16), young adult (17–19) and mature (20). Proportions change between these groups, and every stage also adds feathers, fur, markings or light of its own. Both expose the interface of `creature.js`.
 - The rabbit has no wings. Her two ears are the wings: soft ears on the ground, and see-through sails with visible ribs when she glides.
+- The phoenix keeps one face through all her ages: large teal eyes, a sun drop between the brows and one teal row in the wing. A round chick turns into a slender bird with almond eyes and the neck of a swan.
+- Each of her wings is one `fan` in `anatomy.js`: five rows of broad feathers that open, trail behind the beat, and lie flat in layers of their own when they are folded. `phoenix.js` mixes two flights. On the spot she hovers upright and faces the player; on her way she stretches out, banks and glides between the beats.
+- `wake` in `effects.js` draws the light she leaves behind: a ribbon from both wing tips and from the end of the train, and a ring over the grass where she takes off and lands. It uses the shader of the rabbit's comet, so nothing new has to be compiled. With reduced motion there is no such light, as before.
 - `companions.js` runs the two friends of one girl. The two small pictures (from math 12), or X on a keyboard, hand the controls and the camera to the other one. Whoever is left behind lands, rests, looks around and joins in when asked. The choice lives in memory only.
-- The pictures on these two buttons are the drawings of the homework page at the stage she has reached. `scripts/game/faces.mjs` cuts the face out of the drawing and writes one small SVG per stage to `public/game/faces/`: twenty in all, as the first friend is grown up by then. The game only names the file, and draws nothing for it. Run the script after changing a drawing in `worlds.js` or `worlds-two-friends.js`; `companions.test.mjs` fails until it was run.
+- The pictures on these two buttons are the drawings of the homework page at the stage she has reached. `scripts/game/faces.mjs` cuts the face out of the drawing, leaves out every shape that the circle cannot show, and writes one small SVG per stage to `public/game/faces/`: twenty in all, as the first friend is grown up by then. The game only names the file, and draws nothing for it. Run the script after changing a drawing in `worlds.js` or `worlds-two-friends.js`; `companions.test.mjs` fails until it was run.
 - A present belongs to the girl and not to a companion. Switching never sends, cancels or repeats a request.
 - The egg cannot be played. It stands on ground that was always reserved, glows, and rocks when somebody comes near or touches it.
 - `gestures.js` describes every performance once, in body-neutral channels (head, lean, lift, turn, reach, squash). Each companion maps them to her own anatomy (`calm` in `anatomy.js`), eggs included.
@@ -86,21 +89,23 @@ beside it. Medians; Shaked's world. These numbers compare versions. They are not
 | … with a processor four times slower | 2.47 s | 2.01 s | 2.49 s |
 | … and a slow connection (150 ms, 5.4 Mbit/s, not compressed) | 4.17 s | 3.64 s | 4.36 s |
 | Draw calls per picture, own island / both | 90 / 190 | 22 / 34 | 37 / 58 |
-| Triangles, own island / both | 92K / 156K | 92K / 142K | 194K / 285K |
+| Triangles, own island / both | 92K / 156K | 92K / 142K | 196K / 286K |
 | Shader programs in the whole game | 11 | 15 | 15 |
 | Buffers on the graphics chip, both islands | 992 | 151 | 250 |
 | Time per picture, wide view / on the way to the bridge | 54 / 44 ms | 44 / 40 ms | 69 / 54 ms |
 | … of it in our own code | 1.1 / 1.5 ms | 0.9 / 1.1 ms | 1.4 / 2.2 ms |
 | Pause when the sister's island grows | 109 ms | 76 ms | 116 ms |
 | Memory kept by the page, one island / both | 11 / 19 MB | 14 / 25 MB | 21 / 40 MB |
-| Download, gzip | 232 KB | 325 KB | 339 KB |
+| Download, gzip | 232 KB | 330 KB | 338 KB |
 
 Before the work on loading, stage 20 opened in 949 ms and needed 175 draw calls for one island.
-The opening was measured once more with the ready pictures on the buttons: 754, 570 and 702 ms in
-a slower session, the same relation. Beside the version that photographed the models, stage 20 opens in
-the same time, and both faces are there about a quarter of a second earlier.
+The opening was measured once more after the phoenix got her new face, wings and flight: 685 ms for the
+old stage 10, 524 ms at stage 10 and 641 ms at stage 20 now, and also 641 ms for the version just before
+her. With a processor four times slower it is 2.37, 2.39 and 2.39 s for the old stage 10, the version
+before her and now. Her flight takes the same draw calls and no new shader program, and at most 1 ms more
+of our own code per picture on that slower processor.
 
 What stays heavier at stage 20: twice the triangles, because there is twice as much to see, and
-107 KB more to download the first time. Software drawing charges far more for triangles than a
+106 KB more to download the first time. Software drawing charges far more for triangles than a
 graphics chip does. The resolution is limited (1.35 on phones) and drops by itself when pictures
 take too long. A real older Android phone has not been tested.
