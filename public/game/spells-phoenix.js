@@ -1,4 +1,4 @@
-import { arc, curve, ease, mix, span, step, struck, track } from './lightwork.js';
+import { arc, curve, ease, mix, slant, span, step, struck, track } from './lightwork.js';
 import { clamp, pi, tau } from './shape.js';
 
 // The ten abilities of the phoenix (see spells.js for what a row means). She is
@@ -165,7 +165,7 @@ export const scores = {
         // herself, and comes home alone.
         boat = kit.land.spots.find((q) => q.ride && q.id === 'raft'),
         pool = { x: kit.g.position.x - kit.land.x + cx, z: kit.g.position.z + cz, rx: 2.8, rz: 1.62, y: water },
-        self = kit.double('#ff9a2e', '#ffe9a0', pool),
+        self = kit.double('#ff9a2e', '#ffe9a0', { pool }),
         light = lagoon ? null : kit.disc(1, ['#bff4ff', '#4fc3ff'], { core: 0.1, edge: 0.3 }),
         waves = [0, 1, 2].map((i) => kit.ring([['#ffffff', '#ffd23f'], ['#ff9a5a', '#fff0b0'], ['#ffffff', '#ff8fb8']][i], { width: 0.07, shimmer: 0.2, order: 6 })),
         feathers = [0, 1].map((i) => kit.flower(9, { r0: 0.35, long: 1.0, wide: 0.19, turn: i * 0.35, order: 6, colors: [['#ff9a2e', '#ffe48a'], ['#ff5f9f', '#ffd0e2'], ['#17b8ac', '#d2fff4']] })),
@@ -391,6 +391,116 @@ export const scores = {
           const up = span(s, 5.2, 6.2, 8.0, 9.2);
           return { x: mix(1.0, 0.3, step(s, 1.8, 3.2)), y: mix(2.1, 3.0, up), wide: mix(8, 9.6, up), high: mix(7.8, 10.4, up), tilt: mix(0.34, 0.42, up) };
         },
+      };
+    },
+  },
+
+  // Her train is a brush: she flies once round the page and paints a sunflower
+  // in the air, and while she glides about it, it opens.
+  32: {
+    seconds: 11.2,
+    still: 7.6,
+    room: 2.4,
+    hush: [[0.7, 5, 'wind']],
+    tune: [[0.6, 7, 0.8, 0.35], [1.5, 12, 0.7, 0.35], [2.05, 14, 0.7, 0.32], [2.6, 16, 0.7, 0.35], [3.15, 19, 0.7, 0.32], [3.7, 16, 0.7, 0.35], [4.25, 14, 0.7, 0.32], [4.8, 19, 0.7, 0.35], [5.35, 21, 1, 0.38], [6.1, 23, 0.8, 0.35], [6.5, 24, 0.8, 0.35], [6.9, 26, 0.8, 0.35], [7.3, 28, 1, 0.4], [7.65, 24, 2.2, 0.5], [7.7, 16, 2.2, 0.4], [7.75, 12, 2.4, 0.45], [7.8, 7, 2.4, 0.35]],
+    stage(kit) {
+      const { parts } = kit,
+        n = 13,
+        [begin, end, open] = [1.45, 5.55, 6.0],
+        middle = [0, 4.3, -0.6],
+        lap = (s) => { const u = clamp((s - begin) / (end - begin), 0, 1); return mix(u, ease(u), 0.45); },
+        // One line without a lift: out and back for each petal.
+        petal = (f) => {
+          const q = f * n,
+            i = Math.min(n - 1, Math.floor(q)),
+            u = q - i,
+            a = ((i + 0.5 + (u - 0.5) * 0.86) / n) * tau,
+            r = 0.68 + 1.2 * Math.sin(u * pi) ** 0.72;
+          return [middle[0] + Math.sin(a) * r, middle[1] + Math.cos(a) * r, middle[2]];
+        },
+        line = kit.stroke([{ points: curve(n * 14, petal), width: (f) => 0.045 + 0.085 * Math.sin(((f * n) % 1) * pi) ** 2, colors: ['#ff7a1e', '#ffb01e', '#ff8a2b', '#ffc83a', '#ff7a1e'] }], { core: 0.55, edge: 0.45, taper: 0, soft: 0, tip: 45, shimmer: 0.1 }),
+        glow = kit.disc(3.4, ['#fff3b8', '#ffc23a', '#ff9a4a'], { face: [0, 0, 1], core: 0, edge: 1 }),
+        leaves = [
+          kit.flower(n, { r0: 0.6, long: 1.65, wide: 0.44, colors: ['#e8620e', '#ff9a1e', '#ffc83a', '#ffe88a'], turn: pi / n, curl: -0.25, order: 3 }),
+          kit.flower(n, { r0: 0.55, long: 1.36, wide: 0.4, colors: ['#ff7a14', '#ffb01e', '#ffdc5a', '#fff3b0'], curl: -0.25, order: 4 }),
+        ],
+        heart = kit.disc(0.74, ['#8a4a1a', '#c8641e', '#ff9a2e'], { face: [0, 0, 1], core: 0, edge: 0.2, order: 5 }),
+        // Seeds in the order in which a real sunflower has them.
+        seeds = kit.motes(Array.from({ length: 66 }, (_, i) => { const a = i * 2.39996, r = 0.66 * Math.sqrt((i + 0.5) / 66); return [middle[0] + r * Math.cos(a), middle[1] + r * Math.sin(a), middle[2] + 0.08]; }), { colors: ['#ffd24a', '#fff0b0', '#ffb02e'], size: 0.17, from: (f) => [middle[0] + 1.9 * Math.sin(f * 20), middle[1] + 1.9 * Math.cos(f * 20), middle[2] + 0.4], burst: 0.8, heart: middle, order: 6 }),
+        ink = kit.spray(18, { colors: ['#ffc23a', '#ffffff', '#ff8a4a'], size: 0.24, spread: [0.1, 0.1, 0.1], dir: [0, -0.9, 0.2], scatter: [0.6, 0.5, 0.3], fall: 0.4, rate: 0.9 }),
+        falls = kit.spray(20, { shape: 'leaf', colors: ['#ffc23a', '#ff9a1e', '#ffe27a'], size: 0.3, spread: [2.2, 1.6, 0.4], dir: [0, -2.6, 0.7], scatter: [0.8, 0.5, 0.6], wobble: 0.3, rate: 0.42, once: true, grow: [0.8, 1] }),
+        rays = kit.ring(['#ffc23a', '#fff0b0', '#ff8a4a'], { face: [0, 0, 1], width: 0.1 }),
+        goal = kit.vec(0, 0, 0);
+      // The flower looks at us.
+      for (const { mesh } of leaves) {
+        mesh.rotation.x = pi / 2;
+        mesh.position.set(...middle);
+      }
+      const ahead = 2.0,
+        angle = (s) => lap(s) * tau + ahead,
+        circle = (s) => [3.05 * Math.sin(angle(s)), middle[1] - 1.45 + 2.45 * Math.cos(angle(s)), 0.75],
+        up = track([[0.55, 0, 0, 0], [0.95, 1.1, 0.9, 0.7], [begin, ...circle(begin)]]),
+        round = track([[end, ...circle(end)], [6.15, 2.5, 2.75, -2.0], [6.8, -0.5, 3.1, -3.1], [7.4, -3.3, 2.5, -1.2], [8.0, -2.3, 1.3, 1.3], [8.75, -0.4, 0, 1.5]]),
+        way = (s) => (s < begin ? up(s) : s < end ? circle(s) : round(s));
+      return {
+        lead(s) {
+          const [x, y, z] = way(s),
+            brush = s >= begin && s < end;
+          return { x, y, z, fly: s > 0.55 && s < 8.7, free: s > 0.5 && s < 8.5, level: brush ? 0.25 : span(s, 5.6, 6.1, 7.6, 8.4) * 0.7, ...(brush ? { heading: 0.08 + 1.35 * Math.cos(angle(s)) } : s > end && s < 8.35 ? { along: true } : {}) };
+        },
+        act: (s) => {
+          const [climb, bank] = s > end && s < 8.6 ? slant(round, s) : [0, 0];
+          return {
+            squash: 0.13 * arc(s, 0.2, 0.62) + 0.1 * arc(s, 8.65, 9.0),
+            nod: 0.18 * arc(s, 0.1, 0.55) - 0.12 * span(s, begin, 2, 5, 5.6) - 0.2 * climb + 0.45 * span(s, 9.4, 9.8, 10.2, 10.7),
+            look: 0.35 * Math.sin(angle(s)) * span(s, 1.5, 2, 5, 5.5) + 0.35 * span(s, 8.9, 9.1, 9.3, 9.6),
+            roll: -0.3 * bank,
+            lean: 0.25 * span(s, 9.4, 9.8, 10.2, 10.7),
+            spread: 0.85 * span(s, 8.75, 9.05, 10.3, 10.9),
+            shine: span(s, 1, 1.6, 8, 9),
+            wag: 0.6 * span(s, 9, 9.2, 10.4, 10.8),
+            joy: span(s, 8.95, 9.05, 10.5, 10.8),
+          };
+        },
+        dress(s, k) {
+          // The longest plume is where the line grows.
+          const hold = k * span(s, begin - 0.35, begin + 0.1, end - 0.1, end + 0.35);
+          if (hold < 0.01) return;
+          const tip = parts.plumes[4].at(-1);
+          goal.set(...petal(clamp(lap(s), 0, 0.9999)));
+          kit.reach(parts.tail, tip, goal, hold);
+          kit.on(parts.tail, 0, 0, 0, kit.scratch);
+          const far = kit.scratch.distanceTo(goal),
+            long = Math.hypot(...tip) * kit.size;
+          parts.tail.scale.multiplyScalar(mix(1, clamp(far / long, 0.6, 1.25), hold));
+        },
+        light(s, k) {
+          const drawn = lap(s),
+            bloom = step(s, open, 7.7),
+            gone = step(s, 10.2, 11.1),
+            puff = 1 + 0.1 * arc(s, 7.5, 8.1);
+          line.set(k * step(s, begin - 0.1, begin + 0.1) * (1 - step(s, 6.4, 7.5)), 0, drawn);
+          ink.mesh.position.set(...petal(clamp(drawn, 0, 0.9999)));
+          ink.set(s, k * span(s, begin, begin + 0.2, end - 0.1, end + 0.3));
+          glow.mesh.position.set(middle[0], middle[1], middle[2] - 0.2);
+          glow.set(k * (0.3 * step(s, 3, 5.5) + 0.45 * bloom) * (1 - gone));
+          leaves.forEach((q, i) => {
+            const late = i ? 0 : 0.35,
+              b = step(s, open - 0.25 + late, 7.5 + late * 0.6);
+            q.mesh.scale.setScalar((0.55 + 0.45 * b) * puff);
+            q.mesh.rotation.z = 0.5 * (1 - b) * (i ? 1 : -1) + 0.03 * Math.sin(s * 1.6 + i);
+            q.set(k * 0.95 * step(s, open - 0.25 + late, open + 0.35 + late) * (1 - gone), 1.35 * (1 - b) + 0.05 * Math.sin(s * 2) * b + 0.35 * gone, 1);
+          });
+          heart.mesh.position.set(middle[0], middle[1], middle[2] + 0.04);
+          heart.set(k * 0.95 * step(s, 5.6, 6.3) * (1 - gone));
+          seeds.set(k * (s > 5.5 ? 1 : 0), clamp((s - 5.5) / 1.3, 0, 1), clamp((s - 10.1) / 1.0, 0, 1));
+          const u = clamp((s - 7.6) / 1.1, 0, 1);
+          rays.set(k * (u > 0 ? 1 - u : 0), 2.1 + 2.2 * u ** 0.7, ...middle);
+          falls.mesh.position.set(middle[0], middle[1] + 0.3, middle[2] + 0.4);
+          falls.set(s - 8.6, s > 8.6 ? k : 0);
+          kit.wave(k * span(s, 7.55, 7.8, 8.8, 9.6), { r: 9 * clamp((s - 7.55) / 2, 0, 1), push: 0.25, color: '#ffd45a', gleam: 0.35, breadth: 2.6 });
+        },
+        view: (s) => ({ x: mix(0.3, 0, step(s, 5, 7)), y: mix(2.3, 4.0, span(s, 0.7, 1.9, 8.2, 9.6)) - 0.15 * step(s, 8.2, 9.6), wide: mix(8.6, 10.6, span(s, 0.7, 1.7, 9.9, 11)), high: mix(8, 11, span(s, 0.7, 1.7, 9.9, 11)), tilt: 0.24 }),
       };
     },
   },

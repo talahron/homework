@@ -388,4 +388,112 @@ export const scores = {
       };
     },
   },
+
+  // An orchestra of two: each ear has a side, a light and a sound of her own,
+  // and four jumps give the beat.
+  32: {
+    seconds: 9.2,
+    still: 2.7,
+    room: 2,
+    tune: [
+      [0.75, 0, 1.2, 0.4], [1.3, 7, 1.2, 0.35], [1.85, 4, 1.2, 0.4], [2.4, 12, 1.2, 0.35], [3.0, 7, 0.4, 0.3], [3.2, 9, 0.4, 0.3], [3.4, 11, 0.4, 0.3],
+      [3.6, 12, 0.6, 0.45], [3.62, 0, 1, 0.3], [3.9, 16, 0.4, 0.32], [4.2, 14, 0.6, 0.45], [4.22, 7, 1, 0.3], [4.5, 11, 0.4, 0.32], [4.8, 12, 0.6, 0.45], [4.82, 4, 1, 0.3], [5.1, 19, 0.4, 0.32], [5.4, 16, 0.6, 0.45], [5.42, 5, 1, 0.3], [5.7, 14, 0.4, 0.32],
+      [6.05, 12, 2, 0.5], [6.08, 7, 2, 0.4], [6.11, 4, 2, 0.4], [6.65, 24, 2, 0.4], [6.72, 19, 2, 0.35],
+    ],
+    stage(kit) {
+      const { parts } = kit,
+        beats = [3.6, 4.2, 4.8, 5.4],
+        last = 6.05,
+        // Which ear plays when.
+        calls = { '-1': [0.75, 1.85], 1: [1.3, 2.4] },
+        play = (s, d) => calls[d].reduce((sum, t) => sum + arc(s, t - 0.22, t + 0.5), 0),
+        tints = { '-1': ['#ff3f8f', '#ff8a3c', '#ffc23a'], 1: ['#1f9bff', '#28c8d8', '#7a6bff'] },
+        // Three strings from the tip of each ear. They swing when it calls.
+        course = (d, f, i) => [d * 4.4 * f, 0.62 * Math.sin(f * 2.9) + (i - 1) * 0.62 * Math.sin(f * pi * 0.72) - 0.75 * f, -0.4 * f],
+        strings = [-1, 1].flatMap((d) => [0, 1, 2].map((i) => {
+          const line = kit.stroke(curve(44, (f) => course(d, f, i)), { width: (f) => 0.05 + 0.1 * Math.sin(pi * Math.min(1, f * 1.05)), colors: [tints[d][i], tints[d][(i + 1) % 3], tints[d][i]], core: 0.6, edge: 0.4, taper: 0, soft: 0.04, tip: 22 });
+          return { d, i, line };
+        })),
+        // Light that runs along the middle one.
+        runs = [-1, 1].flatMap((d) => calls[d].map((t) => ({ d, t, disc: kit.disc(0.42, ['#ffffff', tints[d][0]], { face: [0, 0.2, 1], core: 0.8, order: 4 }) }))),
+        tips = [kit.vec(0, 0, 0), kit.vec(0, 0, 0)],
+        notes = [-1, 1].map((d) => kit.spray(9, { shape: 'note', colors: tints[d], size: 0.46, spread: [1.9, 0.3, 0.2], dir: [d * 0.5, 1.5, 0.2], scatter: [0.5, 0.5, 0.2], wobble: 0.16, rate: 0.55, grow: [0.6, 1.1], seed: d + 3 })),
+        steps = beats.concat(last).map((t, i) => [t, kit.ring([['#ff3f8f', '#ffd0ea'], ['#1f9bff', '#c8f0ff'], ['#ffb02e', '#fff0b0'], ['#28c8a8', '#d0fff0'], ['#ff6fc4', '#ffc83a', '#3fb4ff']][i], { width: 0.13 })]),
+        finale = kit.motes(Array.from({ length: 54 }, (_, i) => { const a = (i / 54) * tau, r = 2.5 + 0.35 * Math.sin(a * 6); return [Math.sin(a) * r, 3.0 + Math.cos(a) * r, -0.4]; }), { colors: ['#ff3f8f', '#ffc23a', '#28c8d8', '#7a6bff', '#ffffff'], size: 0.42, from: [0, 2.9, 0.2], burst: 1.5, heart: [0, 3, -0.4] }),
+        rain = kit.spray(16, { shape: 'note', colors: ['#ff3f8f', '#ffb02e', '#1f9bff', '#28c8a8', '#9a6bff'], size: 0.36, spread: [1.0, 0.3, 0.3], dir: [0, 2.6, 0.2], scatter: [3.0, 0.8, 0.4], fall: 2.2, rate: 0.5, once: true, grow: [0.6, 1.1], seed: 8 }),
+        hoop = kit.ring(['#ff3f8f', '#ffb02e', '#28c8a8', '#3fa4ff', '#9a6bff'], { face: [0, 0, 1], width: 0.13, n: 80 });
+      // From side to side, and the last time to the middle.
+      const spots = [0, -0.85, 0.85, -0.6, 0],
+        hop = (s) => { const i = clamp(Math.floor((s - 3.6) / 0.6), 0, 3), u = clamp((s - beats[i] - 0.06) / 0.5, 0, 1); return s < 3.6 ? [0, 0] : s > last ? [0, 0] : [mix(spots[i], spots[i + 1], ease(u)), (i === 3 ? 0.95 : 0.6) * Math.sin(u * pi)]; },
+        swing = (s) => (s < 3.55 || s > last ? 0 : Math.sin(((s - 3.6) / 0.6) * pi) * span(s, 3.55, 3.7, 5.9, last));
+      return {
+        lead(s) {
+          const [x, y] = hop(s);
+          return { x, y: y + 0.5 * arc(s, 6.55, 7.1), z: 0, air: clamp(y * 1.6, 0, 1), free: false, walk: 0 };
+        },
+        act(s) {
+          const [, y] = hop(s),
+            show = span(s, last, last + 0.15, 7.6, 8.1);
+          return {
+            nod: -0.1 * span(s, 0.2, 0.5, 3.2, 3.6) + 0.12 * Math.max(0, 0.4 - y) * span(s, 3.6, 3.7, 6, 6.1) - 0.2 * show + 0.5 * span(s, 8.0, 8.3, 8.5, 8.9),
+            look: 0.5 * (play(s, 1) - play(s, -1)) + 0.35 * swing(s),
+            tilt: 0.16 * (play(s, 1) - play(s, -1)) + 0.16 * swing(s),
+            lean: 0.18 * span(s, 8.0, 8.3, 8.5, 8.9),
+            both: 0.4 * (play(s, -1) + play(s, 1)) + 0.55 * clamp(y * 1.6, 0, 1) + 0.95 * show,
+            hand: 1,
+            squash: 0.11 * [...beats, last].reduce((sum, t) => sum + arc(s, t - 0.12, t + 0.12), 0) + 0.1 * arc(s, 7.05, 7.3),
+            wag: 0.8 * span(s, 0.5, 0.7, 7.8, 8.4),
+            shine: span(s, 0.6, 1, 7.6, 8.4),
+            joy: span(s, 3.6, 3.7, 4.7, 4.8) + span(s, 6.1, 6.2, 7.7, 7.9),
+          };
+        },
+        dress(s, k) {
+          const show = span(s, last, last + 0.2, 7.6, 8.2);
+          ears(kit, k * span(s, 0.15, 0.45, 7.9, 8.5), (d) => {
+            const mine = play(s, d);
+            return {
+              open: 0.12 * mine + 0.9 * show,
+              droop: 0.1,
+              flop: 0.45 * play(s, -d) * (1 - show),
+              curl: 0.5 * Math.sin(s * 9) * mine,
+              wave: 0.14 * Math.sin(s * 10) * show,
+              turn: [0.1, 0, 0.95 * mine - 0.14 * play(s, -d) + 0.75 * d * swing(s)],
+              long: 1 + 0.16 * mine,
+            };
+          });
+        },
+        light(s, k) {
+          parts.ears.forEach(({ joint, d, pose }) => kit.on(joint, ...pose.tip, tips[d < 0 ? 0 : 1]));
+          for (const { d, i, line } of strings) {
+            const first = calls[d][0],
+              struck = play(s, d) + [...beats, last].reduce((sum, t) => sum + (s > t ? Math.exp((t - s) * 5) : 0), 0);
+            line.mesh.position.copy(tips[d < 0 ? 0 : 1]);
+            line.mesh.scale.y = 1 + 0.4 * struck * Math.sin(s * 26 + i * 1.3);
+            line.set(k * (0.65 + 0.35 * Math.min(1, struck)) * span(s, first - 0.05, first + 0.1, 7.2, 8.0), 0, clamp((s - first) / 0.8, 0, 1));
+          }
+          for (const { d, t, disc } of runs) {
+            const u = clamp((s - t) / 0.95, 0, 1),
+              [x, y, z] = course(d, u ** 0.85, 1);
+            disc.mesh.position.set(x, y, z + 0.06).add(tips[d < 0 ? 0 : 1]);
+            disc.set(k * Math.sin(u * pi) ** 0.5);
+          }
+          notes.forEach((q, j) => {
+            const d = j ? 1 : -1;
+            q.mesh.position.set(d * 3.1, 4.5, -0.3);
+            q.set(s, k * span(s, calls[d][0] + 0.3, calls[d][0] + 0.6, 6.2, 6.8));
+          });
+          steps.forEach(([t, ring], i) => {
+            const u = clamp((s - t) / 0.75, 0, 1);
+            ring.set(k * (u > 0 ? (1 - u) ** 0.8 : 0), 0.4 + (i > 3 ? 2.6 : 1.3) * u ** 0.7, spots[i], 0.1, 0);
+          });
+          finale.set(s > last ? k : 0, clamp((s - last) / 0.6, 0, 1), clamp((s - 6.9) / 1.1, 0, 1));
+          const u = clamp((s - last) / 1.1, 0, 1);
+          hoop.set(k * (u > 0 ? (1 - u) ** 0.7 : 0), 0.5 + 2.9 * u ** 0.6, 0, 3.0, -0.45);
+          rain.mesh.position.set(0, 3.2, 0.3);
+          rain.set(s - last, s > last ? k : 0);
+        },
+        view: () => ({ x: 0, y: 3.0, wide: 8.8, high: 8.2, tilt: 0.26 }),
+      };
+    },
+  },
 };

@@ -327,12 +327,14 @@ varying vec3 vTone;
 varying vec2 vPool;
 void main() {
   float shore = 1.0 - smoothstep(0.72, 1.0, dot(vPool, vPool));
-  vec3 cell = floor(vAt * 11.0);
-  float grain = fract(sin(dot(cell, vec3(12.99, 78.23, 37.72))) * 43758.55);
-  if (shore <= 0.0 || grain < melt) discard;
+  // Melting, she falls into round points of light that grow smaller.
+  vec3 at = vAt * 8.0 + 0.8 * sin(vAt.yzx * 4.3 + vAt.zxy * 2.1);
+  float grain = fract(sin(dot(floor(at), vec3(12.99, 78.23, 37.72))) * 43758.55);
+  float left = 0.9 * (1.0 + grain - 2.0 * melt) - length(fract(at) - 0.5);
+  if (shore <= 0.0 || left < 0.0) discard;
   float rim = 1.0 - abs(vN.z);
   float band = 0.5 + 0.5 * sin(vAt.y * 9.0 - time * 2.4);
-  float edge = smoothstep(melt, melt + 0.12, grain);
+  float edge = mix(1.0, smoothstep(0.0, 0.5, left), min(1.0, melt * 5.0));
   vec3 c = mix(mix(outer, vec3(1.0), 0.5), mix(inner, outer, rim), edge);
   // Real: the colours that she has, in a golden light.
   c = mix(c, mix(vTone * 1.06, outer, 0.45 * rim * rim), real);
@@ -449,7 +451,7 @@ export function workshop(stage, g, more = {}) {
         },
       };
     },
-    disc: (r, colors, { face = [0, 1, 0], ...look } = {}) => inked(spot(r, colors, face), { flat: true, core: 0.35, taper: 0, shimmer: 0, order: 1, edge: 0.9, ...look }),
+    disc: (r, colors, { face = [0, 1, 0], ...look } = {}) => inked(spot(r, colors, face), { flat: true, core: 0.35, taper: 0, soft: 0, shimmer: 0, order: 1, edge: 0.9, ...look }),
     // A feather of light along +x of its own mesh, which may turn as it likes.
     feather: (long, wide, colors, look) =>
       kit.stroke(
@@ -514,10 +516,22 @@ export function workshop(stage, g, more = {}) {
       });
     },
     // Herself in light, in every movement that she makes. In a `pool` she looks
-    // up at herself: upside down on the water, in her own colours.
-    double(inner, outer, pool) {
+    // up at herself: upside down on the water, in her own colours. With `later`
+    // it is somebody else, who does what she has done a moment ago.
+    double(inner, outer, { pool, later = false } = {}) {
       const uniforms = ghosts(inner, outer),
-        list = [];
+        list = [],
+        tapes = [],
+        tape = (pose) => {
+          const own = { value: pose.value.slice() },
+            past = [];
+          tapes.push((s, late) => {
+            past.push([s, pose.value.slice()]);
+            while (past.length > 1 && (past[1][0] <= s - late || past.length > 50)) past.shift();
+            own.value.set(past[0][1]);
+          });
+          return own;
+        };
       if (pool) {
         uniforms.pool.value = [pool.x + stage.land.x, pool.z, pool.rx, pool.rz];
         uniforms.real.value = 0.85;
@@ -525,7 +539,7 @@ export function workshop(stage, g, more = {}) {
       pet.root.traverse((m) => m.isMesh && (m.userData.rig?.startsWith('paint') || (m.parent.userData.loose && m.userData.baked)) && list.push(m));
       const meshes = list.map((m) => {
         const { pose } = m.userData.rig ? m.material.uniforms : {},
-          material = light(auraVertex, auraFragment, pose ? { ...uniforms, pose } : uniforms, { depthWrite: true, defines: pose ? { PARTS: joints.most } : {} }),
+          material = light(auraVertex, auraFragment, pose ? { ...uniforms, pose: later ? tape(pose) : pose } : uniforms, { depthWrite: true, defines: pose ? { PARTS: joints.most } : {} }),
           mesh = new T.Mesh(m.geometry, material);
         mesh.frustumCulled = false;
         mesh.renderOrder = 5;
@@ -549,8 +563,11 @@ export function workshop(stage, g, more = {}) {
           // Just above the water, and what is nearer to the viewer lies on top.
           uniforms.turned.value.set(1, 0, 0, sway, 0, 0, 0.015, pool.y + 0.06 - 0.015 * z, 0, tall, deep, z * (1 - deep), 0, 0, 0, 1);
         },
-        set(power, melt = 0) {
+        // Face to face with her, on the other side of `x`.
+        opposite: (x) => uniforms.turned.value.set(-1, 0, 0, 2 * (x + g.position.x), 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1),
+        set(power, melt = 0, s = 0, late = 0) {
           for (const mesh of meshes) mesh.visible = power > 0.01 && melt < 1;
+          for (const play of tapes) play(s, late);
           uniforms.power.value = power;
           uniforms.melt.value = melt;
         },
@@ -574,7 +591,7 @@ export function workshop(stage, g, more = {}) {
       joint.parent.updateWorldMatrix(true, false);
       u.copy(goal).add(g.position);
       joint.parent.worldToLocal(u).sub(joint.position);
-      v.set(...tip).applyQuaternion(joint.quaternion);
+      v.set(...tip).multiply(joint.scale).applyQuaternion(joint.quaternion);
       quat.setFromUnitVectors(v.normalize(), u.normalize());
       joint.quaternion.premultiply(part.identity().slerp(quat, k));
     },

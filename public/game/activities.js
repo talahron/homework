@@ -305,6 +305,8 @@ export function activities(scene, pet, reduced, { space = false, camera, play = 
     }
     return {
       weight,
+      // A show may let her fall asleep (`weight`) while its light goes on.
+      power: weight,
       age: reduced ? 1.7 : age,
       held,
       f,
@@ -328,6 +330,7 @@ export function activities(scene, pet, reduced, { space = false, camera, play = 
     if (!active?.effect) return;
     const o = {
       ...pose,
+      weight: pose.power ?? pose.weight,
       point: active.point,
       actor: pet.root.position,
       pet,

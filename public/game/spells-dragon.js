@@ -373,4 +373,87 @@ export const scores = {
       };
     },
   },
+
+  // Three breaths gather into a dragon of light. It looks at her, does whatever
+  // she does a moment later, and goes with a kiss on the nose.
+  31: {
+    seconds: 10.6,
+    still: 4.7,
+    room: 3,
+    from: [2.0, 0],
+    hush: [[0.75, 0.6, 'wind'], [1.55, 0.6, 'wind'], [2.35, 0.7, 'wind']],
+    tune: [[0.8, 4, 0.8, 0.3], [1.6, 7, 0.8, 0.3], [2.4, 11, 0.8, 0.3], [3.2, 12, 1.6, 0.4], [3.25, 16, 1.6, 0.35], [4.05, 7, 0.5, 0.35], [4.5, 19, 0.5, 0.2], [5.15, 9, 0.5, 0.35], [5.6, 21, 0.5, 0.2], [6.25, 11, 0.5, 0.35], [6.7, 23, 0.5, 0.2], [7.85, 12, 1.8, 0.45], [7.9, 16, 1.8, 0.35], [7.95, 24, 2, 0.35], [8.7, 19, 0.9, 0.3], [8.95, 16, 0.9, 0.3], [9.2, 12, 1.8, 0.35]],
+    stage(kit) {
+      const { parts } = kit,
+        // The two stand face to face, as far from this line as each other.
+        plane = -0.5,
+        breaths = [0.8, 1.6, 2.4],
+        kiss = 7.85,
+        lips = kit.lips(),
+        at = kit.vec(0, 0, 0),
+        there = ([x, y, z, c]) => [2 * plane - 2.0 - x, y, z, c],
+        some = (n, colors, f) => Array.from({ length: n }, (_, i) => there([...f((i + 0.5) / n, i * 2.4), colors[i % colors.length]])),
+        // Where the light goes: her body and legs, her tail and wings, and her
+        // neck, head and horns.
+        body = some(44, ['#ff6fb8', '#ffb0dc', '#ffffff'], (f, a) => (f < 0.6 ? [mix(-0.9, 1, f / 0.6), 1.25 + 0.42 * Math.sin(a), 0.36 * Math.cos(a)] : [(Math.sin(a * 7) > 0 ? 0.7 : -0.75) + 0.12 * Math.cos(a), mix(0.1, 0.85, (f - 0.6) / 0.4), Math.cos(a * 3) > 0 ? 0.28 : -0.28])),
+        wings = some(52, ['#ffb02e', '#fff0a0', '#ffffff'], (f, a) => (f < 0.35 ? [mix(1, 2.45, f / 0.35), 0.95 + 0.9 * (f / 0.35) ** 3, 0.1 * Math.sin(a)] : [mix(0.15, 1.9, (f - 0.35) / 0.65) * (0.45 + 0.55 * Math.abs(Math.sin(a))), 1.6 + 1.7 * Math.abs(Math.cos(a * 1.7)), Math.sin(a) > 0 ? 0.3 : -0.3])),
+        face = some(36, ['#35c3ff', '#b6f0ff', '#ffffff'], (f, a) => (f < 0.4 ? [mix(-0.6, -1.15, f / 0.4), mix(1.4, 2.6, f / 0.4), 0.22 * Math.cos(a)] : f < 0.85 ? [-1.3 + 0.45 * Math.cos(a), 3.0 + 0.4 * Math.sin(a), 0.3 * Math.sin(a * 2)] : [-0.95 + 0.12 * Math.cos(a), mix(3.5, 4.1, (f - 0.85) / 0.15), 0.2 * Math.sin(a)])),
+        clouds = [body, wings, face].map((points) => kit.motes(points, { size: 0.36, from: [0.1, 2.75, 1.0], burst: 0.4 })),
+        puffs = [['#ffd0ea', '#ffffff', '#ff9fd6'], ['#fff0b8', '#ffffff', '#ffc94a'], ['#d4f6ff', '#ffffff', '#7fdcff']].map((colors, i) => kit.spray(16, { shape: 'soft', colors, size: 0.42, spread: [0.06, 0.06, 0.06], dir: [-2.6, -0.5, -0.5], scatter: [0.9, 0.5, 0.5], rate: 1.05, once: true, grow: [0.45, 1.5], seed: i + 2 })),
+        twin = kit.double('#ff8fd0', '#5fdcff', { later: true }),
+        dust = kit.motes([...body, ...wings, ...face], { size: 0.34, burst: -1.5, heart: [2 * plane - 2.0, 0.4, 0] }),
+        ground = kit.disc(2.3, ['#ffd0f0', '#8fd8ff'], { core: 0, edge: 1 }),
+        love = kit.motes(place(figures.heart, 0.5, [plane, 3.55, 0.7], { n: 26 }), { colors: ['#ff4f9d', '#ff9fd0', '#ffffff'], size: 0.3, from: [plane, 2.8, 0.9], burst: 1.1, heart: [plane, 3.5, 0.7] }),
+        ring = kit.ring(['#ff6fb8', '#ffd0ea', '#8fe4ff'], { face: [0, 0.1, 1], width: 0.07 });
+      twin.uniforms.real.value = 0.3;
+      const near = (s) => span(s, 7.1, 7.6, 8.5, 9.2),
+        wide = (s) => span(s, 5.0, 5.3, 5.7, 6.0),
+        high = (s) => span(s, 6.1, 6.4, 6.75, 7.05);
+      return {
+        lead: (s) => ({ x: 2.0 - 0.62 * near(s), y: 0, z: 0, free: true, walk: 0 }),
+        act(s) {
+          const breath = (a) => breaths.reduce((sum, b) => sum + arc(s, b + a, b + a + 0.62), 0);
+          return {
+            lean: -0.1 * breath(-0.5) + 0.05 * breath(0),
+            nod: -0.2 * breath(-0.5) + 0.2 * breath(0) + 0.42 * (arc(s, 3.95, 4.4) + arc(s, 4.4, 4.85)) - 0.2 * high(s) + 0.1 * near(s) - 0.28 * span(s, 9.0, 9.4, 9.9, 10.4),
+            look: -0.42 * span(s, 0.2, 0.7, 8.6, 9.2),
+            tilt: -0.12 * near(s),
+            spread: 0.3 * breath(-0.5) + 1.0 * wide(s) + 0.6 * high(s) + 0.55 * near(s),
+            flutter: 0.3 * wide(s),
+            wag: 0.7 * high(s) + 0.6 * span(s, 9.2, 9.4, 10, 10.4),
+            joy: span(s, 7.65, 7.75, 8.45, 8.6) + span(s, 9.5, 9.6, 10.2, 10.4),
+          };
+        },
+        dress(s, k) {
+          lips(k * breaths.reduce((sum, b) => sum + 0.6 * span(s, b - 0.04, b + 0.08, b + 0.4, b + 0.6), 0));
+          pace(kit, s * 8.5, 0.8 * k * (arc(s, 7.1, 7.6) + arc(s, 8.5, 9.2)));
+          for (const { joint, d } of parts.wings) {
+            joint.rotation.z += k * (wide(s) * (0.62 + 0.2 * Math.sin(s * 14)) + 0.3 * high(s));
+            joint.rotation.x -= 0.4 * d * k * wide(s);
+          }
+          kit.turn('z', -0.5 * k * high(s), 0.45, 0, 0);
+          for (const { leg, d } of parts.legs) if (d < 0) leg.rotation.z -= k * high(s) * (0.75 + 0.25 * Math.sin(s * 15 + leg.position.z * 8));
+        },
+        light(s, k) {
+          kit.mouth(at);
+          twin.opposite(plane);
+          const here = step(s, 1.7, 2.3) * 0.34 + step(s, 2.5, 3.1) * 0.3 + step(s, 3.2, 3.7) * 0.36,
+            gone = step(s, 8.35, 9.5);
+          twin.set(k * 0.95, 1 - here * (1 - gone), s, kit.still ? 0 : 0.45 * (1 - step(s, 6.9, 7.5)));
+          clouds.forEach((cloud, i) => {
+            cloud.set(k * (s > breaths[i] ? 1 - 0.75 * step(s, 3.0, 3.8) : 0), clamp((s - breaths[i] - 0.05) / 1.15, 0, 1), clamp((s - 3.4) / 1.3, 0, 1));
+            if (s < breaths[i] + 0.2) puffs[i].mesh.position.copy(at);
+            puffs[i].set(s - breaths[i], s > breaths[i] ? k * 0.85 : 0);
+          });
+          dust.set(s > 8.4 ? k : 0, 1, clamp((s - 8.45) / 1.9, 0, 1));
+          ground.mesh.position.set(2 * plane - 2.0, 0.05, 0);
+          ground.set(k * 0.5 * here * (1 - gone));
+          love.set(s > kiss ? k : 0, clamp((s - kiss) / 0.55, 0, 1), clamp((s - kiss - 1.0) / 0.8, 0, 1));
+          const u = clamp((s - kiss) / 0.8, 0, 1);
+          ring.set(k * (u > 0 ? 1 - u : 0), 0.2 + 1.7 * u ** 0.7, plane, 2.75, 0.6);
+        },
+        view: (s) => ({ x: plane + 0.1, y: mix(2.15, 2.4, step(s, 8.4, 9.4)), wide: 10.2, high: 7.6, tilt: 0.3 }),
+      };
+    },
+  },
 };

@@ -152,6 +152,7 @@ export function compose(score, stage, sing) {
       kit = workshop(stage, g, {
         front,
         hand,
+        still,
         voice,
         toward,
         speech: voice ?? sing.voice(pet.kind),

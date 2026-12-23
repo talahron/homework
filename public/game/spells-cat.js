@@ -434,4 +434,119 @@ export const scores = {
       };
     },
   },
+
+  // A cloud of light, just large enough for one cat: she turns round once, as
+  // cats do, curls up, dreams for a moment, and is awake again at once.
+  31: {
+    seconds: 11,
+    still: 5.4,
+    room: 2.6,
+    from: [2.7, 0.3],
+    tune: [[0.3, 7, 1, 0.3], [0.6, 12, 1.2, 0.3], [1.95, 16, 1, 0.4], [3.6, 12, 1.4, 0.3], [4.15, 11, 1.2, 0.28], [4.7, 7, 1.4, 0.28], [5.25, 4, 1.2, 0.26], [5.8, 7, 1.4, 0.26], [6.35, 0, 1.8, 0.26], [7.35, 7, 0.7, 0.35], [7.7, 11, 0.7, 0.35], [8.05, 12, 1, 0.35], [9.05, 16, 0.6, 0.45], [9.5, 12, 1.6, 0.45], [9.55, 19, 1.6, 0.35]],
+    stage(kit) {
+      const { parts } = kit,
+        lips = kit.lips(),
+        nap = (s) => span(s, 3.4, 4.3, 6.7, 7.3),
+        rise = (s) => (kit.still ? 0.15 : 0.95 + 0.55 * span(s, 3.6, 5.6, 7.2, 8.6)),
+        // It gives way under her and swings back.
+        dip = (s) => -0.3 * arc(s, 1.85, 2.35) + 0.12 * arc(s, 2.35, 2.75) - 0.22 * arc(s, 8.85, 9.15) + 0.06 * Math.sin(s * 1.9) * step(s, 2.6, 3.4),
+        top = (s) => rise(s) + dip(s) + 0.36,
+        [snow, lilac, rose, blue] = [lit('#ffffff', 0.7), lit('#e2d2ff', 0.6), lit('#ffd3ef', 0.6), lit('#cfe6ff', 0.6)],
+        cloud = kit.thing((o) => {
+          for (const [c, x, y, z, w, h, d] of [
+            [snow, 0, 0, 0, 1.35, 0.4, 0.85], [lilac, -1.15, -0.06, 0.05, 0.75, 0.36, 0.62], [blue, 1.2, -0.05, 0, 0.78, 0.38, 0.64], [snow, -0.6, -0.1, 0.5, 0.62, 0.34, 0.46], [rose, 0.55, -0.12, 0.5, 0.66, 0.33, 0.46],
+            [rose, -0.75, 0.12, -0.5, 0.6, 0.46, 0.42], [snow, 0.1, 0.18, -0.62, 0.62, 0.5, 0.4], [lilac, 0.95, 0.14, -0.5, 0.58, 0.44, 0.42], [snow, -1.8, -0.1, 0.12, 0.4, 0.24, 0.36], [lilac, 1.9, -0.1, 0.1, 0.42, 0.25, 0.36], [blue, -0.1, -0.24, 0.42, 0.95, 0.26, 0.4],
+          ])
+            oval(o, c, x, y, z, w, h, d, 16);
+        }),
+        born = kit.motes(Array.from({ length: 64 }, (_, i) => { const a = i * 2.4, r = Math.sqrt((i + 0.5) / 64); return [1.9 * r * Math.cos(a), 0.95 + 0.4 * r * Math.sin(a * 1.7), 0.8 * r * Math.sin(a)]; }), { colors: ['#ffffff', '#d9c8ff', '#ffc9ec', '#bfe4ff'], size: 0.42, from: (f, p) => [p[0] * 2.6, p[1] + 2.4 * Math.sin(f * 40), p[2] * 2.4], burst: 1.6, heart: [0, 0.8, 0] }),
+        halo = kit.disc(2.7, ['#ffffff', '#b79cff', '#8fc4ff'], { face: [0, 0.2, 1], core: 0, edge: 1 }),
+        shade = kit.disc(1.9, ['#7a5cd0', '#8f74e0'], { core: 0, edge: 1 }),
+        hearts = kit.spray(5, { shape: 'heart', colors: ['#ff6fc4', '#ffa9de'], size: 0.22, spread: [0.3, 0.05, 0.1], dir: [0, 1.5, 0.1], scatter: [0.5, 0.3, 0.1], wobble: 0.16, rate: 0.42, grow: [0.5, 1.1] }),
+        // What does a cat dream of? The bubbles lead up to it.
+        fish = kit.stroke(curve(64, (f) => { const a = f * tau; return [0.62 * (Math.cos(a) - Math.sin(a) ** 2 / 1.414), 0.78 * Math.cos(a) * Math.sin(a), 0]; }), { width: 0.075, colors: ['#ff8a2b', '#ffc83a', '#ff6fb8', '#ff8a2b'], core: 0.55, edge: 0.5, taper: 0, soft: 0, tip: 14 }),
+        eye = kit.disc(0.09, ['#ffffff', '#ff8a2b'], { face: [0, 0, 1], core: 1, order: 5 }),
+        bubbles = [0, 1, 2, 3].map((i) => kit.ring(['#ffffff', '#bfe6ff', '#ffd0f2'], { face: [0, 0, 1], width: i > 2 ? 0.05 : 0.09, core: 0.7, n: 40 })),
+        sea = kit.disc(1.35, ['#c8f0ff', '#7f8cff'], { face: [0, 0, 1], core: 0, edge: 0.5, order: 2 }),
+        splash = kit.motes(place(figures.circle, 1.0, [0, 0, 0], { n: 40 }), { colors: ['#ffffff', '#8fdcff', '#ffc83a', '#ff9ad6'], size: 0.32, burst: 1.3 }),
+        purr = [0, 1].map((i) => kit.ring(i ? ['#ffb3e6', '#ffffff'] : ['#ffffff', '#a9d8ff'], { width: 0.05, n: 72 })),
+        drops = kit.motes(Array.from({ length: 60 }, (_, i) => { const a = i * 2.4, r = Math.sqrt((i + 0.5) / 60); return [1.9 * r * Math.cos(a), 0.95 + 0.4 * r * Math.sin(a * 1.7), 0.8 * r * Math.sin(a)]; }), { colors: ['#ffffff', '#c9b4ff', '#ffb8e8', '#a4d8ff'], size: 0.4, burst: 1.9, heart: [0, 0.5, 0], seed: 3 }),
+        land = kit.ring(['#ffffff', '#c9b4ff'], { width: 0.12 });
+      const way = track([[1.15, 2.7, 0, 0.3], [1.55, 1.3, 2.35, 0.2], [1.9, 0.05, 0, 0]]),
+        upright = kit.vec(0, 1, 0);
+      return {
+        lead(s) {
+          const down = step(s, 8.85, 9.5),
+            on = s < 8.85 ? top(s) : top(8.85) * (1 - ease((s - 8.85) / 0.65) ** 1.6) + 0.75 * arc(s, 8.85, 9.5);
+          if (s < 1.9) { const [x, y, z] = way(s), k = ease((s - 1.15) / 0.75); return { x, y: y + top(1.9) * k, z, heading: kit.front, free: true, walk: 0 }; }
+          return { x: 0.05 - 2.05 * down, y: Math.max(0, on), z: 0.9 * down, heading: kit.front - tau * ease((s - 2.35) / 1.15), rest: nap(s) > 0.01 ? 'sleep' : undefined, deep: nap(s), free: true, walk: 0 };
+        },
+        act: (s) => ({
+          nod: -0.2 * span(s, 0.2, 0.5, 1.0, 1.2) + 0.2 * span(s, 0.75, 0.95, 1.1, 1.25) + 0.25 * arc(s, 2.0, 2.5) - 0.2 * arc(s, 7.35, 8.3),
+          look: -0.35 * span(s, 0.2, 0.5, 1.0, 1.3),
+          // Hips up and a wiggle, before she jumps.
+          lean: 0.16 * span(s, 0.65, 0.85, 1.1, 1.2) + 0.34 * span(s, 7.4, 7.75, 8.2, 8.6),
+          roll: 0.09 * Math.sin(s * 26) * span(s, 0.7, 0.85, 1.05, 1.15),
+          wag: 1.0 * span(s, 0.6, 0.8, 1.1, 1.2) + 0.7 * span(s, 9.7, 9.9, 10.5, 10.9),
+          squash: 0.12 * arc(s, 0.95, 1.2) + 0.14 * arc(s, 1.86, 2.2) + 0.012 * Math.sin(s * 40) * span(s, 4.6, 5, 6.4, 6.8) + 0.12 * arc(s, 9.42, 9.75),
+          spread: 0.7 * span(s, 1.15, 1.35, 1.8, 2.2) + 0.75 * span(s, 8.85, 9.05, 9.4, 9.9),
+          flutter: 0.3 * arc(s, 1.2, 1.9) + 0.3 * arc(s, 8.85, 9.5),
+          joy: span(s, 7.5, 7.6, 8.25, 8.4) + span(s, 9.75, 9.85, 10.5, 10.7),
+        }),
+        dress(s, k) {
+          pace(kit, s * 9, 0.7 * k * span(s, 2.35, 2.5, 3.3, 3.5));
+          lips(k * 0.75 * span(s, 7.5, 7.75, 8.05, 8.3));
+          const curl = k * nap(s),
+            long = k * span(s, 7.4, 7.75, 8.2, 8.6);
+          // The tail lies down and comes round to her nose. In the stretch her
+          // paws go far ahead.
+          parts.tail.rotateX(1.5 * curl);
+          parts.tail.rotateOnWorldAxis(upright, -1.35 * curl);
+          for (const { leg, d } of parts.legs) leg.rotation.z += (d < 0 ? -0.95 : 0.3) * long;
+          ears(kit, 0.25 * curl + 0.3 * long, 0.25 * curl + 0.3 * long, -0.2 * curl);
+        },
+        light(s, k) {
+          const here = span(s, 0.65, 1.2, 9.1, 9.5),
+            y = rise(s) + dip(s),
+            soft = arc(s, 1.85, 2.35) + 0.7 * arc(s, 8.85, 9.15),
+            hum = 0.012 * Math.sin(s * 40) * span(s, 4.6, 5, 6.4, 6.8);
+          cloud.position.set(0, y, 0);
+          cloud.scale.set(1 + 0.1 * soft + hum, (0.35 + 0.65 * step(s, 0.65, 1.3)) * (1 - 0.3 * soft - hum), 1 + 0.12 * soft);
+          cloud.fade(k * here * 0.94);
+          born.set(k * (1 - step(s, 1.2, 1.7)), clamp((s - 0.05) / 1.1, 0, 1));
+          halo.mesh.position.set(0, y, -0.55);
+          halo.set(0.62 * k * here);
+          shade.mesh.position.y = 0.04;
+          shade.set(0.5 * k * here);
+          hearts.mesh.position.set(-0.7, y + 1.5, 0.5);
+          hearts.set(s - 4.6, k * span(s, 4.7, 5.0, 6.5, 6.9));
+          const dream = span(s, 4.7, 5.1, 6.7, 6.85),
+            [dx, dy] = [0.35, y + 3.35 + 0.06 * Math.sin(s * 2)];
+          bubbles.forEach((ring, i) => ring.set(k * 0.95 * span(s, 4.3 + 0.17 * i, 4.5 + 0.17 * i, 6.68, 6.8), [0.09, 0.15, 0.23, 1.32 * ease((s - 4.8) / 0.4)][i], [-1.0, -0.86, -0.6, dx][i], y + [1.75, 2.02, 2.33, 0][i] + (i > 2 ? dy - y : 0.03 * Math.sin(s * 3 + i)), -0.2));
+          sea.mesh.position.set(dx, dy, -0.25);
+          sea.set(k * 0.6 * dream);
+          // It swims to and fro, and turns round at the end of its sea.
+          const swim = Math.sin((s - 4.9) * 2.6);
+          fish.mesh.position.set(dx + 0.42 * swim, dy + 0.12 * Math.sin(s * 4.1), -0.15);
+          fish.mesh.scale.set(clamp(Math.cos((s - 4.9) * 2.6) * 4, -1, 1) || 1, 1 + 0.12 * Math.sin(s * 13), 1);
+          fish.mesh.rotation.z = 0.12 * Math.sin(s * 6.5);
+          fish.set(k * dream, 0, clamp((s - 4.95) / 0.45, 0, 1));
+          eye.mesh.position.set(fish.mesh.position.x + 0.3 * fish.mesh.scale.x, fish.mesh.position.y + 0.06, -0.14);
+          eye.set(k * span(s, 5.25, 5.4, 6.7, 6.8));
+          splash.mesh.position.set(dx, dy, -0.2);
+          splash.set(s > 6.72 ? k : 0, 1, clamp((s - 6.72) / 0.9, 0, 1));
+          purr.forEach((ring, i) => {
+            const u = (s * 0.8 + i / 2) % 1;
+            ring.set(k * 0.8 * Math.sin(u * pi) * span(s, 4.6, 5, 6.4, 6.8), 1.5 + 1.5 * u, 0, y - 0.05);
+            ring.mesh.scale.z *= 0.6;
+          });
+          drops.mesh.position.y = rise(9.3) - 0.95;
+          drops.set(s > 9.1 ? k : 0, 1, clamp((s - 9.1) / 1.5, 0, 1));
+          const u = clamp((s - 9.46) / 0.7, 0, 1);
+          land.set(k * (u > 0 ? 1 - u : 0), 0.4 + 1.3 * u, -2, 0.1, 0.9);
+        },
+        view: (s) => ({ x: mix(0.7, -0.2, step(s, 1.2, 2.2)), y: mix(2.1, 3.0, span(s, 3.4, 4.8, 7.4, 9)), wide: 8.2, high: mix(7.2, 8.2, nap(s)), tilt: 0.32 }),
+      };
+    },
+  },
 };
