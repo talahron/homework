@@ -336,16 +336,18 @@ test('rehearsal script on an exported copy: passes when intact, reports a damage
   legacyPerSetEra(sql, { totals: asymmetric });
   // A minimal SQL export, as `wrangler d1 export` produces (schema + rows).
   const quote = (v) => (v === null ? 'NULL' : typeof v === 'number' ? String(v) : "'" + String(v).replaceAll("'", "''") + "'");
-  const exportSql = () =>
-    sql
-      .prepare("SELECT name, sql FROM sqlite_master WHERE type='table'")
-      .all()
-      .flatMap(({ name, sql: create }) => [
-        create + ';',
-        ...sql.prepare('SELECT * FROM ' + name).all().map((row) => 'INSERT INTO ' + name + ' VALUES (' + Object.values(row).map(quote).join(',') + ');'),
-      ])
-      .join('\n');
-  const report = await rehearse(exportSql(), today);
+  const exportSql = (sql) =>
+    [
+      ...sql
+        .prepare("SELECT name, sql FROM sqlite_master WHERE type='table'")
+        .all()
+        .flatMap(({ name, sql: create }) => [
+          create + ';',
+          ...sql.prepare('SELECT * FROM ' + name).all().map((row) => 'INSERT INTO ' + name + ' VALUES (' + Object.values(row).map(quote).join(',') + ');'),
+        ]),
+      ...sql.prepare("SELECT sql FROM sqlite_master WHERE type IN ('index','trigger') AND sql IS NOT NULL").all().map((row) => row.sql + ';'),
+    ].join('\n');
+  const report = await rehearse(exportSql(sql), today);
   assert.equal(report.ok, true, JSON.stringify(report));
   assert.deepEqual([report.from, report.to], [0, SCHEMA_VERSION]);
   assert.deepEqual(report.counters, asymmetric);
@@ -354,8 +356,19 @@ test('rehearsal script on an exported copy: passes when intact, reports a damage
   // A dump whose history predates the recorded launch day would lose rows:
   // the rehearsal must say so rather than pass silently.
   sql.prepare("UPDATE world_launch SET starts='2026-12-20'").run();
-  const flagged = await rehearse(exportSql(), today);
+  const flagged = await rehearse(exportSql(sql), today);
   assert.equal(flagged.ok, false);
   assert.deepEqual(flagged.changed, [{ table: 'daily', missingOrChanged: 1 }]);
   sql.close();
+  // The database as it is before the newest migration: that the number of its
+  // version changes is no damage, and a minute that was earned may be there.
+  const last = migrations.at(-1),
+    lately = new DatabaseSync(':memory:');
+  for (const m of migrations.slice(0, -1)) lately.exec(readFileSync(new URL('./migrations/' + m.name + '.sql', import.meta.url), 'utf8'));
+  lately.exec("INSERT INTO world_manual_progress VALUES ('advanced','math',14),('advanced','english',12),('advanced','reading',13); UPDATE game_time SET bonus=2 WHERE student='advanced'");
+  const step = await rehearse(exportSql(lately), today);
+  assert.equal(step.ok, true, JSON.stringify(step));
+  assert.deepEqual([step.from, step.to, step.applied, step.changed], [last.version - 1, SCHEMA_VERSION, [last.name], []]);
+  assert.deepEqual([step.counters.advanced, step.minutes], [{ math: 14, english: 12, reading: 13 }, { beginner: 0, advanced: 70 }]);
+  lately.close();
 });
