@@ -1,5 +1,6 @@
 import { giftId, validateGifts } from './gift-rules.js';
 import { children, levels, other, subjects } from './catalog.js';
+import { sharedStage } from '../progression.js';
 
 // Cache only in memory. The server chooses the player and returns only the
 // visual levels for the other island. The homework endpoint stays unchanged.
@@ -21,6 +22,9 @@ export function decode(data) {
     player: data.student,
     time,
     ...signs,
+    // What all three subjects have reached together: it teaches her companions
+    // their magic. It is worked out here from her own totals.
+    shared: sharedStage(data.progress),
     gifts: validateGifts(data.gifts === undefined ? [] : data.gifts),
     islands: {
       [data.student]: levels(data.progress),

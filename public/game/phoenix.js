@@ -147,13 +147,16 @@ function face(head, { tones, age, stage, blink }) {
   // The beak, small and slender, with a smile in its corners.
   const at = find([0, mouth, 1.4], [0, 0, -1]).point,
     beak = group(head, 0, at[1], at[2] - 0.03);
+  let jaw = null;
   if (baby) {
     beak.scale.set(1.04, 0.9, 0.88);
     sweep(beak, { c: ['#dd7a2c', '#f6b04c'], shine: 0.4 }, [[0, -0.045, -0.01], [0, -0.056, 0.055], [0, -0.05, 0.1]], [0.046, 0.032, 0.003], 9, 3);
     sweep(beak, beakGold, [[0, 0.012, -0.02], [0, 0.004, 0.06], [0, -0.03, 0.112], [0, -0.062, 0.128]], [0.06, 0.052, 0.032, 0.003], 10, 4);
   } else {
     beak.scale.set(0.94, 1, 1);
-    sweep(beak, { c: ['#d9702c', '#f3a445'], shine: 0.4 }, [[0, -0.022, -0.01], [0, -0.031, 0.045], [0, -0.03, 0.086]], [0.034, 0.024, 0.002], 9, 3);
+    // The lower half opens when she sings.
+    jaw = group(beak, 0, -0.022, -0.01, true);
+    sweep(jaw, { c: ['#d9702c', '#f3a445'], shine: 0.4 }, [[0, 0, 0], [0, -0.009, 0.055], [0, -0.008, 0.096]], [0.034, 0.024, 0.002], 9, 3);
     sweep(beak, { c: (x, y, z) => blend('#ffdf92', '#ee8f35', clamp(z * 9 - 0.1, 0, 1)), shine: 0.7 }, [[0, 0.022, -0.035], [0, 0.017, 0.035], [0, 0.002, 0.088], [0, -0.026, 0.12]], [0.045, 0.039, 0.024, 0.002], 10, 4);
   }
   for (const d of sides) {
@@ -172,7 +175,7 @@ function face(head, { tones, age, stage, blink }) {
   for (const [x, l, w] of stage > 13 ? [[-0.62, 1.25, 0.34], [0.62, 1.25, 0.34], [0, 2, 0.5]] : [[0, 1.5, 0.5]])
     leaf(drop, { c: ['#ffb13d', '#fff4bd'], glow: 0.55, shine: 1 }, [x * s * 0.35, -s * 0.5, 0.008], [x * s * 1.35, s * l * 0.8, 0.004], s * w, { steps: 4, shape: 0.62, single: true, cup: 0.3 });
   diamond(drop, { c: ['#ff9a3c', '#fff6cc'], glow: 0.6, shine: 1 }, 0, -s * 0.62, 0.012, s * 0.34, s * 0.42, 0.018);
-  return { find, happy, dream };
+  return { find, happy, dream, jaw };
 }
 // Down that hides every seam: small soft locks laid round a neck or a cheek.
 function down(g, c, { r, y, z = 0, from = -2.5, to = 2.5, n = 13, l = 0.16, w = 0.075, out = 0.06 }) {
@@ -283,6 +286,7 @@ function crest(g, { n, tall, tones, tips, crown }) {
 // wave travels down the plumes.
 function train({ n, long, tones, tips = 0, eyes, sway = 1, wide = 0.1, low = 0.7 }) {
   const g = group(null);
+  g.userData.spines = [];
   for (let order = 0; order < n; order++) {
     // Outer plumes first, so the middle ones lie on top.
     const i = order % 2 ? n - 1 - (order >> 1) : order >> 1,
@@ -307,6 +311,7 @@ function train({ n, long, tones, tips = 0, eyes, sway = 1, wide = 0.1, low = 0.7
     plume(g, { c: dye, glow: (q) => 0.2 + 0.3 * tips * q, flow, phase }, path, (q) => w * (0.2 + 0.8 * Math.sin(pi * Math.min(1, q * 0.97) ** 1.6)) * (q > 0.97 ? 0.3 : 1), { face, steps: long > 1 ? 20 : 13, cup: 0.22 });
     for (const side of sides) plume(g, { c: ['#ffdf94', '#fffbe0'], glow: 0.55, flow, phase }, path.map(([x, y, z]) => [x, y + side * face[1] * 0.022, z + side * face[2] * 0.024]), (q) => 0.012 * (1.15 - q), { face, steps: long > 1 ? 10 : 7, cup: 0.5 });
     if (!f) g.userData.end = path.at(-1);
+    g.userData.spines[i] = path;
     if (!tips) continue;
     // Every plume ends in a drop of light: gold, dusk and teal, one within the
     // other, on both faces.
@@ -496,6 +501,7 @@ function bird(o) {
   o.tail.position.set(0, b + 0.44, -0.5);
   const plumage = train({ n: plumes, long, tones, tips: tips || 0.3, eyes, wide: 0.088, low: b + 0.4 });
   o.end = plumage.userData.end;
+  o.plumes = plumage.userData.spines;
   o.tail.add(...plumage.children);
   if (stage >= 18) {
     // Golden light settles round her.
@@ -541,9 +547,9 @@ export function createPhoenix(parent, stage) {
     spin = (q, axis, angle) => q.multiply(bit.setFromAxisAngle(axis, angle));
   // Values that glide towards their goal, so she never snaps between poses.
   // `level` goes from 0, upright in the air, to 1, stretched out in flight.
-  const now = { open: 0, yaw: isChick ? -0.12 : -0.95, air: 0, level: 0, cruise: 0, beat: 0, aloft: 0, side: 0, across: 0 };
+  const now = { open: 0, yaw: isChick ? -0.12 : -0.95, air: 0, level: 0, cruise: 0, beat: 0, aloft: 0, side: 0, across: 0, free: 0 };
   let last = -1;
-  function update(t, { walk = 0, fly = false, rest = '', altitude = 0, inside = false, hop = 0, air = 0, weight = 1, swim = 0, sip = 0, slope = 0, near = 0, touch = 0, shrink = 0, act = calm } = {}) {
+  function update(t, { walk = 0, fly = false, rest = '', altitude = 0, inside = false, hop = 0, air = 0, weight = 1, swim = 0, sip = 0, slope = 0, near = 0, touch = 0, shrink = 0, act = calm, free = false, level: stretch } = {}) {
     const dt = clamp(t - last, 0, 0.1),
       ease = (from, to, speed) => (dt ? from + (to - from) * (1 - Math.exp(-dt * speed)) : to);
     last = t;
@@ -559,8 +565,12 @@ export function createPhoenix(parent, stage) {
       body.scale.set(scale * (1 + 0.012 * breath), scale * (1 - 0.012 * breath), scale);
       light.scale.setScalar(1 + 0.05 * breath + 0.18 * near + 0.4 * touch);
     } else {
-      const way = root.rotation.y * root.scale.x,
-        front = balance(root, now, ease),
+      // In a show she is `free` to look anywhere: then her train follows
+      // straight behind her, and nothing turns her towards the viewer.
+      now.free = ease(now.free, Number(free), 7);
+      const loose = 1 - now.free,
+        way = root.rotation.y * root.scale.x * loose,
+        front = balance(root, now, ease) * loose,
         quick = isChick ? 11 : 7.6,
         step = Math.sin(t * quick) * walk,
         bounce = isChick && stage > 12 ? Math.abs(Math.sin(t * quick * 0.5)) ** 0.8 * walk : Math.abs(step) * 0.35,
@@ -568,14 +578,15 @@ export function createPhoenix(parent, stage) {
         aloft = fly || altitude > 0.4;
       // Flying to a side she stretches out; on the spot and on a turn she rises
       // upright, with open wings.
-      if (!fly || walk < 0.2 || Math.abs(way) < 0.3) now.cruise = 0;
-      else if (Math.abs(way) > 0.5) now.cruise = 1;
+      if (stretch !== undefined) now.cruise = stretch;
+      else if (!fly || walk < 0.2 || (!free && Math.abs(way) < 0.3)) now.cruise = 0;
+      else if (free || Math.abs(way) > 0.5) now.cruise = 1;
       // The beat dies down while she settles, it does not stop at once.
       now.aloft = (aloft || now.air > 0.01) && dt ? now.aloft + dt : 0;
       now.air = ease(now.air, aloft ? 1 : 0, 5);
       now.level = ease(now.level, now.cruise, 3.4);
       now.open = ease(now.open, Math.max(aloft ? 1 : 0, act.spread, lift * (isChick ? 0.95 : 0.7), isChick ? 0.12 + bounce * 0.5 : 0) * (1 - sleep), aloft ? 6 : 7);
-      now.yaw = ease(now.yaw, isChick ? -0.12 * (1 - walk) * front : aloft ? -0.62 * way * (1 - now.cruise) : (1.9 * now.across - 0.95 - way) * (1 - walk) * (1 - sit * 0.4), 6);
+      now.yaw = ease(now.yaw, isChick ? -0.12 * (1 - walk) * front : aloft ? -0.62 * way * (1 - now.cruise) : (1.9 * now.across - 0.95 - way) * (1 - walk) * (1 - sit * 0.4) * loose, 6);
       const level = now.level * now.air,
         total = way + now.yaw,
         crouch = (b + 0.02) * (0.82 * sit + (isChick ? 0 : 0.24 * sleep)),
@@ -606,7 +617,7 @@ export function createPhoenix(parent, stage) {
       tuft.scale.set((1 + 0.12 * act.shine) * mix(1, 0.6, level), 1 + 0.12 * act.shine, 1);
       // The fan leans back a little, and on her other side it rolls over, so that
       // it is open to the viewer again. In the air it streams behind her.
-      const back = (isChick && !wear.tail ? 0 : trailing(mix(1.08, 1.38, level), total, now.across)) + 0.1 * Math.sin(t * 1.25) + act.wag * 0.35 * Math.sin(t * 7) - 0.1 * step * (1 - now.air);
+      const back = (isChick && !wear.tail ? 0 : mix(1.5, trailing(mix(1.08, 1.38, level), total, now.across), loose)) + 0.1 * Math.sin(t * 1.25) + act.wag * 0.35 * Math.sin(t * 7) - 0.1 * step * (1 - now.air);
       own.identity();
       spin(own, xx, -pitch);
       spin(own, yy, back);
@@ -678,6 +689,8 @@ export function createPhoenix(parent, stage) {
     head: head ?? body,
     train: tail,
     lights: o.end && lights,
+    // What a show of Chapter Three may move by itself (spells.js).
+    parts: { body, neck, crest: tuft, tail, legs, wings, jaw: o.face?.jaw, plumes: o.plumes, size },
     kind: 'phoenix',
     stage,
     egg: isEgg,

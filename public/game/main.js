@@ -39,6 +39,7 @@ function show(next, changed, when) {
     }
   } else game.setGifts(next.gifts);
   game.setVoice(next.voice, when);
+  game.setShared(next.shared);
   if (inside || day.left()) {
     inside = true;
     state.hidden = true;

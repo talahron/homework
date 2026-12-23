@@ -1,0 +1,309 @@
+import { abilityName } from '../abilities.js';
+import { createFan, sign } from './fan.js';
+import { ease, mix, primeLight, workshop } from './lightwork.js';
+import { back, front as porch, left, width } from './places.js';
+import { walkX } from './route.js';
+import { clamp, pi, tau } from './shape.js';
+import { singer } from './voices.js';
+
+// The engine of Chapter Three: it opens the fan, fetches the abilities of the
+// companion in the lead, and turns one of them into a show that runs through
+// the same activities as everything else in the game (activities.js).
+//
+// An ability is a row of numbers and one function (spells-dragon.js, …):
+//   seconds  how long it lasts, or
+//   voice    she lets her own voice be heard, with `before` and `after` around it
+//   still    the moment that is shown to whoever prefers reduced motion
+//   room     how much free ground it needs around her
+//   from     [x, z] where she begins, from the middle of the show
+//   site     a place on this island where it happens: land → { x, z } or null
+//   tune     [second, tone, seconds, loudness]: a small music box
+//   hush     [second, seconds, kind]: wind and water
+//   stage    makes what is needed and answers with functions of the seconds:
+//     lead   where she is, from the middle of the show: { x, y, z } and
+//            `along` (she looks where she goes) or `heading`, `fly`, `walk`
+//     act    her pose in the channels of anatomy.js
+//     dress  moves single joints on top of it
+//     light  moves everything that shines
+//     view   what the camera looks at: { x, y, z, wide, high, tilt, yaw }
+// Nothing of it is saved, rewarded or sent to the server.
+const books = {
+  dragon: () => import('./spells-dragon.js'),
+  phoenix: () => import('./spells-phoenix.js'),
+  cat: () => import('./spells-cat.js'),
+  rabbit: () => import('./spells-rabbit.js'),
+};
+
+// The nearest place with `r` of free ground around it: on the island, not in the
+// house, not in the water and not on a deck.
+export function clearing(x, z, land, r) {
+  const { ids, rises = [], shape } = land,
+    ponds = [ids.has('pond') && [14.2, 8.15, 1.7], ids.has('lagoon') && [13.3, 11, 2.9], ...rises.map((q) => [q.x, q.z, q.r])].filter(Boolean);
+  for (let i = 0; i < 6; i++) {
+    for (const [u, v, w] of ponds) {
+      const d = Math.hypot(x - u, z - v),
+        far = w + r * 0.75;
+      if (d >= far) continue;
+      // Away from the rim of the island, towards its middle.
+      const [a, b] = d > 0.01 ? [(x - u) / d, (z - v) / d] : [-1, 0];
+      x = u + (a - 0.6) * far;
+      z = v + (b - 0.4) * far;
+    }
+    if (land.house) {
+      const west = left - r,
+        east = left + width + r,
+        south = porch + 0.8 + r * 0.8;
+      if (x > west && x < east && z > back - r && z < south) z = south;
+    }
+    const m = Math.hypot(x / (walkX - r), z / (shape.z - Math.min(r, 3) * 0.9));
+    if (m > 1) {
+      x /= m;
+      z /= m;
+    }
+  }
+  return { x, z };
+}
+// One ability of hers as an activity. `sing` is the music box (voices.js).
+export function compose(score, stage, sing) {
+  const { pet, land, still } = stage,
+    from = stage.here(),
+    front = 0.08,
+    long = pet.long > 0,
+    hand = 1,
+    place = (!still && score.site?.(land)) || clearing(from.x - land.x, from.z, land, still ? 0.5 : (score.room ?? 1.4)),
+    home = { x: land.x + place.x, z: place.z },
+    start = { x: from.x, z: from.z },
+    [fx, fz] = score.from ?? [0, 0],
+    away = Math.hypot(home.x + fx - start.x, home.z + fz - start.z),
+    // She flies there first, and that is already a part of it.
+    way = away > 0.4 && !still ? clamp(away / 7.5, 0.7, 2.6) : 0,
+    // Her voice, with or without a sound, tells how long she performs.
+    voice = score.voice ? sing.voice(pet.kind) : null,
+    seconds = voice ? score.before + voice.seconds + score.after : still ? 3.4 : score.seconds,
+    // Towards (dx, dz): one half of them has a long body and leads with her
+    // side, the other half looks straight ahead.
+    toward = (dx, dz) => (long ? Math.atan2(dz, -dx) : Math.atan2(dx, dz)),
+    nobody = { x: 0, y: 0, z: 0 },
+    // A long neck turns the face to the viewer, whichever way she flies.
+    turned = pet.kind === 'cat' ? 1.96 : 1.53;
+  let kit = null,
+    show = null,
+    heading = front,
+    resting = null,
+    sung = 0,
+    said = false,
+    now = 0,
+    over = false;
+  const halos = [],
+    culled = [],
+    // Every joint that a show may move, and how it was before. What the
+    // companion does not set herself in every frame goes back to that.
+    joints = [];
+  const loosen = () => {
+    for (const [joint, at, turn, size] of joints) {
+      joint.position.copy(at);
+      joint.quaternion.copy(turn);
+      joint.scale.copy(size);
+    }
+  };
+  const moment = (held) => (still ? score.still : held - way);
+  function path(held) {
+    if (still) return nobody;
+    const s = held - way;
+    if (s >= 0) return show.lead?.(s) ?? nobody;
+    const k = ease(held / way),
+      first = show.lead?.(0) ?? nobody,
+      dx = home.x + first.x - start.x,
+      dz = home.z + first.z - start.z;
+    return { x: mix(start.x - home.x, first.x, k), y: Math.sin(k * pi) * Math.min(1.9, away * 0.3) + first.y * k, z: mix(start.z - home.z, first.z, k), fly: away > 2, walk: 1, heading: held < way * 0.86 ? toward(dx, dz) : front, free: held < way * 0.86 };
+  }
+  // The same angle, by the shortest way from the one before.
+  function near(goal) {
+    return (heading = goal + tau * Math.round((heading - goal) / tau));
+  }
+  const spell = {
+    home,
+    hand,
+    // Where her friend `q` may watch from: beside the show, a step further back,
+    // and on the side that she is on already, if there is a place.
+    audience(q, wide) {
+      const away = Math.max(still ? 1.4 : (score.room ?? 1.4), 2.2) + 3.9;
+      if (Math.hypot(q.x - home.x, q.z - home.z) > away) return null;
+      const seats = [-1, 1].map((d) => {
+        const at = clearing(place.x + d * (away + (wide && d < 0 ? 1.4 : 0)), place.z - 1.6, land, 1.2);
+        return { x: land.x + at.x, z: at.z, speed: 4.4, free: Math.min(Math.abs(at.x - place.x), 5) - 0.05 * Math.abs(land.x + at.x - q.x) };
+      });
+      return seats[Number(seats[1].free > seats[0].free)];
+    },
+    seconds: way + seconds,
+    free: true,
+    lands: true,
+    hush: still ? [] : score.hush?.map(([at, long, kind]) => [at + way, long, kind]),
+    quiet: () => sing.quiet(),
+    get goal() {
+      const { x, z } = path(way + seconds);
+      return { x: home.x + x, z: home.z + z };
+    },
+    make(g) {
+      g.position.set(home.x, 0, home.z);
+      kit = workshop(stage, g, {
+        front,
+        hand,
+        voice,
+        toward,
+        // How loud she is right now.
+        loud: () => voice?.level(now - score.before) ?? 0,
+      });
+      show = score.stage(kit);
+      // High in the air she is far from where her model was put together.
+      pet.root.traverse((m) => {
+        if (!m.userData.rig) return;
+        if (m.frustumCulled) culled.push(m);
+        if (m.material.uniforms.dim) halos.push(m.material.uniforms.dim);
+      });
+      for (const m of culled) m.frustumCulled = false;
+      const { legs = [], arms = [], wings = [], ears = [], whisk = [], ...own } = pet.parts;
+      for (const q of [own.body, own.neck, own.tail, own.trail, own.crest, own.jaw, ...[...legs, ...arms, ...wings, ...ears].map((p) => p.leg ?? p.arm ?? p.joint ?? p), ...whisk]) if (q) joints.push([q, q.position.clone(), q.quaternion.clone(), q.scale.clone()]);
+      return ({ held, weight }) => {
+        const s = moment(held);
+        show.light?.(Math.max(0, s), (s < 0 ? 0 : 1) * weight * (still ? ease(held / 0.6) * ease((seconds - held) / 0.5) : 1), s);
+      };
+    },
+    act: (f, held) => {
+      loosen();
+      const s = moment(held),
+        act = s < 0 ? {} : (show.act?.(s) ?? {});
+      if (long) act.look = (act.look ?? 0) - turned * (1 - Math.cos(pet.root.rotation.y)) + turned * (1 - Math.cos(front));
+      return act;
+    },
+    seat(held) {
+      const { x, z } = path(held);
+      return [home.x + x - start.x, 0, home.z + z - start.z];
+    },
+    leads(held) {
+      now = held - way;
+      if (still) return { altitude: 0, inside: false };
+      const q = path(held),
+        a = path(Math.max(0, held - 0.05)),
+        b = path(Math.min(way + seconds, held + 0.05)),
+        [dx, dz] = [b.x - a.x, b.z - a.z],
+        speed = Math.hypot(dx, dz) / 0.1;
+      if (q.heading !== undefined) near(q.heading);
+      else if (q.along) speed > 0.35 && near(toward(dx, dz));
+      else near(front);
+      resting = q.rest && { rest: q.rest, weight: q.deep ?? 1 };
+      return {
+        altitude: Math.max(0, q.y),
+        heading,
+        inside: false,
+        fly: !!q.fly,
+        walk: q.walk ?? (q.along ? clamp(speed / 3.6, 0, 1) : 0),
+        air: q.air ?? 0,
+        free: q.free ?? !!q.along,
+        level: q.level,
+        ...resting,
+      };
+    },
+    // Woken in the middle of it, she does not jump up.
+    leaves: (weight) => resting && { rest: resting.rest, weight: resting.weight * weight },
+    during({ held }) {
+      if (voice) {
+        if (!said && held - way >= score.before) said = sing.sing(pet.kind) || true;
+        return;
+      }
+      const tune = still ? [[0.3, 0, 1.4, 0.4], [0.5, 4, 1.4, 0.4], [0.7, 7, 1.6, 0.5]] : (show.tune ?? score.tune ?? []),
+        at = still ? 0 : way;
+      while (sung < tune.length && tune[sung][0] + at <= held) {
+        const [, tone, long, loud] = tune[sung++];
+        sing.chime(tone, long, loud);
+      }
+      show.during?.(held - at);
+    },
+    dress(_, held, weight) {
+      show.dress?.(Math.max(0, moment(held)), weight * (moment(held) < 0 ? 0 : 1));
+      const back = clamp(0.5 - 0.9 * Math.cos(pet.root.rotation.y + pet.parts.body.rotation.y), 0, 1);
+      for (const dim of halos) dim.value = back;
+    },
+    view(held, aspect) {
+      const s = moment(held),
+        { x: px, y: py, z: pz } = path(held),
+        q = { x: px, y: 1.95 + py * 0.8, z: pz, wide: 8.4, high: 8, tilt: 0.36, yaw: 0, ...(s >= 0 && !still && show.view?.(s)) },
+        k = ease(held / 0.9) * ease((way + seconds - held + 0.1) / 0.8);
+      return { x: home.x + q.x, y: q.y, z: home.z + q.z, w: Math.max(q.wide, q.high * aspect), k, yaw: q.yaw, tilt: q.tilt, back: 0, cut: false };
+    },
+    over() {
+      if (over) return;
+      over = true;
+      loosen();
+      for (const dim of halos.splice(0)) dim.value = 0;
+      for (const m of culled.splice(0)) m.frustumCulled = true;
+      kit?.free();
+    },
+  };
+  return spell;
+}
+
+// `stage` is what the game lends (play.js), `learned` answers with the stages of
+// all that the companion in the lead can do.
+export function createSpells(stage, learned) {
+  const scores = {},
+    sing = singer(stage.note),
+    unprime = primeLight(stage.renderer, stage.camera);
+  let running = null,
+    wanted = 0;
+  const fan = createFan({ choose: cast });
+  // Fetched once; asked again if the connection was gone.
+  async function open(kind) {
+    if (!scores[kind]) scores[kind] = (await books[kind]()).scores;
+    return scores[kind];
+  }
+  async function cast(n) {
+    const turn = ++wanted,
+      { pet } = stage,
+      mine = () => turn === wanted && stage.pet === pet && stage.free();
+    if (!learned().includes(n)) return;
+    // Out of the house or off the bridge first, on her own feet.
+    if (!stage.outside()) return stage.out(() => stage.pet === pet && cast(n));
+    let score;
+    try {
+      score = (await open(pet.kind))[n];
+      if (score.voice) await sing.load(pet.kind);
+    } catch {
+      if (mine()) stage.say('אין חיבור כרגע. אפשר לנסות שוב');
+      return;
+    }
+    if (!mine() || !stage.outside()) return;
+    running = compose(score, stage, sing);
+    stage.perform(running);
+  }
+  return {
+    toggle() {
+      if (fan.open) return fan.close();
+      const list = learned().map((n) => ({ stage: n, name: abilityName(stage.player, n), d: sign(stage.player, n) }));
+      if (!list.length) return;
+      fan.show(list, stage.player);
+      // Both are most likely wanted next.
+      open(stage.pet.kind).catch(() => {});
+      sing.load(stage.pet.kind);
+    },
+    get open() {
+      return fan.open;
+    },
+    close() {
+      wanted++;
+      fan.close();
+    },
+    // What the camera should look at, or nothing.
+    view(aspect) {
+      const held = stage.held(running);
+      return held < 0 ? undefined : running.view(held, aspect);
+    },
+    drop() {
+      wanted++;
+      running?.over();
+      running = null;
+      fan.drop();
+      unprime();
+    },
+  };
+}

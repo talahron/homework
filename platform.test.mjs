@@ -89,8 +89,12 @@ test('no public asset contains a link digest; pages load no inline or external s
 
 test('the game page asks for exactly the modules that the game imports, all at once', () => {
   // Everything about voices and soap bubbles waits until it is needed: only the
-  // station knows of it, and asks for it in the middle of the game.
-  const later = 'public/game/bubbles.js',
+  // station knows of it, and asks for it in the middle of the game. So it is
+  // with the magic of Chapter Three, which only the wand knows of.
+  const later = {
+      'public/game/bubbles.js': ['public/game/bubbles.js', 'public/game/soap.js', 'public/game/voice-rules.js', 'public/game/voice.js'],
+      'public/game/spells.js': ['public/abilities.js', ...['fan', 'lightwork', 'spells-cat', 'spells-dragon', 'spells-phoenix', 'spells-rabbit', 'spells', 'voices'].map((name) => 'public/game/' + name + '.js')],
+    },
     asks = [];
   const follow = (path, found = new Set()) => {
     if (found.has(path)) return found;
@@ -99,14 +103,14 @@ test('the game page asks for exactly the modules that the game imports, all at o
     const text = readFileSync(new URL(path, 'file:///x/').pathname.replace('/x/', ''), 'utf8');
     for (const [, a, b] of text.matchAll(/^import[^;]*?from '([^']+)'|\bimport\('([^']+)'\)/gms)) {
       const next = new URL(a ?? b, 'file:///x/' + path).pathname.replace('/x/', '');
-      if (next === later) asks.push([path, !!b]);
+      if (later[next]) asks.push([path, !!b]);
       else follow(next, found);
     }
     return found;
   };
   const found = follow('public/game/main.js');
-  assert.deepEqual(asks, [['public/game/blower.js', true]]);
-  assert.deepEqual([...follow(later)].filter((path) => !found.has(path)).sort(), ['public/game/bubbles.js', 'public/game/soap.js', 'public/game/voice-rules.js', 'public/game/voice.js']);
+  assert.deepEqual(asks, [['public/game/blower.js', true], ['public/game/wand.js', true]]);
+  for (const [entry, all] of Object.entries(later)) assert.deepEqual([...follow(entry)].filter((path) => !found.has(path)).sort(), all);
   const html = readFileSync('public/game/index.html', 'utf8'),
     ahead = [...html.matchAll(/<link rel="modulepreload" href="([^"]+)"/g)].map(([, href]) => new URL(href, 'file:///x/public/game/').pathname.replace('/x/', ''));
   assert.equal(new Set(ahead).size, ahead.length, 'a module is listed twice');

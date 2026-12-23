@@ -175,8 +175,9 @@ export function activities(scene, pet, reduced, { space = false, camera, play = 
     mouth = vec(0, 0, 0),
     crown = vec(0, 0, 0);
   let active = null;
-  // Ends the activity. Someone who gets off a boat in the middle of the water
-  // stays there, so the answer is where she is now.
+  // Ends the activity. Someone who gets off a boat in the middle of the water,
+  // or out of a show high above the garden, stays there, so the answer is where
+  // she is now.
   function stop(t) {
     if (!active || active.end <= t) return null;
     const { routine, spot, start, point } = active,
@@ -189,18 +190,21 @@ export function activities(scene, pet, reduced, { space = false, camera, play = 
     return ride && { x: point.x + ride[0], z: point.z + ride[2] };
   }
   function launch(kind, spot, point, t, about = {}) {
-    const routine = routines[kind];
+    // A show of Chapter Three brings along what it needs (spells.js), and it is
+    // given back when it is over. Everything else is kept for the next time.
+    const routine = about.show ?? routines[kind];
     active?.quiet?.();
     if (active?.effect) active.effect.g.visible = false;
     if (active) release();
     about = { space, ...about };
     const key = routine ? [kind, about.space, about.pick, about.food].join() : kind + (spot.color || '') + (spot.bloom || ''),
       make = routine ? routine.make : makers[kind];
-    if (make && !cache.has(key)) {
+    let effect = cache.get(key);
+    if (make && !effect) {
       const g = group(routine?.lens ? camera : scene, 0, 0, 0, !!routine);
-      cache.set(key, { g, display: routine ? routine.make(g, about) : make(g, spot.color, spot.bloom) });
+      effect = { g, display: routine ? routine.make(g, about) : make(g, spot.color, spot.bloom) };
+      if (!about.show) cache.set(key, effect);
     }
-    const effect = cache.get(key);
     if (effect) effect.g.visible = true;
     const song = routine?.song ?? [];
     active = {
@@ -215,6 +219,7 @@ export function activities(scene, pet, reduced, { space = false, camera, play = 
       song: typeof song === 'function' ? song(spot) : song,
       sung: 0,
       hushed: 0,
+      quiet: routine?.quiet,
     };
   }
   function begin(spot, land, t, about) {
@@ -234,10 +239,11 @@ export function activities(scene, pet, reduced, { space = false, camera, play = 
   // A gesture or a picnic needs no object: only the place where she stands.
   const perform = (kind, point, t, about) => launch(kind, { id: '', kind, height: 0, last: t }, point, t, about);
   function release() {
-    const { spot, effect, routine } = active;
+    const { spot, effect, routine, about } = active;
     if (effect) effect.g.visible = false;
     if (routine) spot.busy = spot.riding = spot.afloat = false;
     active = null;
+    about.show?.over(effect.g);
   }
   function pose(t) {
     if (!active) return {};
@@ -288,9 +294,14 @@ export function activities(scene, pet, reduced, { space = false, camera, play = 
       const wind = routine.hush?.[active.hushed];
       if (wind && wind[0] <= held) {
         active.hushed++;
-        active.quiet = hush(wind[2] ?? 'water', wind[1]);
+        const before = routine.quiet,
+          still = hush(wind[2] ?? 'water', wind[1]);
+        active.quiet = () => {
+          before?.();
+          still?.();
+        };
       }
-      routine.during?.({ f, pick: about.pick, wear });
+      routine.during?.({ f, held, pick: about.pick, wear });
     }
     return {
       weight,
@@ -307,6 +318,10 @@ export function activities(scene, pet, reduced, { space = false, camera, play = 
       mirror: !!(spot.mirror ?? routine.mirror) && t < end,
       view: routine.view,
       lens: routine.lens ? weight * routine.lens(held) : 0,
+      // Where a show leads her through the air, and how it moves what no other
+      // activity moves.
+      ...(t < end ? routine.leads?.(held) : routine.leaves?.(weight)),
+      dress: routine.dress && (() => routine.dress(pet, held, weight)),
     };
   }
   function render(pose, { inside = false } = {}) {

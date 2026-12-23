@@ -1,5 +1,5 @@
 import { inventory } from './catalog.js';
-import { almond, calm, coat, gold, lids, sides, skin, smiles } from './anatomy.js';
+import { almond, calm, coat, gape, gold, lids, sides, skin, smiles } from './anatomy.js';
 import { rig } from './rig.js';
 import * as T from './three.js';
 import {
@@ -180,7 +180,14 @@ function dragonFace(head, baby, has, blink) {
     diamond(gem, { c: ['#ffbe4f', '#fff8d0'], glow: 0.5, shine: 1 }, 0, 0, 0.014, k * 0.85, k * 1.3, 0.03);
     if (!baby) halo(gem, '#ffd77a', 0, 0, 0.1, 0.45, 0.2);
   }
-  return happy;
+  // Round the front of the jaw, as wide as a small call opens it.
+  const round = (k) =>
+    [0, 0.3, 0.62, 0.92].map((a) => {
+      const out = [Math.sin(a), 0, Math.cos(a)],
+        hit = find([0, -0.112 - 0.1 * k + (0.096 * k - 0.006) * (a / 0.92) ** 2.4, 0.4], out, true);
+      return hit.point.map((q, j) => q + out[j] * 0.005);
+    });
+  return { happy, lips: baby ? null : gape(round) };
 }
 // One ear: a thin curved shell, open to the front, with a pale rim round a
 // rosy hollow. It is a single painted sheet, so nothing overlaps inside it.
@@ -237,6 +244,8 @@ function catFace(head, baby, has, blink) {
       blaze = clamp(1 - x / (0.035 + clamp(-p[1] + 0.1, 0, 1) * 0.12), 0, 1) * clamp((p[2] - 0.2) * 9, 0, 1) * clamp((0.2 - p[1]) * 5, 0, 1);
     return blend(out, belly, Math.max(pearl, blaze * 0.6));
   };
+  const ears = [],
+    whisk = [];
   const skull = sculpt(
     head,
     baby
@@ -269,8 +278,9 @@ function catFace(head, baby, has, blink) {
   for (const d of sides) {
     almond(head, find, blink, d, { ...eye, ...catEye, iris: baby ? 0.7 : 0.64 });
     // Tall ears turn a little outwards.
-    const ear = group(head, d * 0.205, baby ? 0.26 : 0.255, -0.015);
+    const ear = group(head, d * 0.205, baby ? 0.26 : 0.255, -0.015, true);
     ear.rotation.set(-0.06, d * 0.36, -d * 0.24);
+    ears.push(ear);
     catEar(ear, d, baby ? 0.44 : 0.5, baby ? 0.165 : 0.16);
     for (const [x, l, lean] of [[-0.05, 0.2, 0.02], [0.0, 0.25, 0.035], [0.05, 0.17, 0.05]])
       leaf(ear, { c: ['#ffffff', '#ffeaf6'], glow: 0.3 }, [-d * (0.05 + x), -0.02, 0.0], [-d * (0.02 + x * 0.6 - lean), l, 0.045], 0.02, { steps: 5, shape: 0.8, bow: [0, 0, 0.03] });
@@ -278,11 +288,14 @@ function catFace(head, baby, has, blink) {
     if (!baby)
       for (const [y, l, drop] of [[-0.06, 0.15, 0.07], [-0.125, 0.12, 0.095]])
         leaf(head, { c: [body, tones.light] }, [d * 0.225, y, 0.03], [d * (0.265 + l), y - drop, -0.05], 0.05, { steps: 5, shape: 0.75, bow: [0, -0.02, 0.02], face: [d * 0.5, 0, 0.87] });
-    // Fine whiskers curve down from the muzzle.
+    // Fine whiskers curve down from the muzzle, and turn about it.
+    const root = [d * 0.085, -0.12, 0.3],
+      brush = group(group(head, ...root, true), ...root.map((v) => -v));
+    whisk.push(brush.parent);
     for (let i = 0; i < 3; i++) {
       const y = -0.105 - i * 0.024,
         from = on(d * (0.085 + i * 0.004), y, -0.004);
-      sweep(head, lit('#ffffff', 0.8), [from, [d * 0.25, y + 0.035 - i * 0.022, from[2] + 0.03], [d * (0.46 - i * 0.03), y + 0.02 - i * 0.055, from[2] - 0.07]], [0.0045, 0.004, 0.001], 4, 4);
+      sweep(brush, lit('#ffffff', 0.8), [from, [d * 0.25, y + 0.035 - i * 0.022, from[2] + 0.03], [d * (0.46 - i * 0.03), y + 0.02 - i * 0.055, from[2] - 0.07]], [0.0045, 0.004, 0.001], 4, 4);
       oval(head, lit('#b9a6dc', 0.5), ...on(d * (0.05 + i * 0.018), -0.115 - (i % 2) * 0.022, 0.0005), 0.0055, 0.0055, 0.004, 6);
     }
     // One side of a small, closed smile.
@@ -303,7 +316,8 @@ function catFace(head, baby, has, blink) {
     diamond(gem, { c: ['#ffbe4f', '#fff8d0'], glow: 0.5, shine: 1 }, 0, 0, 0.013, k * 0.85, k * 1.3, 0.028);
     if (!baby) halo(gem, '#ffd77a', 0, 0, 0.1, 0.4, 0.2);
   }
-  return happy;
+  const lips = baby ? null : gape((k) => [[0, -0.143, -0.093], [0.02, -0.163, -0.069], [0.049, -0.168, -0.044], [0.074, -0.155, -0.003]].map(([x, y, low]) => on(x, y + low * k, 0.004)));
+  return { happy, ears, whisk, lips };
 }
 // Seated upright: folded haunches, a slim waist and a long neck.
 const seat = (c, k) => [
@@ -456,7 +470,7 @@ export function createCreature(parent, student, progress) {
     head = group(body, 0, 0, 0, true);
   const shade = group(root, 0, 0, 0, true),
     shadowMesh = shadow(shade, 0, 0, adult ? 1.75 : 1.2, 0.8);
-  let happy = null;
+  let face = null;
   const blink = [],
     legs = [];
   let tail,
@@ -655,7 +669,7 @@ export function createCreature(parent, student, progress) {
       head.position.set(0, 1.47, 0.115);
       head.scale.setScalar(1.04);
     }
-    happy = (cat ? catFace : dragonFace)(head, baby, has, blink);
+    face = (cat ? catFace : dragonFace)(head, baby, has, blink);
     if (has('collar') || has('catFinery')) {
       const x = adult ? -0.6 : 0,
         y = adult ? 1.235 : 1.19,
@@ -799,7 +813,7 @@ export function createCreature(parent, student, progress) {
       }
     }
     if (act) perform(act, t, scale, sleep);
-    lids(blink, happy, t, sleep, act?.joy ?? 0);
+    lids(blink, face?.happy, t, sleep, act?.joy ?? 0);
     shadowMesh.material.opacity = (0.5 * (1 - sit) * (1 - swim)) / (1 + altitude + hop);
     shade.scale.setScalar(scale);
     // Undo the turn of the root, lean along the bridge, and clear its inlays.
@@ -850,6 +864,8 @@ export function createCreature(parent, student, progress) {
     root,
     update,
     mouth,
+    // What a show of Chapter Three may move by itself, on top of the above.
+    parts: { ...face, body, neck: neckJoint, tail, legs, wings: joints, size },
     head: has('egg') ? body : head,
     kind: cat ? 'cat' : 'dragon',
     canFly: has('fans') || has('sails'),

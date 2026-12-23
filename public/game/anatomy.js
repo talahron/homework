@@ -181,6 +181,14 @@ export function closed(head, find, eye, bend) {
   g.visible = false;
   return g;
 }
+// Where the lips lie when a mouth opens for a voice (lightwork.js): three lines
+// over the skin, from the smile (k = 0) down to where the lower lip ends (1).
+// `line(k)` lists one half of each, from the middle outwards.
+export const gape = (line) =>
+  [0, 0.5, 1].map((k) => {
+    const half = line(k);
+    return [...half.slice(1).map(([x, y, z]) => [-x, y, z]).reverse(), ...half];
+  });
 // A long soft plume: a ribbon that follows a curve, with a raised quill and
 // a width of its own at every step. Seen from both sides.
 export function plume(g, c, points, width, { face = [0, 0, 1], steps = 14, cup = 0.16, single = false } = {}) {

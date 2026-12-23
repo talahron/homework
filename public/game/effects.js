@@ -25,7 +25,8 @@ export function running(spot, t, seconds) {
   return age / seconds;
 }
 
-function quads(points, extra) {
+// One square for each point { x, y, z, c }, and four numbers of its own.
+export function quads(points, extra) {
   const n = points.length,
     pos = new Float32Array(n * 12),
     at = new Float32Array(n * 12),
@@ -205,7 +206,7 @@ export function morph(parent, build, name) {
 // ---- Shared particles ----------------------------------------------------
 // Drops, bubbles, steam, sparks, hearts and notes are one small program with
 // different numbers, so a new activity never compiles a new shader.
-const shapes = { star: 0, soft: 1, drop: 2, bubble: 3, heart: 4, note: 5 };
+const shapes = { star: 0, soft: 1, drop: 2, bubble: 3, heart: 4, note: 5, leaf: 6 };
 const sprayVertex = `
 attribute vec3 at;
 attribute vec3 tone;
@@ -226,6 +227,12 @@ void main() {
   vec4 p = modelViewMatrix * vec4(c, 1.0);
   vec2 q = position.xy * trait.y * mix(grow.x, grow.y, u) * length(modelMatrix[0].xyz);
   if (abs(grow.z - 2.0) < 0.1) q.x *= 0.55;
+  // Leaves turn over and round while they fly.
+  if (grow.z > 5.5) {
+    float b = a + u * 7.0;
+    q.x *= 0.25 + 0.75 * abs(cos(u * 9.0 + a * 3.0));
+    q = vec2(q.x * cos(b) - q.y * sin(b), q.x * sin(b) + q.y * cos(b));
+  }
   p.xy += q;
   gl_Position = projectionMatrix * p;
 }`;
@@ -255,6 +262,10 @@ void main() {
     float x = abs(vP.x) * 1.12, y = vP.y * 1.1 + 0.12 - 0.72 * sqrt(x);
     a = smoothstep(0.62, 0.5, x * x + y * y);
     c = mix(c, vec3(1.0), 0.55 * smoothstep(0.3, 0.05, length(vP - vec2(-0.36, 0.34))));
+  } else if (k > 5.5) {
+    float w = 0.5 * (1.0 - vP.y * vP.y) * (1.0 + 0.35 * vP.y);
+    a = smoothstep(0.0, 0.07, w - abs(vP.x));
+    c = mix(c, vec3(1.0), 0.3 * smoothstep(0.1, 0.02, abs(vP.x)) + 0.25 * smoothstep(-0.2, 1.0, vP.y));
   } else {
     a = smoothstep(0.36, 0.29, length((vP - vec2(-0.2, -0.55)) * vec2(0.8, 1.0)));
     a = max(a, step(abs(vP.x - 0.08), 0.065) * step(-0.55, vP.y) * step(vP.y, 0.82));

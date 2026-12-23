@@ -288,8 +288,9 @@ test('new presents join the shared draw calls, and nothing of the old ones is le
 test('only short shaders of our own are ever compiled', () => {
   // The vendored engine comes without the shader texts of its own materials
   // (scripts/game/vendor.mjs), so nothing may ask for them.
-  // The soap bubble's own shader is asked for by bubbles.js, when it arrives.
-  const used = ['shape', 'garden', 'effects', 'scenery', 'soap'];
+  // The soap bubble's own shader is asked for by bubbles.js, when it arrives,
+  // and the light of the magic wand by spells.js, together with its menu.
+  const used = ['shape', 'garden', 'effects', 'scenery', 'soap', 'lightwork'];
   for (const name of readdirSync('public/game')) {
     if (!name.endsWith('.js') || name === 'three.js') continue;
     const text = readFileSync('public/game/' + name, 'utf8');

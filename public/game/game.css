@@ -196,6 +196,38 @@ svg.icon {
   box-shadow: 0 3px 11px #23194955;
   pointer-events: none;
 }
+/* The magic wand of a companion who has learned something, above the stick. */
+#wand {
+  position: absolute;
+  left: max(var(--pad), env(safe-area-inset-left));
+  bottom: calc(max(var(--pad), env(safe-area-inset-bottom)) + var(--b) * 2.25 + 13px);
+  width: calc(var(--b) * 1.24);
+  height: calc(var(--b) * 1.24);
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid #ffe9b0b8;
+  background: linear-gradient(140deg, #8a63d8e6, #4a3a9ce6);
+  color: #ffeebd;
+}
+#wand svg {
+  width: calc(var(--b) * 0.68);
+  height: calc(var(--b) * 0.68);
+}
+/* It waits for its book, or has something new in it. */
+#wand.busy svg {
+  animation: twinkle 0.9s ease-in-out infinite alternate;
+}
+#wand.new {
+  box-shadow:
+    0 0 0 3px #ffe28a66,
+    0 0 16px #ffe08acc;
+}
+@keyframes twinkle {
+  to {
+    opacity: 0.35;
+    transform: scale(0.82) rotate(-14deg);
+  }
+}
 /* Two companions: tap the other one to play with her, tap this one for her
    own little show. */
 #pets {
