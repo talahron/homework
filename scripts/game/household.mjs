@@ -79,7 +79,7 @@ export async function household(stages) {
     });
     await page.goto(host + '/game/#key=' + keys[student]);
     await page.waitForSelector('canvas[data-area=' + student + ']');
-    // The first pictures and, one frame after another, the two portraits.
+    // The first pictures.
     await frames(page, 6);
     await painting(page, !quick);
     const photo = (path) => photograph(page, { path }, !quick);
@@ -135,7 +135,7 @@ export async function household(stages) {
       await painting(page, true);
       await page.evaluate(() => window.dispatchEvent(new Event('online')));
       await answer;
-      // Long enough for a new model and, one frame after another, the portraits.
+      // Long enough for a new model.
       await page.waitForTimeout(250);
       await frames(page, 6);
       await painting(page, !quick);

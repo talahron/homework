@@ -77,7 +77,12 @@ async function arrival() {
   await grow(1);
   await page.waitForSelector('#pets:visible');
   assert.match((await page.state()).toast, /נולדה/);
-  const faces = [await tones(page, '#pet0'), await tones(page, '#pet1')];
+  // The pictures follow one at a time, within a few frames.
+  let faces;
+  for (let i = 0; i < 40; i++) {
+    faces = [await tones(page, '#pet0'), await tones(page, '#pet1')];
+    if (faces.every((f) => f.tones > 25)) break;
+  }
   assert(faces.every((f) => f.tones > 25) && faces[0].sum !== faces[1].sum, 'two different portraits ' + JSON.stringify(faces));
   await page.photo(out + '/family-hatched.png');
   const before = await page.state();
