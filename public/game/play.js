@@ -7,7 +7,6 @@ import { activities as createActivities, choice, samePlace } from './activities.
 import { aside, callNames, companion, createSecond, eggSpot, facing, friendSpot, gap, hatched, hostess, pairs, tend, visitors, waiting, wear } from './companions.js';
 import { motion, wake } from './effects.js';
 import { ease as smooth, signature } from './gestures.js';
-import { portraits } from './portraits.js';
 import { primer } from './primer.js';
 import { backstage } from './rig.js';
 import { tray } from './props.js';
@@ -49,7 +48,8 @@ const words = {
 const leaving = { swim: 'לצאת', sleep: 'לקום', sit: 'לקום', raft: 'למים!', swing: 'לרדת', scope: 'לחזור' };
 const plain = ['swim', 'sit', 'sleep', 'drink', 'water', 'pick'];
 
-export function createGame(sendGift) {
+// `picture` gives the address of a small drawing: `dragon`, `phoenix-12` …
+export function createGame(sendGift, picture = (name) => './faces/' + name + '.svg') {
   const canvas = document.querySelector('canvas');
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'low-power' });
   const camera = new T.OrthographicCamera(-10, 10, 6, -6, 0.1, 400);
@@ -68,7 +68,6 @@ export function createGame(sendGift) {
   // The boards of the bridge are touched where they are, not where they are drawn.
   ray.layers.enable(backstage);
   const note = sound();
-  const picture = portraits(renderer);
   motion.reduced = reduced;
   const gifts = giftsLayer(sendGift, toast, note, reduced);
   let giftButton = null;
@@ -92,9 +91,7 @@ export function createGame(sendGift) {
     carry,
     trail,
     facing = 1,
-    faded = false,
-    // Whose portrait is waiting to be drawn, and how many frames were shown.
-    unseen = [],
+    // How many frames were shown.
     shown = 0,
     used = null,
     turns = 0;
@@ -239,6 +236,7 @@ export function createGame(sendGift) {
     facing = 1;
     carry = tray(scene, data.player === 'beginner');
     meet(data.islands[data.player].math);
+    faces();
     if (fresh) {
       area = data.player;
       const ids = islands[area].ids;
@@ -266,7 +264,7 @@ export function createGame(sendGift) {
       camera,
       play: note,
       hush: note.hush,
-      wear: (kind) => wear(crew[lead], kind, data.player === 'beginner') && (faded = true),
+      wear: (kind) => wear(crew[lead], kind, data.player === 'beginner'),
       // A dish that is ready goes along to the table.
       finish(active) {
         const { carry: dish } = active.routine.next?.(active.about) ?? {};
@@ -296,7 +294,6 @@ export function createGame(sendGift) {
       requestAnimationFrame(frame);
     }
     update(0);
-    faces();
     renderer.render(scene, camera);
   }
   // The second companion arrives with math 11 and grows with it. Only her own
@@ -315,44 +312,23 @@ export function createGame(sendGift) {
         activities.setPet(pet);
       }
     }
-    faded = true;
   }
   const friend = () => crew[1 - lead];
-  // The two buttons with their portraits, named again after she has grown or
-  // dressed up. The pictures follow one at a time: each makes the page wait for
-  // the graphics chip, and the first look at the world should not.
-  function faces() {
-    faded = false;
-    unseen = playable() ? [0, 1] : [];
-    $('pets').hidden = !playable();
-    for (const i of unseen) {
-      const { pet } = crew[i],
-        b = $('pet' + i);
-      b.title = callNames[pet.kind] + ' · ' + signature(pet.stage ?? 14).label;
-      b.setAttribute('aria-label', callNames[pet.kind]);
-    }
-  }
-  function portrait(i) {
-    const b = $('pet' + i);
-    let face = b.firstElementChild;
-    if (!face) {
-      face = document.createElement('canvas');
-      face.width = face.height = 128;
-      face.setAttribute('aria-hidden', 'true');
-      b.append(face);
-    }
-    picture(crew[i].pet, face, data.player === 'beginner' ? '#4a3f96' : '#5f86c4');
-  }
-  // One picture in a frame. Somebody who is just turning round or waving is
-  // taken once she has finished, unless her button is still empty.
-  function snapshot() {
-    const busy = (i) => !!crew[i].gesture,
-      i = unseen.find((i) => !busy(i) || !$('pet' + i).firstElementChild);
-    if (i === undefined) return;
-    portrait(i);
-    if (!busy(i)) unseen = unseen.filter((k) => k !== i);
-  }
   const playable = () => crew.length > 1 && !crew[1].pet.egg;
+  // The two buttons that change companions. Each shows how the homework page
+  // draws her at the stage she has reached: a ready picture, not a new one.
+  function faces() {
+    $('pets').hidden = !playable();
+    if (!playable()) return;
+    crew.forEach(({ pet: { kind, stage } }, i) => {
+      const b = $('pet' + i),
+        image = b.firstElementChild,
+        source = picture(stage ? kind + '-' + stage : kind);
+      b.title = callNames[kind] + ' · ' + signature(stage ?? 14).label;
+      b.setAttribute('aria-label', callNames[kind]);
+      if (image.getAttribute('src') !== source) image.src = source;
+    });
+  }
   const shapes = {};
   function grounds() {
     for (const id of Object.keys(islands)) shapes[id] = islands[id].shape;
@@ -1230,11 +1206,8 @@ export function createGame(sendGift) {
     last = now;
     t += dt;
     update(dt);
-    if (faded && !activities.current(t)) faces();
-    // Not in the very first frames, and never in the middle of an activity.
-    if (++shown > 2 && !activities.current(t)) snapshot();
     // Quiet moments to get ready for what may come.
-    if (shown === 30) prime('family');
+    if (++shown === 30) prime('family');
     if (shown === 45) prime('play');
     renderer.render(scene, camera);
   }
@@ -1288,7 +1261,6 @@ export function createGame(sendGift) {
         release(first.pet.root);
         first.pet = createCreature(scene, own, next.islands[own]);
         wear(first, first.wears, own === 'beginner');
-        faded = true;
         if (!lead) {
           pet = first.pet;
           activities.setPet(pet);
@@ -1296,6 +1268,7 @@ export function createGame(sendGift) {
       }
       if (before !== now && now > CHAPTER_ONE_STAGES) {
         meet(now);
+        faces();
         if (before < hatched && now >= hatched) {
           // The shell opens: a small celebration, and a word about the switch.
           burst(crew[1].p.x, 1, crew[1].p.z);

@@ -34,7 +34,7 @@ canvas:active {
   cursor: grabbing;
 }
 /* Nothing has been drawn yet: show the evening behind it, not a black canvas. */
-body > canvas:not([data-area]) {
+canvas:not([data-area]) {
   visibility: hidden;
 }
 main {
@@ -205,12 +205,10 @@ svg.icon {
   background: #4a3f96;
   filter: saturate(0.82) brightness(0.9);
 }
-#pets canvas {
-  position: static;
+#pets img {
   width: 100%;
   height: 100%;
   border-radius: 50%;
-  cursor: inherit;
   pointer-events: none;
 }
 #pets button[aria-pressed='true'] {

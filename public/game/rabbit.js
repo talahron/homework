@@ -1,5 +1,5 @@
 import * as T from './three.js';
-import { almond, awake, balance, calm, coat, gold, lids, ovum, plume, sides, skin, smiles, trailing } from './anatomy.js';
+import { almond, balance, calm, coat, gold, lids, ovum, plume, sides, skin, smiles, trailing } from './anatomy.js';
 import { rig } from './rig.js';
 import { batch, blend, clamp, diamond, group, halo, leaf, lit, oval, paint, pi, relief, ring, sculpt, shadow, spark, sweep, tau, thin, vec } from './shape.js';
 
@@ -632,7 +632,6 @@ export function createRabbit(parent, stage) {
   return {
     root,
     update,
-    wake: () => awake(blink, happy),
     mouth,
     head: head ?? body,
     train: trail,

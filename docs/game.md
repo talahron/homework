@@ -90,6 +90,7 @@ node --test *.test.mjs
 npm ci --prefix scripts/game --ignore-scripts --no-audit --no-fund
 node scripts/game/vendor.mjs
 node scripts/game/matrix.mjs
+node scripts/game/faces.mjs
 node scripts/game/preview.mjs game-preview.html
 CHROMIUM=/path/to/chromium node scripts/game/browser.mjs review
 CHROMIUM=/path/to/chromium node scripts/game/family.mjs review
@@ -113,7 +114,7 @@ The browser harness listens only on loopback and uses a new in-memory SQLite dat
 | Shaders | Every program compiles and links without a message, nothing is drawn with a program that was not asked for in advance, and none is linked while playing |
 | 66 comparison pairs | Stages 0–20 together plus twelve asymmetric cases per child, using the same standalone controls |
 | Every new thing | The tour walks to each object of stages 11–20 in the real page, uses it with the action button, sees it work and end, and leaves half-way; no writes, no messages in the console |
-| Two companions | Arrival, hatching, portraits as they appear on the screen, switching by portrait and key, playing together, celebration, a present in flight while switching, unlocks while playing, the egg, visits, the buttons on eight screens and reduced motion |
+| Two companions | Arrival, hatching, the picture of every stage as it appears on her button, switching by button and key, playing together, celebration, a present in flight while switching, unlocks while playing, the egg, visits, the buttons on eight screens and reduced motion |
 | Movement and bridge | Walkable area, unchanged outdoor speed, edge probes, both seams, no movement on open, pause, rail limits, keyboard and touch round trips, taps on the offline file |
 | Contextual actions | Stage gates, stale targets, repeated use, effect sizes, keyboard and touch cancellation, drink, read, sit, nap, pick, water, swim and opening the bridge while asleep |
 | Gifts | Token and stage checks, conditional races, loss of a write reply, delivery with the other profile closed, pickup, reload, relocation, stale snapshots, bridge continuity and standalone crystal transfer |

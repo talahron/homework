@@ -20,8 +20,13 @@ const browser = await chromium.launch({
 });
 const reads = (page) => page.asked.filter((r) => r !== 'GET /api/world?game=1');
 const visible = (page, id) => page.isVisible('#' + id);
-// What is really on the screen in the middle of a button. A canvas can hold a
-// fine picture that a style rule hides.
+// The drawings on the two buttons, once both have arrived.
+async function pictures(page) {
+  await page.waitForFunction(() => [...document.querySelectorAll('#pets img')].every((i) => i.complete && i.naturalWidth));
+  return page.$$eval('#pets img', (all) => all.map((i) => i.src.split('/game/faces/')[1]));
+}
+// What is really on the screen in the middle of a button. A fine picture can
+// still be hidden by a style rule.
 async function tones(page, selector) {
   const shot = await page.locator(selector).screenshot();
   return page.evaluate(async (shot) => {
@@ -59,7 +64,7 @@ async function arrival() {
     await home.award('advanced', { math: n });
     await page.refresh();
   };
-  assert(!(await visible(page, 'pets')), 'one friend needs no portraits');
+  assert(!(await visible(page, 'pets')), 'one friend needs no buttons');
   const start = await page.state();
   await grow(1);
   // An egg is not somebody to play with yet, but it answers a hand.
@@ -77,13 +82,9 @@ async function arrival() {
   await grow(1);
   await page.waitForSelector('#pets:visible');
   assert.match((await page.state()).toast, /נולדה/);
-  // The pictures follow one at a time, within a few frames.
-  let faces;
-  for (let i = 0; i < 40; i++) {
-    faces = [await tones(page, '#pet0'), await tones(page, '#pet1')];
-    if (faces.every((f) => f.tones > 25)) break;
-  }
-  assert(faces.every((f) => f.tones > 25) && faces[0].sum !== faces[1].sum, 'two different portraits ' + JSON.stringify(faces));
+  assert.deepEqual(await pictures(page), ['dragon.svg', 'phoenix-12.svg']);
+  const faces = [await tones(page, '#pet0'), await tones(page, '#pet1')];
+  assert(faces.every((f) => f.tones > 25) && faces[0].sum !== faces[1].sum, 'two different faces ' + JSON.stringify(faces));
   await page.photo(out + '/family-hatched.png');
   const before = await page.state();
   await page.click('#pet1');
@@ -97,6 +98,7 @@ async function arrival() {
     if (n > now) await grow(n - now);
     now = n;
     assert.equal((await page.state()).pet, 'phoenix', 'she stays in the lead while she grows');
+    assert.deepEqual(await pictures(page), ['dragon.svg', 'phoenix-' + n + '.svg']);
     assert.equal(await visible(page, 'flight'), n >= 17, 'flight at ' + n);
     await page.keyboard.press('KeyM');
     await page.waitForFunction((names) => names.includes(document.querySelector('canvas').dataset.activity), signature(n).moves);
@@ -144,7 +146,7 @@ async function arrival() {
   assert.deepEqual(home.gifts(), []);
   await page.close();
   home.close();
-  console.log('Egg, hatching, two portraits, a signature at every stage and play for two passed');
+  console.log('Egg, hatching, two pictures that grow with her, a signature at every stage and play for two passed');
 }
 
 // A present changes hands and lands while the player keeps switching.

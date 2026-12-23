@@ -2,6 +2,7 @@
 // do, and how the two friends live side by side. Real models, synthetic stages.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
 import './canvas-stub.mjs';
 import * as T from './public/game/three.js';
 import { group, release } from './public/game/shape.js';
@@ -11,6 +12,7 @@ import { aside, companion, createSecond, facing, gap, pairs, tend } from './publ
 import { activities } from './public/game/activities.js';
 import { routines } from './public/game/routines.js';
 import { gesture, lasts, signature } from './public/game/gestures.js';
+import { face, names } from './scripts/game/faces.mjs';
 
 const girls = ['advanced', 'beginner'];
 const all = (n) => ({ math: n, english: n, reading: n });
@@ -295,21 +297,22 @@ test('she turns to a friend on the side of her train, and the train goes to the 
     }
 });
 
-test('a portrait is taken with open eyes, and nothing of it stays behind', () => {
-  const pose = (pet) => {
-    const all = [];
-    pet.root.traverse((o) => all.push([o.visible, o.scale.y]));
-    return all;
-  };
-  for (const child of girls)
-    for (const pet of [createCreature(group(), child, all(20)), ...[11, 12, 20].map((n) => createSecond(group(), child, n))])
-      for (const [name, state] of Object.entries({ asleep: { rest: 'sleep' }, laughing: { act: gesture('celebrate', 0.5) } })) {
-        for (let t = 1; t < 3; t += 0.05) pet.update(t, state);
-        const before = pose(pet),
-          back = pet.wake(),
-          woken = pose(pet);
-        assert(woken.filter(([seen, y], i) => seen && y === 1 && (!before[i][0] || before[i][1] < 0.5)).length === (pet.egg ? 0 : 2), [child, pet.kind, name].join(' '));
-        back();
-        assert.deepEqual(pose(pet), before);
-      }
+test('the buttons show every companion as the homework page draws her', () => {
+  const folder = new URL('./public/game/faces/', import.meta.url);
+  // Whoever can be played has a picture, and there is none too many.
+  const needed = girls.flatMap((child) => [
+    createCreature(group(), child, all(20)).kind,
+    ...[12, 13, 14, 15, 16, 17, 18, 19, 20].map((n) => createSecond(group(), child, n)).map(({ kind, stage }) => kind + '-' + stage),
+  ]);
+  assert.deepEqual([...names].sort(), needed.sort());
+  assert.deepEqual(readdirSync(folder).sort(), needed.map((name) => name + '.svg').sort());
+  for (const name of names) {
+    const picture = face(name),
+      ids = [...picture.matchAll(/ id="([^"]*)"/g)].map(([, id]) => id);
+    assert.equal(readFileSync(new URL(name + '.svg', folder), 'utf8'), picture, name + ' was drawn anew: run node scripts/game/faces.mjs');
+    // A picture of its own: its colours are all in it, and nothing else is.
+    assert.equal(new Set(ids).size, ids.length, name);
+    for (const [, id] of picture.matchAll(/url\(#([^)]*)\)/g)) assert(ids.includes(id), name + ' lacks ' + id);
+    assert(!/<(script|style|image|use|foreignObject)|\s(on\w+|style|href|class)=|NaN|undefined/.test(picture), name);
+  }
 });

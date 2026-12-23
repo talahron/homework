@@ -40,11 +40,10 @@ export function companion(pet, x, z) {
 
 // A bow, a hat or a wreath from the vanity. It lives as long as the page does.
 export function wear(who, kind, space) {
-  if (who.wears === kind && who.dressed?.parent === (kind ? who.pet.head : undefined)) return false;
+  if (who.wears === kind && who.dressed?.parent === (kind ? who.pet.head : undefined)) return;
   who.dressed?.removeFromParent();
   who.wears = kind;
   who.dressed = kind && !who.pet.egg ? dress(who.pet, kind, space) : null;
-  return true;
 }
 
 // How far a newer friend turns towards the first one beside her.

@@ -258,18 +258,6 @@ export function lids(blink, happy, t, sleep, joy, offset = 1.31) {
     e.scale.y = (t + offset) % 4.1 < 0.098 ? 0.09 : 1 - 0.942 * sleep;
   }
 }
-// Nobody has her picture taken with her eyes closed. The answer puts them back
-// to where they were.
-export function awake(blink, happy) {
-  const was = [...blink, ...(happy ? [happy] : [])].map((e) => [e, e.visible, e.scale.y]);
-  lids(blink, happy, 1, 0, 0);
-  return () => {
-    for (const [e, visible, y] of was) {
-      e.visible = visible;
-      e.scale.y = y;
-    }
-  };
-}
 // A train of feathers and the light of a comet are flat: seen along the edge
 // they would be a few thin lines. A companion carries hers on the side that
 // shows it, and when she turns round it swings across behind her. `now.across`

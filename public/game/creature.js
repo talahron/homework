@@ -1,5 +1,5 @@
 import { inventory } from './catalog.js';
-import { almond, awake, calm, coat, gold, lids, sides, skin, smiles } from './anatomy.js';
+import { almond, calm, coat, gold, lids, sides, skin, smiles } from './anatomy.js';
 import { rig } from './rig.js';
 import * as T from './three.js';
 import {
@@ -849,7 +849,6 @@ export function createCreature(parent, student, progress) {
   return {
     root,
     update,
-    wake: () => awake(blink, happy),
     mouth,
     head: has('egg') ? body : head,
     kind: cat ? 'cat' : 'dragon',

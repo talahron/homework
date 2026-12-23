@@ -1,5 +1,6 @@
 import { build } from 'esbuild';
 import { readFileSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 const root = new URL('.', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
@@ -12,6 +13,13 @@ const js = await build({
   target: 'es2020',
   write: false,
   legalComments: 'none',
+  // faces.mjs writes files only when it is run by itself.
+  define: { 'import.meta.main': 'false', 'import.meta.url': '""' },
+  // `worlds.js?v=5` and `worlds.js` are one file, and it is needed once.
+  plugins: [{
+    name: 'one copy',
+    setup: ({ onResolve }) => onResolve({ filter: /\?v=\d+$/ }, ({ path, resolveDir }) => ({ path: resolve(resolveDir, path.replace(/\?.*/, '')) })),
+  }],
 });
 const html = read('../../public/game/index.html')
   .replace('<title>שני איים</title>', '<title>שני איים · הדגמה</title>')

@@ -5,6 +5,7 @@ import { VISUAL_STAGE_CAP } from '../../public/progression.js';
 import { children, subjects } from '../../public/game/catalog.js';
 import { createGame } from '../../public/game/play.js';
 import { $ } from '../../public/game/controls.js';
+import { face } from './faces.mjs';
 
 // Only this synthetic file uses a local gift collection. The real game
 // reads both children from the authenticated Worker and stores gifts in D1.
@@ -113,7 +114,8 @@ $('compare').onclick = () => {
   $('compare').setAttribute('aria-pressed', String(!$('source').hidden));
 };
 try {
-  game = createGame(demoGift);
+  // The one file has no pictures beside it, but it holds the drawings.
+  game = createGame(demoGift, (name) => 'data:image/svg+xml,' + encodeURIComponent(face(name)));
   game.set({ ...data, gifts: loadGifts() });
   window.addEventListener('storage', (event) => {
     if (event.key === demoKey) game.setGifts(loadGifts());

@@ -15,7 +15,8 @@ adapted. What appears at each stage, with its action, is listed in the generated
 
 - `phoenix.js` and `rabbit.js` each build ten stages: egg (11), hatchling (12–14), juvenile (15–16), young adult (17–19) and mature (20). Proportions change between these groups, and every stage also adds feathers, fur, markings or light of its own. Both expose the interface of `creature.js`.
 - The rabbit has no wings. Her two ears are the wings: soft ears on the ground, and see-through sails with visible ribs when she glides.
-- `companions.js` runs the two friends of one girl. The two portraits (from math 12), or X on a keyboard, hand the controls and the camera to the other one. Whoever is left behind lands, rests, looks around and joins in when asked. The choice lives in memory only. `portraits.js` takes the pictures from the real models, with eyes open and in a calm moment, and again after she has grown or dressed up.
+- `companions.js` runs the two friends of one girl. The two small pictures (from math 12), or X on a keyboard, hand the controls and the camera to the other one. Whoever is left behind lands, rests, looks around and joins in when asked. The choice lives in memory only.
+- The pictures on these two buttons are the drawings of the homework page at the stage she has reached. `scripts/game/faces.mjs` cuts the face out of the drawing and writes one small SVG per stage to `public/game/faces/`: twenty in all, as the first friend is grown up by then. The game only names the file, and draws nothing for it. Run the script after changing a drawing in `worlds.js` or `worlds-two-friends.js`; `companions.test.mjs` fails until it was run.
 - A present belongs to the girl and not to a companion. Switching never sends, cancels or repeats a request.
 - The egg cannot be played. It stands on ground that was always reserved, glows, and rocks when somebody comes near or touches it.
 - `gestures.js` describes every performance once, in body-neutral channels (head, lean, lift, turn, reach, squash). Each companion maps them to her own anatomy (`calm` in `anatomy.js`), eggs included.
@@ -51,7 +52,7 @@ adapted. What appears at each stage, with its action, is listed in the generated
 
 A phone has to do less for each new thing than it did before, or the second chapter would open twice as slowly as the first. Measurements are in [the last section](#measurements).
 
-- **Opening.** `index.html` names every module (`modulepreload`), so they arrive together and not one after another. `main.js` asks for the snapshot at the same moment. The shaders are requested before the snapshot is there (`primer.js`), and the driver compiles them while the models are built. The two portraits are drawn after the first pictures, one at a time. The sky and the landscape of a world are painted when it first comes into view, and the other island is built when the bridge opens.
+- **Opening.** `index.html` names every module (`modulepreload`), so they arrive together and not one after another. `main.js` asks for the snapshot at the same moment. The shaders are requested before the snapshot is there (`primer.js`), and the driver compiles them while the models are built. The two companion buttons show ready files. The sky and the landscape of a world are painted when it first comes into view, and the other island is built when the bridge opens.
 - **Few programs.** The whole game links 15 shader programs, 9 of them for the first picture. One program draws every painted surface, one draws all pictures and plain colours, one all water. Solid and see-through things share a program. A new material must use one of them or be added to `primer.js`: `browser.mjs` fails when something needs a program that was not asked for, and all page suites fail when one is linked while playing.
 - **Few draw calls.** `batch()` bakes everything that stands still into one mesh, as before. `rig()` (`rig.js`) does the same for what moves: up to 40 parts share one draw call, and their places are handed to the shader right before. Groups are moved, turned, scaled and hidden as if each of them were still on its own. Parts whose points change draw themselves. On the few chips without room for 40 places, everything draws itself.
 - **Little work per frame.** An object's place is worked out again only after it moved. Groups that became empty when they were baked leave the scene. The page is written to only when something changed.
@@ -62,7 +63,7 @@ A phone has to do less for each new thing than it did before, or the second chap
 - The home did not get wider but higher: the ground beside it may hold presents.
 - Bathroom and private bedroom share the third storey. Its floor is as deep as the house and slightly wider than the storeys below, so the furniture up there is a little smaller than downstairs.
 - The laundry basket stands on top of the washing machine, and there is one washstand with two bowls: teeth on the left, paws on the right.
-- Accessories, the switch and the framed picture are not remembered after a reload, as no new writes were allowed.
+- Accessories, the switch and the framed picture are not remembered after a reload, as no new writes were allowed. A bow, a hat or a wreath is seen on the companion herself, not in the small picture on her button.
 
 ## Tests
 
