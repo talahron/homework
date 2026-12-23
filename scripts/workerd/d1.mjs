@@ -83,9 +83,57 @@ test('fresh D1: concurrent first requests migrate once and agree', async (t) => 
   ]);
   assert.deepEqual(results.map((r) => r.status), [200, 200, 200, 200]);
   const { results: version } = await sql('SELECT version FROM app_schema');
-  assert.deepEqual(version, [{ version: 6 }]);
+  assert.deepEqual(version, [{ version: 7 }]);
   const { results: triggers } = await sql("SELECT name FROM sqlite_master WHERE type='trigger' ORDER BY name");
-  assert.equal(triggers.length, 7);
+  assert.equal(triggers.length, 8);
+  const { results: time } = await sql('SELECT student,baseline,bonus,used,since,ends,path FROM game_time ORDER BY student');
+  assert.deepEqual(time, ['advanced', 'beginner'].map((student) => ({ student, baseline: 0, bonus: 0, used: 0, since: null, ends: null, path: 0 })));
+});
+
+test('earned game time on D1: one visit for every tab, exact milliseconds, nothing twice', async (t) => {
+  const { json, send, sql } = await worker(t);
+  await json('parent', 'parent');
+  const at = (seconds) => new Date(Date.parse(clock) + seconds * 1000).toISOString();
+  const award = (subject, seconds, commandId = randomUUID()) =>
+    send('parent', 'parent/manual-progress', { student: 'beginner', subject, commandId }, at(seconds));
+  const look = (seconds) => json('beginner', 'world?game=1', undefined, at(seconds));
+  const night = { left: 0, running: false, sun: 0 };
+  assert.deepEqual(await look(0), { student: 'beginner', time: night });
+  await Promise.all(['math', 'english', 'reading', 'math', 'english'].map((subject) => award(subject, 0)));
+  assert.deepEqual((await look(1)).time, { left: 300000, running: false, sun: 0 });
+  // Ten tabs go in at once.
+  const inside = await Promise.all(Array.from({ length: 10 }, () => json('beginner', 'game/enter', {}, at(2))));
+  for (const { time, progress } of inside) {
+    assert.deepEqual(time, { left: 300000, running: true, sun: 0 });
+    assert.deepEqual(progress, { math: 2, english: 2, reading: 1 });
+  }
+  // The last subject of the second series, sent five times with one command,
+  // while a parent's bonus is sent three times.
+  const id = randomUUID(),
+    bonus = randomUUID();
+  const replies = await Promise.all([
+    ...Array.from({ length: 5 }, () => award('reading', 122, id)),
+    ...Array.from({ length: 3 }, () => send('parent', 'parent/game-time', { student: 'beginner', commandId: bonus }, at(122))),
+    ...Array.from({ length: 3 }, () => send('beginner', 'game/enter', {}, at(122))),
+  ]);
+  assert(replies.every((r) => r.status === 200));
+  assert.equal(replies.slice(5, 8).filter((r) => r.body.applied).length, 1);
+  assert.deepEqual((await look(122)).time, { left: 780000, running: true, sun: 0.4 });
+  const { results } = await sql("SELECT bonus,used,ends-since AS span,typeof(since) AS kind,typeof(ends) AS kinds,typeof(used) AS whole FROM game_time WHERE student='beginner'");
+  assert.deepEqual(results, [{ bonus: 1, used: 3, span: 780000, kind: 'integer', kinds: 'integer', whole: 'integer' }]);
+  assert.equal((await send('beginner', 'parent/game-time', { student: 'beginner', commandId: randomUUID() })).status, 403);
+  // Gifts move until the last moment, and stay where they are after it.
+  await Promise.all(Array.from({ length: 4 }, () => award('reading', 200)));
+  const [gift] = (await json('beginner', 'game/gift', { op: 'make', source: 'crystals' }, at(901.9))).gifts;
+  assert.equal(gift.holder, 'beginner');
+  const put = { op: 'put', id: gift.id, version: gift.version, island: 'advanced', x: 6, z: 1 };
+  const late = await send('beginner', 'game/gift', put, at(902));
+  assert.deepEqual([late.status, late.body], [403, { error: 'asleep', time: night }]);
+  assert.deepEqual(await json('beginner', 'game/enter', {}, at(903)), { student: 'beginner', time: night });
+  assert.deepEqual((await sql('SELECT holder,version FROM game_gifts')).results, [{ holder: 'beginner', version: 1 }]);
+  const dashboard = await json('parent', 'parent', undefined, at(904));
+  assert.deepEqual(dashboard.time, { beginner: night, advanced: night });
+  assert(dashboard.commands.includes(bonus));
 });
 
 test('approval, manual awards and reads use D1 triggers, batches and allowed functions', async (t) => {
@@ -106,6 +154,7 @@ test('approval, manual awards and reads use D1 triggers, batches and allowed fun
   await json('parent', 'parent/manual-progress', { student: 'advanced', subject: 'math', commandId: id });
   await json('parent', 'parent/manual-progress', { student: 'advanced', subject: 'math', commandId: id });
   assert.deepEqual((await json('advanced', 'world')).progress, { math: 2, english: 0, reading: 0 });
+  await json('parent', 'parent/game-time', { student: 'beginner', commandId: randomUUID() });
   assert.deepEqual((await json('beginner', 'world?game=1')).visit, { math: 2, english: 0, reading: 0 });
   const { results } = await sql(`SELECT p.subject, p.earned,
     (SELECT COUNT(*) FROM world_set_approvals s WHERE s.student=p.student AND s.subject=p.subject AND credited=1) AS ledger

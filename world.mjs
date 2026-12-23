@@ -1,7 +1,8 @@
 // Legacy daily rewards remain intact. New rewards are keyed by child, day,
 // set version and subject, so multiple approved sets may grow on one day.
 // Only tiny keys are retained, never answer text.
-import { tables, COMMAND_RETENTION_DAYS } from './schema.mjs';
+import { tables, runBatch, COMMAND_RETENTION_DAYS } from './schema.mjs';
+import { extendVisit } from './game-time.mjs';
 import { VISUAL_STAGE_CAP } from './public/progression.js';
 export const SUBJECTS = {math:'חשבון',english:'אנגלית',reading:'שפה'};
 // The parent table's visual maximum. Raw totals are never capped.
@@ -19,7 +20,8 @@ export async function prunePast(db, day) {
   const {results}=await db.prepare('SELECT student,day,version,submitted,score,details FROM daily WHERE day < ? AND details IS NOT NULL').bind(day).all();
   for(const row of results)await finishReview(db,row.student,row.day,day,row.version,true);
   // Idempotency keys only need to outlive a retry, not the family history.
-  await db.prepare("DELETE FROM parent_commands WHERE day < date(?, ?)").bind(day,'-'+COMMAND_RETENTION_DAYS+' days').run();
+  for(const keys of ['parent_commands','game_bonus'])
+    await db.prepare('DELETE FROM '+keys+' WHERE day < date(?, ?)').bind(day,'-'+COMMAND_RETENTION_DAYS+' days').run();
   pruned.set(db,day);
 }
 
@@ -63,8 +65,8 @@ export async function studentProgress(db,student) {
     UNION ALL SELECT student,subject,count FROM world_manual_progress WHERE student=?`).bind(student,student).all();
   return collect(results,student);
 }
-// The original ledger computation. Used by the read-only game view on a
-// database that has not been migrated yet, and to audit the counters.
+// The original ledger computation, to audit the counters and to rehearse a
+// migration.
 export async function ledgerProgress(db, {manual=true, sets=true}={}) {
   const {results} = await db.prepare(`SELECT student,subject,COUNT(*) AS count FROM (
     SELECT student,subject FROM world_approvals
@@ -88,9 +90,10 @@ export async function auditProgress(db) {
 // trigger increments the aggregate counter in the same statement, so a
 // retried command ID never awards twice and an old Worker's direct upsert
 // still lands in the same six counters during a rolling deploy.
-export async function awardManualProgress(db,student,subject,command,day) {
-  const result=await db.prepare(`INSERT INTO parent_commands(id,kind,student,subject,day)
-    VALUES (?,'manual',?,?,?) ON CONFLICT(id) DO NOTHING`).bind(command,student,subject,day).run();
+// A +1 that completes a series also lengthens a visit that is running.
+export async function awardManualProgress(db,student,subject,command,day,now) {
+  const [result]=await runBatch(db,[db.prepare(`INSERT INTO parent_commands(id,kind,student,subject,day)
+    VALUES (?,'manual',?,?,?) ON CONFLICT(id) DO NOTHING`).bind(command,student,subject,day),extendVisit(db,student,now)]);
   const row=await db.prepare('SELECT kind,student,subject FROM parent_commands WHERE id=?').bind(command).first();
   const same=row?.kind==='manual' && row.student===student && row.subject===subject;
   return {applied:same && Number(result?.meta?.changes ?? result?.changes ?? 0)>0, conflict:!same,

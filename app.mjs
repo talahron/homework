@@ -5,6 +5,7 @@ import {dailyEnglish, savedEnglishSet, refreshedEnglish, recordEnglish} from './
 import {readingFor, publicReading, MAX_READING_ANSWER, READING_LEVELS, defaultReadingLevel} from './reading.mjs';
 import {SUBJECTS, MAX_WORLD_LEVEL, prunePast, allProgress, studentProgress, awardManualProgress, approvedFor, submittedFor, submissionApprovals, decodeSubmission, eligibleSubjects, finishReview, pendingReviews, practicedWords, mathAnswered, completeSubmission} from './world.mjs';
 import {gameWorld} from './game-world.mjs';
+import {extendVisit, grantBonus, timeLeft, timeRows} from './game-time.mjs';
 import {updateGift} from './game-gifts.mjs';
 import {migrate, runBatch, changes, tables} from './schema.mjs';
 export { exercises };
@@ -46,6 +47,10 @@ async function ensure(db,day) {
     ready.add(db);
   }
   await prunePast(db,day);
+}
+async function childTime(db,student,now) {
+  const [progress,played]=await Promise.all([studentProgress(db,student),timeRows(db)]);
+  return timeLeft(played[student],progress,now);
 }
 const latest = (db, student, day) => db.prepare(
   'SELECT version, submitted, score, details FROM daily WHERE student = ? AND day = ? ORDER BY version DESC LIMIT 1'
@@ -120,29 +125,33 @@ export async function handleApi(request, db, now = new Date(), keys = access) {
   const method = request.method;
   const id = await identify(request, keys);
   if (!id) return asJSON({error:'צריך לפתוח את הקישור האישי שקיבלתם.'}, 401);
-  // Game requests bypass worksheet initialization and pruning. Only
-  // explicit student gift actions can modify the separate cosmetics table.
-  if (pathname === '/api/game/gift') {
+  // Game requests bypass worksheet initialization and pruning. A child can
+  // write two things here: that her earned time begins, and, while it runs,
+  // explicit gift actions in the separate cosmetics table.
+  if (pathname === '/api/game/enter' || pathname === '/api/game/gift') {
     if (!isStudent(id)) return asJSON({error:'link'},403);
     if (method !== 'POST') return asJSON({error:'method'},405);
+    if (pathname === '/api/game/enter') return asJSON(await gameWorld(db,id,now,true));
     const body=await payload(request);
     if (!body) return asJSON({error:'invalid'},400);
-    const result=await updateGift(db,id,await gameWorld(db,id),body);
+    const world=await gameWorld(db,id,now);
+    if (!world.time.running) return asJSON({error:'asleep',time:world.time},403);
+    const result=await updateGift(db,id,world,body);
     return asJSON(result.body,result.status);
   }
   if (pathname === '/api/world' && method === 'GET' && new URL(request.url).searchParams.get('game') === '1') {
     if (!isStudent(id)) return asJSON({error:'נדרש קישור אישי של ילדה.'},403);
-    return asJSON(await gameWorld(db,id));
+    return asJSON(await gameWorld(db,id,now));
   }
   const day = israelDay(now);
   await ensure(db,day);
 
   if (id === 'parent') {
     if (pathname === '/api/parent' && method === 'GET') {
-      const [pending,progress,{results:commands}]=await Promise.all([pendingReviews(db),allProgress(db),
+      const [pending,progress,played,{results:commands}]=await Promise.all([pendingReviews(db),allProgress(db),timeRows(db),
         // Recent command keys (at most a week's worth) let an open or reloaded
         // parent page tell whether its unanswered command was saved.
-        db.prepare('SELECT id FROM parent_commands').all()]);
+        db.prepare('SELECT id FROM parent_commands UNION ALL SELECT id FROM game_bonus').all()]);
       const from = followingDay(day);
       const students = Object.keys(tracks);
       const today = await Promise.all(students.map(async s => (await activeFor(db,s,day)).active));
@@ -157,16 +166,25 @@ export async function handleApi(request, db, now = new Date(), keys = access) {
         english:practicedWords(saved),englishTotal:(saved.english??[]).length,
         reading:saved.reading?.response?.trim() ? saved.reading : null,approved:status,complete:completeSubmission(saved)
       }));
-      return asJSON({day, today, reviews, progress, commands:commands.map(c=>c.id), worldMax:MAX_WORLD_LEVEL, practice:{from,plans,levels,topics,max:MAX_QUESTIONS,englishMax:MAX_ENGLISH_WORDS,readingLevels:READING_LEVELS}});
+      const time=Object.fromEntries(students.map(s=>[s,timeLeft(played[s],progress[s],now)]));
+      return asJSON({day, today, reviews, progress, time, commands:commands.map(c=>c.id), worldMax:MAX_WORLD_LEVEL, practice:{from,plans,levels,topics,max:MAX_QUESTIONS,englishMax:MAX_ENGLISH_WORDS,readingLevels:READING_LEVELS}});
     }
     if (pathname === '/api/parent/manual-progress' && method === 'POST') {
       const body=await payload(request);
       if(!body || !isStudent(body.student) || !Object.hasOwn(SUBJECTS,body.subject)) {
         return asJSON({error:'בחרו ילדה ומקצוע תקינים.'},400);
       }
-      const result=await awardManualProgress(db,body.student,body.subject,commandFor(body),day);
+      const result=await awardManualProgress(db,body.student,body.subject,commandFor(body),day,now);
       if(result.conflict)return asJSON({error:'הפעולה כבר נרשמה עבור בקשה אחרת. רעננו את המסך.'},409);
       return asJSON({ok:true,applied:result.applied,progress:result.progress});
+    }
+    if (pathname === '/api/parent/game-time' && method === 'POST') {
+      // Always five minutes. The key is required, so that a retry is safe.
+      const body=await payload(request);
+      if(!isStudent(body?.student) || !isCommand(body.commandId))return asJSON({error:'בחרו ילדה.'},400);
+      const {student,commandId}=body, result=await grantBonus(db,student,commandId,day,now);
+      if(result.conflict)return asJSON({error:'הפעולה כבר נרשמה עבור בקשה אחרת. רעננו את המסך.'},409);
+      return asJSON({ok:true,applied:result.applied,time:await childTime(db,student,now)});
     }
     const rejecting=pathname==='/api/parent/reject';
     if ((rejecting || pathname === '/api/parent/approve') && method === 'POST') {
@@ -207,8 +225,8 @@ export async function handleApi(request, db, now = new Date(), keys = access) {
           const plan=await planFor(db,student,reviewDay);
           const assigned=subject!=='english' || (plan?.englishCount??DEFAULT_ENGLISH_WORDS)>0;
           if(!legacy.has(subject) || !assigned)return asJSON({error:'אין זיכוי קודם המתאים להגשה הזאת.'},400);
-          const result=await db.prepare('INSERT OR IGNORE INTO world_set_approvals(student,day,version,subject,credited) VALUES (?,?,?,?,1)')
-            .bind(student,reviewDay,version,subject).run();
+          const [result]=await runBatch(db,[db.prepare('INSERT OR IGNORE INTO world_set_approvals(student,day,version,subject,credited) VALUES (?,?,?,?,1)')
+            .bind(student,reviewDay,version,subject),extendVisit(db,student,now)]);
           return asJSON({ok:true,grew:changes(result)>0,progress:await studentProgress(db,student)});
         }
         return asJSON({ok:true,grew:false,progress:await studentProgress(db,student)});
@@ -223,7 +241,9 @@ export async function handleApi(request, db, now = new Date(), keys = access) {
           .bind(reviewed,student,reviewDay,version,row.submitted,row.details),
         db.prepare(`INSERT OR IGNORE INTO world_set_approvals(student,day,version,subject,credited)
           SELECT ?,?,?,?,1 WHERE EXISTS (SELECT 1 FROM daily WHERE student=? AND day=? AND version=? AND submitted=? AND details=?)`)
-          .bind(student,reviewDay,version,subject,student,reviewDay,version,row.submitted,reviewed)
+          .bind(student,reviewDay,version,subject,student,reviewDay,version,row.submitted,reviewed),
+        // A series completed while she is playing lengthens that same visit.
+        extendVisit(db,student,now)
       ];
       // Review and growth are per set and subject. Editing the same partial
       // set and re-approving it cannot grant another reward.
@@ -313,18 +333,21 @@ export async function handleApi(request, db, now = new Date(), keys = access) {
     return asJSON({error:'זה מסך להורים בלבד.'},403);
   }
   if (pathname === '/api/world' && method === 'GET') {
-    const [progress,row]=await Promise.all([studentProgress(db,id),db.prepare(
+    const [progress,played,row]=await Promise.all([studentProgress(db,id),timeRows(db),db.prepare(
       `SELECT version, submitted, submitted IS NOT NULL AND details IS NULL AS reviewed,
         CASE WHEN json_valid(details) THEN json_array_length(details,'$.rejectedSubjects') END AS rejected FROM daily
         WHERE student=? AND day=? ORDER BY version DESC LIMIT 1`
     ).bind(id,day).first()]);
     // The lightweight world poll also tells an open child page whether the
     // parent issued a new set or finished approving the current one.
-    return asJSON({progress,day,version:row?.version ?? 0,reviewed:Boolean(row?.reviewed),
+    return asJSON({progress,time:timeLeft(played[id],progress,now),day,version:row?.version ?? 0,reviewed:Boolean(row?.reviewed),
       ...(row?.rejected ? {needsRevision:true,submitted:row.submitted} : {})});
   }
   const {active,list,reading,row} = await activeFor(db,id,day);
-  if (pathname === '/api/today' && method === 'GET') return asJSON({...active,progress:await studentProgress(db,id)});
+  if (pathname === '/api/today' && method === 'GET') {
+    const [progress,played]=await Promise.all([studentProgress(db,id),timeRows(db)]);
+    return asJSON({...active,progress,time:timeLeft(played[id],progress,now)});
+  }
   if (!['/api/check','/api/submit'].includes(pathname) || method !== 'POST') {
     return asJSON({error:'הפעולה לא זמינה.'},404);
   }

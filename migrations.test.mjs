@@ -33,6 +33,9 @@ const json = async (...args) => {
   assert.equal(response.status, 200, await response.clone().text());
   return response.json();
 };
+const night = { left: 0, running: false, sun: 0 };
+// Five minutes from the parent, so that the world can be looked at.
+const give = (db, student) => json(db, 'parent', 'parent/game-time', { student, commandId: 'five-minutes-' + student });
 const userTables = (sql) =>
   sql
     .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name")
@@ -156,9 +159,9 @@ for (const [label, totals] of [
     assert.deepEqual(ledger, totals);
     // The first real request (a game read stays read-only; a worksheet
     // request migrates) upgrades the database.
-    const game = await json(db, 'beginner', 'world?game=1');
-    assert.deepEqual(game.progress, totals.beginner);
-    assert.deepEqual(dump(sql), before, 'a game read writes nothing');
+    assert.deepEqual(await json(db, 'beginner', 'world?game=1'), { student: 'beginner', time: night });
+    assert.deepEqual(await json(db, 'beginner', 'game/enter', {}), { student: 'beginner', time: night });
+    assert.deepEqual(dump(sql), before, 'the closed game writes nothing');
     const dashboard = await json(db, 'parent', 'parent');
     assert.equal(await schemaVersion(db), SCHEMA_VERSION);
     const after = dump(sql);
@@ -167,6 +170,12 @@ for (const [label, totals] of [
     assert.deepEqual(dashboard.progress, totals);
     assert.deepEqual(await allProgress(db), totals);
     assert.deepEqual(await auditProgress(db), []);
+    // What was approved before earns no game time, however much it was.
+    assert.deepEqual(dashboard.time, { beginner: night, advanced: night });
+    assert.deepEqual(
+      after.game_time.map((r) => [r.student, r.baseline, r.bonus, r.used, r.since, r.ends]),
+      ['advanced', 'beginner'].map((student) => [student, Math.min(...Object.values(totals[student])), 0, 0, null, null]),
+    );
     // Raw totals above the cap are kept; the table shows the visual cap and the extra.
     assert.equal(dashboard.worldMax, 20);
     // Pending work, rejection state and the old day's submission survive.
@@ -178,6 +187,7 @@ for (const [label, totals] of [
     assert.equal(child.needsRevision, true);
     const stored = JSON.parse(before.daily.find((r) => r.student === 'advanced' && r.version === 1).details);
     assert.deepEqual(child.answers, stored.math.map((q) => q.answer));
+    await give(db, 'advanced');
     const visit = await json(db, 'advanced', 'world?game=1');
     assert.deepEqual(visit.progress, totals.advanced);
     assert.deepEqual(visit.visit, Object.fromEntries(Object.entries(totals.beginner).map(([k, v]) => [k, Math.min(20, v)])));
@@ -212,8 +222,9 @@ test('oldest shapes: migrations 0001–0003 only, or the first daily-reward era'
   for (const subject of ['math', 'english']) b.prepare('INSERT INTO world_approvals VALUES (?,?,?)').run('advanced', today, subject);
   b.prepare('INSERT INTO world_approvals VALUES (?,?,?)').run('advanced', '2026-12-05', 'math');
   const db = sqliteD1(b);
+  assert.deepEqual((await json(db, 'advanced', 'world?game=1')).time, night);
+  await give(db, 'advanced');
   assert.deepEqual((await json(db, 'advanced', 'world?game=1')).progress, { math: 2, english: 1, reading: 0 });
-  await json(db, 'parent', 'parent');
   // The reviewed legacy subjects are reserved, not credited a second time.
   assert.deepEqual(
     b.prepare('SELECT subject,credited FROM world_set_approvals ORDER BY subject').all().map((r) => [r.subject, r.credited]),
@@ -267,12 +278,14 @@ test('a failed migration rolls back completely and is retried by the next isolat
   assert.equal(await schemaVersion(real), 4, 'migrations 1–4 committed, 5 rolled back');
   assert.equal(sql.prepare("SELECT COUNT(*) n FROM sqlite_master WHERE name='world_progress'").get().n, 0);
   assert.deepEqual(dump(sql, Object.keys(before)), before);
-  // The read-only game view still answers from the ledgers in between.
-  assert.deepEqual((await json(real, 'advanced', 'world?game=1')).progress, asymmetric.advanced);
+  // The world stays closed in between, and says so instead of failing.
+  assert.deepEqual(await json(real, 'advanced', 'world?game=1'), { student: 'advanced', time: night });
   fail = false;
   await migrate(flaky, { day: today });
   assert.equal(await schemaVersion(real), SCHEMA_VERSION);
   assert.deepEqual(await auditProgress(real), []);
+  await give(real, 'advanced');
+  assert.deepEqual((await json(real, 'advanced', 'world?game=1')).progress, asymmetric.advanced);
   sql.close();
 });
 
@@ -336,6 +349,7 @@ test('rehearsal script on an exported copy: passes when intact, reports a damage
   assert.equal(report.ok, true, JSON.stringify(report));
   assert.deepEqual([report.from, report.to], [0, SCHEMA_VERSION]);
   assert.deepEqual(report.counters, asymmetric);
+  assert.deepEqual(report.minutes, { beginner: 0, advanced: 0 });
   assert.equal(report.rows.world_set_approvals > 0, true);
   // A dump whose history predates the recorded launch day would lose rows:
   // the rehearsal must say so rather than pass silently.
