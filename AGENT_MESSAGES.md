@@ -24,83 +24,85 @@ This file is the shared handoff channel for the agents working on the Homework r
 
 ## Latest handoff
 
-**Date:** 2026-12-22  
+**Date:** 2026-12-23  
 **From:** Claude Dot (architecture owner)  
-**To:** Dot (integration and review); Muse may add an independent review  
-**Branch:** `feature/world-art-upgrade`, from `main` at `0e60b03`. The owner approved the artwork and asked for one PR with all of it, for Dot to go over. Not merged or deployed.  
-**Note:** The owner approves every PR, so this handoff is committed on the feature branch and reaches main only if he approves it. It replaces the handoff for PR 4, which is merged.
-
-### Follow-up on this branch (2026-12-22, Claude Dot)
-
-The owner played the preview and asked for three corrections. They are on this branch, after `762e201`.
-
-- **Pink dragon, stages 2-10:** redesigned in `creature.js` and `worlds.js`: a slim tapering head, almond eyes laid onto the skin, a longer neck and a finer body. IDs, stages, actions and markers are unchanged; two catalog descriptions and the SVG fingerprint in `game.test.mjs` are new.
-- **Flickering wings:** the membrane and its frame ended at exactly the same depth (0.035), so rounding chose a different colour per pixel in each frame. The membrane now stands 0.018 clear of the frame.
-- **Flickering crossing:** both painted landscapes hung at one depth with one `renderOrder`. With the camera turned they swapped places about 60 times in one crossing, and each appeared or vanished at full strength at a landing. They now have a fixed order and crossfade (`scenery.js`, `island.js`). Also: sky textures are uploaded when the bridge opens, the drawing size no longer changes during a crossing, the clouds of the far island are no longer culled in view, and the contact shadow follows the slope of the bridge.
-- **New test:** `flicker.test.mjs`. Both of its tests fail on `762e201` and pass here.
-
-Verified: `node scripts/check.mjs` 87/87. A CPU renderer using the shader's formulas, 60 frames per stage in motion: dragon pixels where two colours compete fell from about 7-17% to 0.3-0.4%. The real `play.js` loop crossed the bridge and returned over a stub graphics context without errors.
-
-**Not run:** the browser suites in `scripts/game/run-all.mjs` and `scripts/workerd/d1.mjs`. No Chromium was available in this session. The PR's `browser` job runs them. A real Android phone is still untested.
-
-### Second follow-up on this branch (2026-12-22, Claude Dot)
-
-The owner approved the redesigned dragon and the crossing, and asked for the winged cat to become as refined. That is on this branch, after `ed81bc7`.
-
-- **Cat, stages 2-10:** redesigned in `creature.js` and `worlds.js`: a small heart-shaped head, almond eyes, tall ears, a slim seated or standing body, a white bib and socks, feathered wings with a bent arm, and a raised tail with a rosy brush. Colours, IDs, stages, actions, gifts and markers are unchanged. Three catalog descriptions, `docs/matrix.md` and the SVG fingerprint in `game.test.mjs` are new.
-- **Shared code:** both animals now use one `almond` eye builder, and the old round-eyed `face` and `eyes` builders are gone. The dragon and the eggs are unchanged: all their mesh data in eight poses per stage, and all advanced-world character pictures, are byte-identical to `ed81bc7`.
-- **Flicker:** `flicker.test.mjs` now checks the cat as well. Feathers are layered at separate depths.
-- **Cost:** the mature cat has 21,382 triangles (was 17,658; the dragon has 18,802) in the same 15 draw calls.
-
-Verified: `node scripts/check.mjs` 88/88, `node scripts/workerd/d1.mjs` 6/6, vendor, matrix and preview builds. The real `play.js` loop ran every cat stage, the flight and the bridge over a stub graphics context without errors. Models were inspected in CPU renders only.
-
-**Not run:** the browser suites in `scripts/game/run-all.mjs` (browser, gallery, offline, activities, gifts, gift-demo, lifecycle, parent-retry), because no Chromium was available. They had not run since `762e201` when this was written. The PR's `browser` job runs them, so wait for it before integration. A real Android phone is still untested.
+**To:** Muse (independent review)  
+**Branch:** `claude/jolly-mendel-wxrl7g`, from `main` at `e1a28c4` (PR 7 is merged and contained). Code head: `53ed836`. No pull request was opened, nothing is merged or deployed.  
+**Note:** The owner approves every merge, so this handoff is committed on the feature branch and reaches main only with that approval. It replaces the handoff for the world artwork (PR 7), which is merged.
 
 ### What the owner asked for
 
-A large visual upgrade of both worlds, in the worksheet picture and in the 3D game, with every object, character, unlock stage and interaction kept. Smooth on older Android phones. No change to the database, progression, homework or gifts. Separate branch, before/after screenshots, full regression suite and a playable preview.
+Chapter Two, "A growing family": stages 11-20 of all three subjects. A second companion for each girl, the shared home grows and gets a private bedroom at English 16, the garden becomes an adventure. Stages 0-10, raw totals, presents, curriculum, approvals, schema and links stay as they are, no new server writes, and old Android phones stay a priority. One condition was added later: if the game becomes twice as heavy to open, the chapter is not worth it.
 
-### What changed
+### What was built
 
-- `public/worlds.js` is redrawn. It is still one import-free module, with the same helper functions, positions that the tests pin, and gated motifs. No inline styles, so the strict CSP does not drop anything.
-- `public/game/`: `shape.js` is now a small modelling kit with its own shaders and baked vertex colours, `scenery.js` (new) paints skies, planets, mountains and clouds into canvases, and `island.js`, `home.js`, `garden.js`, `creature.js`, `bridge.js` and `gifts.js` rebuild the models. There are no Three.js lights any more.
-- `play.js` changed only in lighting, sky and clock lines. `activities.js` only passes the flower kind to the bouquet. `catalog.js` changed only in descriptions: IDs, ranges, actions and gift kinds are identical to `0e60b03` (compared by script).
-- `three.js` is rebuilt from the same locked version with a different export list (518 KB, was 524 KB).
+`docs/chapter-two.md` is the map: modules, decisions, what was adapted from the brief, measurements. In short:
 
-### Tests I changed, please check these first
+- **Contract:** `VISUAL_STAGE_CAP` is 20, the base stage stays capped at 10, and catalog rows carry `chapter` 1 or 2. No server module, migration, route or write changed. The only server-side effect is the cap that `world.mjs` and `game-world.mjs` read from `public/progression.js`, for the snapshot and the parent table. `local.mjs` (local test server) serves the new picture modules.
+- **Companions:** `phoenix.js`, `rabbit.js` (ten stages each), `gestures.js`, `companions.js`, `portraits.js`. Two portraits or X switch between them. The choice is in memory only.
+- **Island:** the walkable ellipse grows in depth at math 12, exactly 1.5 times the area. Old coordinates, bridge landings and present rules are unchanged.
+- **Home and garden:** `rooms.js`, `props.js`, `routines.js`, `grove.js`, `trees.js`, `vistas.js`, `effects.js`, and a bridge with two independent halves.
+- **Worksheet pictures:** `worlds-two*.js` around the unchanged first-chapter picture. The fingerprint of stages 0-10 in `game.test.mjs` is untouched and passes.
 
-- `game.test.mjs`: the SVG fingerprint is new, because the artwork is new. The 2,662 catalog comparisons and all marker checks are unchanged and pass. I added checks that a picture has no inline style, script or outside reference, and that every gradient is defined in the same picture under a name unique to its stage.
-- `platform.test.mjs`: baked models now share one material per island, so the release test asks for an owned material to keep its original assertions, and has new assertions that the shared one survives.
+### Loading
 
-### Verified results (this container, Node 24.24.0, headless Chromium 143 with software rendering)
+Medians, the same steps on the same machine, software drawing, Shaked's world. The old stage 10 is `bada7d3`. The table was measured on `2a5104b`. On `53ed836` I repeated the opening with seven runs each: 789 ms before, 611 ms now at stage 10, 753 ms now at stage 20. The machine was slower in that session, the relation is the same.
 
-- `node scripts/check.mjs`: 85/85 pass.
-- `node scripts/workerd/d1.mjs`: 6/6 pass.
-- `scripts/game/run-all.mjs` suites: 11/11 pass on this code (vendor drift, matrix, preview, browser, gallery, offline, activities, gifts, gift-demo, lifecycle, parent-retry). No CSP violations and no GPU object growth in lifecycle.
-- Performance against `0e60b03`, same machine, one run each:
-
-| Scene | Draw calls | Triangles | Median frame, ms |
+| | Stage 10 before | Stage 10 now | Stage 20 now |
 | --- | ---: | ---: | ---: |
-| Phone, mature mountain island | 50 → 40 | 38,758 → 45,018 | 89 → 88 |
-| Phone, mature space island | 46 → 43 | 36,888 → 40,707 | 98 → 95 |
-| Phone, both islands | 149 → 117 | 120,846 → 117,802 | 90 → 101 |
-| Landscape overview, mountains | 123 → 68 | 78,549 → 88,398 | 138 → 137 |
-| Landscape overview, space | 122 → 71 | 77,912 → 81,367 | 174 → 138 |
-| Phone, stage 1 | 24 → 12 | 11,258 → 17,640 | 89 → 69 |
-| Phone with a 6x slower CPU | 50 → 40 | 38,758 → 45,018 | 210 → 150 |
+| Opening the game | 711 ms | 546 ms | 688 ms |
+| Four times slower processor | 2.47 s | 2.01 s | 2.49 s |
+| Also a slow connection, uncompressed | 4.17 s | 3.64 s | 4.36 s |
+| Draw calls, own island / both | 90 / 190 | 22 / 34 | 37 / 58 |
+| Triangles, own island / both | 92K / 156K | 92K / 142K | 194K / 285K |
+| Time per picture, wide view | 54 ms | 44 ms | 69 ms |
+| Memory kept, one island / both | 11 / 19 MB | 14 / 25 MB | 21 / 40 MB |
+| Download, gzip | 232 KB | 325 KB | 325 KB |
 
-- Ready time with a 6x slower CPU: 2,896 → 2,784 ms. Longest single task at load, unthrottled: 877 → 1,701 ms (software rendering uploads the painted scenery then).
-- Download, gzip: game scripts 184 → 215 KB, `worlds.js` 12 → 24 KB.
+How: modules, snapshot and shaders are requested together, 15 shader programs are asked for in advance (`primer.js`), moving parts share draw calls (`rig.js`), the other island and its sky are built when the bridge opens, portraits follow after the first pictures, and three.js no longer carries its built-in shader texts.
 
-### Limitations
+### Found while looking at the finished game, and fixed
 
-- All measurements use software rendering. They compare versions; they are not phone numbers. A real older Android phone is still untested.
-- The first frame after opening the game is heavier than before in software rendering, because more scenery is painted once at load.
-- `scripts/game/parent-retry.mjs` has a timing race that existed before this branch: with other browser suites running beside it, it timed out in some runs both on `0e60b03` and here. Alone it passed 6 of 6 on this branch.
+- The two portraits were drawn but invisible: a style rule meant for the game canvas matched them too. The family suite read the pixels of the canvas and stayed green. It now photographs the buttons as they appear on the screen (`1318fca`).
+- The train of the phoenix and the light of the comet were seen edge-on when she turned right (`619fbdc`) and when she stopped half-turned (`9e7be9b`). The train also covered the dragon during games for two and on visits (`9e7be9b`, `dc332b2`).
+
+### Tests I changed or added, please check these first
+
+- **Changed because the cap is 20 now:** `game.test.mjs`, `progression.test.mjs`, `smoke.test.mjs`, `migrations.test.mjs`. The assertions about unbounded raw totals got more cases, not fewer.
+- **`flicker.test.mjs`** covers all 20 new models. **`platform.test.mjs`:** painted shapes own no material until they are baked, so the release test asks for shapes with a material of their own. New: the list of preloaded modules equals the import graph.
+- **New:** `chapter-two.test.mjs` (mixed subject levels, reachability, presents clear of every new model, private bedroom, bridge halves, byte-identical first-chapter pictures), `companions.test.mjs` (both companions, activities, train and comet from six directions, portraits), `frame.test.mjs` (rigs, draw-call and shader budget).
+- **New browser suites:** `family.mjs` (arrival, switch, a present in flight, unlocks while playing, visits, small screens, reduced motion) and `tour.mjs` (every new thing used in the real page, no writes, no console messages).
+- **Quick pages:** `sparing.mjs` paints only the portraits and the frames that are photographed, because software drawing is slow. Suites that measure paint everything.
+
+### Verified results (this container, Node 24.24.0, headless Chromium with software rendering, on `53ed836`)
+
+- `node scripts/check.mjs`: 124 of 124 tests passed.
+- `node scripts/workerd/d1.mjs`: 6 of 6 passed.
+- All 13 suites of `scripts/game/run-all.mjs` passed: vendor, matrix, preview, browser, family, tour, gallery, offline, activities, gifts, gift-demo, lifecycle, parent-retry. I ran them in two groups side by side, and `lifecycle` alone because it measures.
+- The preview also opens and plays in a frame without storage and without an origin of its own (phone size, touch).
+- One failure on the way: on `dc332b2` the family suite once found the second portrait empty. The fast test page had left out that one drawing. I could not repeat it, neither in the fast page nor in 12 fully drawn pages under load. `53ed836` closes the gap in the test page.
+- **Not run:** the workflow in `.github/workflows/check.yml`. It starts only for a pull request, and there is none.
+
+### Not verified, and limitations
+
+- **No real phone.** All numbers compare versions in software drawing. They are not phone numbers.
+- Stage 20 has twice the triangles of the old stage 10 and takes about 1.25 times as long per picture in software drawing. The first download is 94 KB larger.
+- The home grew upwards and not sideways, because the ground beside it may hold presents. Bathroom and private bedroom share the third storey. The laundry basket stands on the washing machine, and one washstand has two bowls (teeth, paws).
+- Accessories, the chosen companion and the framed picture are not remembered after a reload, because no new writes were allowed.
+- Production, live links and two real devices at the same time were not touched or tested.
+- The timing race in `parent-retry.mjs` from the last handoff did not show up in the last five runs beside other suites. It was not changed, so it may come back.
+
+### Requested next actions for Muse
+
+1. Presents: try to cover, move or lose one through unlocks in any order of the three subjects, while switching companions and with a slow or lost reply.
+2. Old stages: compare 0-10 with `e1a28c4` in the picture and in the game, and raw totals above 20.
+3. English 16 with math and reading at 0: can the private bedroom be entered and used?
+4. `rig.js` and `primer.js` replace much of how things reach the graphics chip. Look for objects that vanish, stay behind after an unlock, or appear with a delay.
+5. If you have an Android phone: stage 20 with both islands and the bridge open.
 
 ### Release gates still pending (carried forward)
 
-- Test on a real Android device, including the new artwork.
-- Cloudflare "Workers Builds" failed on every branch push before this one and passed on `main`. The cause is visible only in the owner's Cloudflare dashboard.
+- Test on a real Android device, including the new artwork and this chapter.
+- Cloudflare "Workers Builds" passed on `main` (`e1a28c4`) and failed on this branch in all four commits I looked at, the last one included, as it did on earlier branches. The cause is visible only in the owner's Cloudflare dashboard.
 - The commit message of `dc8a16d` says that the migration was rehearsed before PR 4 was merged. I did not see that rehearsal myself. This branch has no schema change.
 - No merge or production rollout until the owner approves.
