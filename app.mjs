@@ -21,7 +21,7 @@ export const israelDay = (date = new Date()) => dateFormat.format(date);
 // Shift the Israel calendar date, not the local clock (which can change for DST).
 const followingDay = day => new Date(Date.parse(day+'T00:00:00Z')+86400000).toISOString().slice(0,10);
 const isStudent = id => Object.hasOwn(tracks, id);
-const isAnswer = n => Number.isSafeInteger(n) && Math.abs(n) <= 9999;
+const isAnswer = n => Number.isSafeInteger(n) && Math.abs(n) <= 100000;
 const asJSON = (value, status = 200) => Response.json(value, {
   status, headers: { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex', 'Referrer-Policy': 'no-referrer',
     'X-Content-Type-Options': 'nosniff' },
@@ -98,7 +98,7 @@ async function activeFor(db, student, day) {
   // Older math-only refresh versions remain unchanged until the next
   // deliberate parent reset, so the answer a child is typing stays valid.
   const refreshed = stored ? null : await savedEnglishSet(db,student,day,row?.version ?? 0);
-  const reading = stored ? saved.reading ?? null : readingFor(day,plan?.readingLevel ?? defaultReadingLevel(student),refreshed!==null ? row.version : 0);
+  const reading = stored ? saved.reading ?? null : readingFor(day,plan?.readingLevel ?? defaultReadingLevel(student),refreshed!==null ? row.version : 0,student);
   const english = stored ? saved.english??[] : row?.submitted && !saved?.damaged ? [] : refreshed ?? await dailyEnglish(db,student,day,plan?.englishCount ?? DEFAULT_ENGLISH_WORDS);
   return {active:safeRow(student,day,row,list,english,reading),list,reading,row,plan};
 }
@@ -167,7 +167,7 @@ export async function handleApi(request, db, now = new Date(), keys = access) {
         english:practicedWords(saved),englishTotal:(saved.english??[]).length,
         reading:saved.reading?.response?.trim() ? saved.reading : null,approved:status,complete:completeSubmission(saved)
       }));
-      return asJSON({day, today, reviews, progress, commands:commands.map(c=>c.id), worldMax:MAX_WORLD_LEVEL, practice:{from,plans,levels,topics,max:MAX_QUESTIONS,englishMax:MAX_ENGLISH_WORDS,readingLevels:READING_LEVELS}});
+      return asJSON({day, today, reviews, progress, commands:commands.map(c=>c.id), worldMax:MAX_WORLD_LEVEL, practice:{from,plans,levels,topics,max:MAX_QUESTIONS,englishMax:MAX_ENGLISH_WORDS,readingLevels:{off:'ללא',...READING_LEVELS}}});
     }
     if (pathname === '/api/parent/manual-progress' && method === 'POST') {
       const body=await payload(request);
@@ -223,7 +223,7 @@ export async function handleApi(request, db, now = new Date(), keys = access) {
         if(body.restoreLegacyCredit===true && reviewDay===day && version>0) {
           const legacy=await approvedFor(db,student,reviewDay);
           const plan=await planFor(db,student,reviewDay);
-          const assigned=subject!=='english' || (plan?.englishCount??DEFAULT_ENGLISH_WORDS)>0;
+          const assigned=subject==='math' ? (plan?.count??defaultPlan(student).count)>0 : subject==='english' ? (plan?.englishCount??DEFAULT_ENGLISH_WORDS)>0 : plan?.readingLevel!=='off';
           if(!legacy.has(subject) || !assigned)return asJSON({error:'אין זיכוי קודם המתאים להגשה הזאת.'},400);
           const [result]=await runBatch(db,[db.prepare('INSERT OR IGNORE INTO world_set_approvals(student,day,version,subject,credited) VALUES (?,?,?,?,1)')
             .bind(student,reviewDay,version,subject),extendVisit(db,student,now)]);

@@ -39,7 +39,7 @@ export function eligibleSubjects(saved) {
     ...(saved.reading?.response?.trim() ? ['reading'] : [])];
 }
 export function completeSubmission(saved) {
-  return !!saved && saved.math.length>0 && mathAnswered(saved)===saved.math.length &&
+  return !!saved && eligibleSubjects(saved).length>0 && mathAnswered(saved)===saved.math.length &&
     practicedWords(saved).length===(saved.english??[]).length &&
     (!saved.reading || Boolean(saved.reading.response?.trim()));
 }

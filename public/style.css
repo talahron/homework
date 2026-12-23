@@ -53,6 +53,11 @@ summary{cursor:pointer;font-weight:650}
 .student-page form>label{font-size:1.2rem;direction:ltr}
 .student-page form>label>bdi{text-align:right}
 .student-page form>label>input{direction:ltr}
+.student-page form>label.word-problem{direction:rtl;grid-template-columns: minmax(0,1fr) minmax(5rem,7rem) 2rem;gap:.4rem}
+.student-page form>label.word-problem>bdi{grid-column:1/-1;text-align:right;line-height:1.5;font-size:1.05rem;overflow-wrap:anywhere}
+.student-page form>label.word-problem>input{grid-column:2}
+.student-page form>label.wide-math>bdi{grid-column:1/-1;text-align:center;overflow-wrap:anywhere}
+.student-page form>label.wide-math>input{grid-column:2}
 .student-page .reading-card{padding:.9rem}
 .student-page .reading-passage{font-size:clamp(1.25rem,5.7vw,1.55rem)}
 .student-page .reading-question{text-align:center;font-size:1.3rem}

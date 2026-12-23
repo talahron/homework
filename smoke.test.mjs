@@ -6,7 +6,7 @@ import {DatabaseSync} from 'node:sqlite';
 import {exercises,handleApi,israelDay,schema} from './app.mjs';
 import {renderWorld} from './public/worlds.js';
 import {READING_BANK} from './reading-bank.mjs';
-import {ADVENTURE_START_DAY,readingFor} from './reading.mjs';
+import {ADVENTURE_START_DAY,DISTINCT_WORKSHEETS_START_DAY,readingFor} from './reading.mjs';
 
 const tokens={beginner:'a'.repeat(64),advanced:'b'.repeat(64),parent:'c'.repeat(64)};
 const hashes=Object.fromEntries(Object.entries(tokens).map(([role,token])=>[createHash('sha256').update(token).digest('hex'),role]));
@@ -869,4 +869,142 @@ test('concurrent approval and rejection compare the exact snapshot',async t=>{
   assert.equal(work.needsRevision,reject.ok);
   assert.equal(work.progress.math,Number(approve.ok));
   assert.deepEqual(await reviews(),[]);
+});
+
+test('five-digit multiplication answer passes checking, submission and parent review',async()=>{
+  const {send,sqlite}=fixture();
+  const when=new Date('2026-12-24T08:00:00Z'),day=israelDay(when);
+  const plan={student:'advanced',count:20,level:'medium',topics:['multiplication']};
+  assert.equal((await send('parent','parent/practice',plan,new Date('2026-12-23T08:00:00Z'))).status,200);
+  let version=0,list;
+  for(;version<10000;version++){
+    list=exercises('advanced',day,version,plan);
+    if(list.some(([,answer])=>answer===10000))break;
+  }
+  assert(version<10000);
+  sqlite.prepare('INSERT INTO daily(student,day,version) VALUES(?,?,?)').run('advanced',day,version);
+  const work=await (await send('advanced','today',undefined,when)).json();
+  assert.deepEqual(work.questions,list.map(([q])=>q));
+  const index=list.findIndex(([,a])=>a===10000);
+  assert.deepEqual(await (await send('advanced','check',{day,version,index,answer:10000},when)).json(),{correct:true});
+  assert.equal((await send('advanced','check',{day,version,index,answer:100001},when)).status,400);
+  const sent=await (await send('advanced','submit',{day,version,answers:list.map(([,a])=>a)},when)).json();
+  assert.equal(sent.score,20);
+  const parent=await (await send('parent','parent',undefined,when)).json();
+  assert.equal(parent.reviews[0].math[index].expected,10000);
+  sqlite.close();
+});
+
+
+test('six-digit hard multiplication answer passes checking and submission',async()=>{
+  const {send,sqlite}=fixture();
+  const when=new Date('2026-12-24T08:00:00Z'),day=israelDay(when);
+  const plan={student:'advanced',count:20,level:'hard',topics:['multiplication']};
+  assert.equal((await send('parent','parent/practice',plan,new Date('2026-12-23T08:00:00Z'))).status,200);
+  let version=0,list;
+  for(;version<100000;version++){
+    list=exercises('advanced',day,version,plan);
+    if(list.some(([,answer])=>answer===100000))break;
+  }
+  assert(version<100000);
+  sqlite.prepare('INSERT INTO daily(student,day,version) VALUES(?,?,?)').run('advanced',day,version);
+  const work=await (await send('advanced','today',undefined,when)).json();
+  assert.deepEqual(work.questions,list.map(([q])=>q));
+  const index=list.findIndex(([,a])=>a===100000);
+  assert.deepEqual(await (await send('advanced','check',{day,version,index,answer:100000},when)).json(),{correct:true});
+  assert.equal((await send('advanced','check',{day,version,index,answer:100001},when)).status,400);
+  const sent=await (await send('advanced','submit',{day,version,answers:list.map(([,a])=>a)},when)).json();
+  assert.equal(sent.score,20);
+  const parent=await (await send('parent','parent',undefined,when)).json();
+  assert.equal(parent.reviews[0].math[index].expected,100000);
+  sqlite.close();
+});
+
+test('parent selects three new math topics; child checks and submits integer answers, parent sees the original questions',async()=>{
+  const {send,sqlite}=fixture();
+  const when=new Date('2026-12-24T08:00:00Z'),day=israelDay(when);
+  const plan={student:'beginner',count:6,level:'medium',topics:['word_problem','order_of_operations','fraction_of_quantity']};
+  const settings=await (await send('parent','parent',undefined,when)).json();
+  for(const topic of plan.topics)assert(Object.hasOwn(settings.practice.topics,topic));
+  assert.equal((await send('parent','parent/practice',plan,new Date('2026-12-23T08:00:00Z'))).status,200);
+  const work=await (await send('beginner','today',undefined,when)).json();
+  const list=exercises('beginner',day,work.version,plan);
+  assert.deepEqual(work.questions,list.map(([q])=>q));
+  assert(!Object.hasOwn(work,'expected'));
+  assert.equal(work.questions.filter(q=>/[\u0590-\u05ff]/.test(q)).length,2);
+  assert.equal(work.questions.filter(q=>q.includes('/')).length,2);
+  for(const [index,[,answer]] of list.entries())
+    assert.deepEqual(await(await send('beginner','check',{day,version:work.version,index,answer},when)).json(),{correct:true});
+  const result=await(await send('beginner','submit',{day,version:work.version,answers:list.map(([,a])=>a)},when)).json();
+  assert.equal(result.score,6);
+  const parent=await(await send('parent','parent',undefined,when)).json();
+  assert.deepEqual(parent.reviews[0].math.map(q=>[q.question,q.expected]),list);
+  sqlite.close();
+});
+
+test('parent can assign any single subject independently, without credit for disabled subjects',async()=>{
+  for(const subject of ['math','english','reading']){
+    const {send,sqlite}=fixture();
+    const before=new Date('2026-12-23T08:00:00Z'),when=new Date('2026-12-24T08:00:00Z'),day=israelDay(when);
+    const plan={student:'beginner',count:subject==='math'?2:0,level:'easy',topics:['addition'],
+      englishCount:subject==='english'?2:0,readingLevel:subject==='reading'?'easy':'off'};
+    assert.equal((await send('parent','parent/practice',{...plan,count:0,englishCount:0,readingLevel:'off'},before)).status,400);
+    assert.equal((await send('parent','parent/practice',plan,before)).status,200);
+    const w=await(await send('beginner','today',undefined,when)).json();
+    assert.equal(w.questions.length,plan.count);
+    assert.equal(w.english.length,plan.englishCount);
+    assert.equal(Boolean(w.reading),subject==='reading');
+    const answers=exercises('beginner',day,w.version,plan).map(([,a])=>a);
+    const result=await(await send('beginner','submit',{day,version:w.version,answers,englishPracticed:w.english.map(w=>w.index),readingAnswer:w.reading?'תשובה לדוגמה':''},when)).json();
+    assert.equal(result.complete,true);
+    const dashboard=await(await send('parent','parent',undefined,when)).json();
+    const review=dashboard.reviews[0];
+    assert.deepEqual(Object.keys(review.approved),[subject]);
+    assert.equal((await send('parent','parent/approve',{student:'beginner',day,version:w.version,subject,submitted:review.submitted},when)).status,200);
+    const updated=await(await send('beginner','today',undefined,when)).json();
+    assert.equal(updated.reviewed,true);
+    const world=await(await send('beginner','world',undefined,when)).json();
+    for(const s of ['math','english','reading'])assert.equal(world.progress[s],Number(s===subject));
+    sqlite.close();
+  }
+});
+
+test('reading rotation keeps siblings separate even after different refresh counts',()=>{
+  for(const [level,bank] of Object.entries(READING_BANK)) {
+    const seen={beginner:new Set(),advanced:new Set()};
+    for(let d=0;d<bank.length;d++){
+      const day=new Date(Date.parse(DISTINCT_WORKSHEETS_START_DAY+'T00:00:00Z')+d*86400000).toISOString().slice(0,10);
+      const a=new Set(),b=new Set();
+      for(let v=0;v<bank.length*2;v++){
+        a.add(readingFor(day,level,v,'beginner').id);
+        b.add(readingFor(day,level,v,'advanced').id);
+      }
+      assert.equal(a.size+b.size,bank.length);
+      assert([...a].every(id=>!b.has(id)));
+      for(const student of ['beginner','advanced'])seen[student].add(readingFor(day,level,0,student).id);
+    }
+    assert.equal(seen.beginner.size,bank.length);
+    assert.equal(seen.advanced.size,bank.length);
+    assert.equal(readingFor('2026-12-23',level,3,'advanced').id,readingFor('2026-12-23',level,3).id);
+  }
+});
+
+test('same-level siblings get different reading and new English words through the API',async t=>{
+  const {send,sqlite}=fixture();
+  t.after(()=>sqlite.close());
+  const now=new Date(DISTINCT_WORKSHEETS_START_DAY+'T08:00:00Z');
+  const json=async(role,path,body)=>{const r=await send(role,path,body,now);assert.equal(r.status,200);return r.json();};
+  for(const student of ['beginner','advanced']){
+    await json('parent','parent/practice',{student,count:3,level:'medium',topics:['addition','subtraction','division'],englishCount:5,readingLevel:'medium'});
+    await json('parent','new-set',{student});
+  }
+  const a=await json('beginner','today'),b=await json('advanced','today');
+  assert.notEqual(a.reading.id,b.reading.id);
+  assert(a.english.every(w=>!b.english.some(x=>x.index===w.index)));
+  assert.notDeepEqual(a.questions,b.questions);
+  await json('parent','new-set',{student:'beginner'});
+  const next=await json('beginner','today');
+  assert.notEqual(next.reading.id,b.reading.id);
+  assert.notEqual(next.reading.id,a.reading.id);
+  assert.deepEqual(await json('advanced','today'),b);
 });
