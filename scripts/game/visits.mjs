@@ -5,15 +5,14 @@
 // synthetic database; both clocks are the real ones.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { once } from 'node:events';
-import { existsSync, mkdirSync, readFileSync } from 'node:fs';
-import { createServer } from 'node:http';
-import { extname, resolve } from 'node:path';
+import { mkdirSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 import { origin } from '../../public/game/route.js';
 import { all, household, island, vantage } from './household.mjs';
 import { minutes } from './playtime.mjs';
+import { shelf } from './shelf.mjs';
 import { frames } from './sparing.mjs';
 
 const out = resolve(process.argv[2] || 'review');
@@ -502,23 +501,16 @@ async function hidden() {
 // The folder for trying all of this without a server (family-preview.mjs): the
 // same pages and the same Worker code, and a clock that can go faster.
 async function preview() {
-  const folder = out + '/family-preview',
-    types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp' };
+  const folder = out + '/family-preview';
   execFileSync(process.execPath, [fileURLToPath(new URL('./family-preview.mjs', import.meta.url)), folder]);
-  const server = createServer((request, response) => {
-    const path = folder + new URL(request.url, 'http://localhost').pathname.replace(/^\/deep\//, '/').replace(/\/$/, '/index.html');
-    if (!existsSync(path)) return response.writeHead(404).end();
-    response.writeHead(200, { 'Content-Type': types[extname(path)] }).end(readFileSync(path));
-  }).listen(0, '127.0.0.1');
-  await once(server, 'listening');
+  const { url, close } = await shelf(folder);
   const page = await browser.newPage({ viewport: { width: 1000, height: 640 } }),
     wrong = [],
     child = page.frameLocator('#childPage'),
     parent = page.frameLocator('#parentPage');
   page.on('pageerror', (e) => wrong.push(e.message));
   page.on('response', (r) => r.status() >= 400 && !r.url().endsWith('/favicon.ico') && wrong.push(r.status() + ' ' + new URL(r.url()).pathname));
-  // Not at the root of its address, as wherever it will be put.
-  await page.goto('http://127.0.0.1:' + server.address().port + '/deep/');
+  await page.goto(url);
   await child.locator('.world-art.asleep svg').waitFor();
   for (const subject of ['english', 'reading', 'math']) {
     const button = parent.locator('.manual-progress[data-student=advanced][data-subject=' + subject + ']');
@@ -538,8 +530,7 @@ async function preview() {
   assert.equal(await parent.locator('.game-light.lit').count(), 0);
   assert.deepEqual(wrong, []);
   await page.close();
-  server.closeAllConnections();
-  server.close();
+  close();
   console.log('The family preview, from three approvals to the night and home, passed');
 }
 

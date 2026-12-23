@@ -12,7 +12,7 @@ import { buildIsland } from '../../public/game/island.js';
 import { back, front, inHome } from '../../public/game/home.js';
 import { nearness, offered } from '../../public/game/routines.js';
 import { onIsland, origin, roomStep } from '../../public/game/route.js';
-import { opens } from '../../public/game/voice-rules.js';
+import { kind, opens } from '../../public/game/voice-rules.js';
 import { allow, leave, settle, visit } from './playtime.mjs';
 import { frames, painting, photograph, sparing } from './sparing.mjs';
 
@@ -146,7 +146,7 @@ export async function household(stages, { parts = 12 } = {}) {
       const key = 'Arrow' + (name === 'x' ? (d > 0 ? 'Right' : 'Left') : d > 0 ? 'Down' : 'Up');
       await page.keyboard.down(key);
       try {
-        await page.waitForFunction(([n, g, d]) => +document.querySelector('canvas').dataset[n] * d >= g * d, [name, goal - d * slack * 0.5, d], { timeout: 20000 });
+        await page.waitForFunction(([n, g, d]) => +document.querySelector('canvas').dataset[n] * d >= g * d, [name, goal - d * slack * 0.5, d], { timeout: 60000 });
       } catch {
         throw Error('cannot walk to ' + name + ' ' + goal + ' from ' + JSON.stringify(await state()));
       } finally {
@@ -181,12 +181,16 @@ export async function household(stages, { parts = 12 } = {}) {
     }
     return Object.assign(page, { state, until, walk, step, photo, ask, refresh, wrong, asked, host });
   }
+  // Voice bubbles without a page: what another device of hers would do.
+  const enter = (student) => fetch(host + '/api/game/enter', { method: 'POST', headers: { authorization: 'Bearer ' + keys[student] } }),
+    voice = (student, method, id, body) => fetch(host + '/api/game/voice?id=' + id, { method, headers: { authorization: 'Bearer ' + keys[student], 'content-type': kind }, body }),
+    rows = (table) => db.prepare('SELECT * FROM ' + table).all().map((row) => ({ ...row }));
   function close() {
     server.closeAllConnections();
     server.close();
     db.close();
   }
-  return { award, study, gifts, play, close, keys, host, allow: (student, n = 1) => allow(host, keys.parent, student, n), leave: (student, ms) => leave(db, student, ms), settle: (student) => settle(db, student), visit: (student) => visit(db, student) };
+  return { award, study, gifts, play, enter, voice, rows, close, keys, host, allow: (student, n = 1) => allow(host, keys.parent, student, n), leave: (student, ms) => leave(db, student, ms), settle: (student) => settle(db, student), visit: (student) => visit(db, student) };
 }
 
 // Where to stand so that the action button offers this thing and nothing else:

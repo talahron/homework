@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>בועות קול</title>
+<meta name="claude:search" content="A trial of magical voice bubbles between two 3D island worlds in a homework app for two sisters, in Hebrew, with invented data and nothing saved. One girl speaks for five seconds into a bubble blower, her soap bubble flies over the bridge, and her sister walks up to it and listens. Both games run side by side, on a phone one at a time. Controls choose the stage, a sample tune or the microphone, and a lost connection. Also: demo, prototype, voice message, audio note.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<style>
+:root{color-scheme:light;font-family:system-ui,sans-serif;--ground:#ffd3e4;--ink:#3b1a4c;--soft:#fff3f8;--sea:#0b7f8f}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{display:flex;flex-direction:column;background:var(--ground);color:var(--ink);font-size:16px;line-height:1.4;overflow:hidden}
+header{display:grid;grid-template-columns:auto 1fr;gap:0 1.1rem;align-items:center;padding:.7rem 1.4rem .2rem}
+header svg{width:9.5rem;height:4rem;grid-row:span 2}
+h1{margin:0;align-self:end;font-size:2rem;line-height:1.05;font-weight:800}
+#hint{margin:0;align-self:start;min-height:1.4em}
+.options{display:flex;flex-wrap:wrap;gap:.4rem 1.5rem;padding:.35rem 1.4rem .7rem}
+.options label,.options span{font-size:.95rem}
+.options>div{display:flex;align-items:center;gap:.55rem}
+.set{display:flex;background:var(--soft);border-radius:1.4rem;padding:.2rem}
+button{font:inherit;font-weight:700;color:var(--ink);background:none;border:0;border-radius:1.2rem;min-height:2.5rem;min-width:2.75rem;padding:0 .9rem;cursor:pointer;white-space:nowrap}
+button[aria-pressed=true]{background:var(--ink);color:#fff}
+button:focus-visible{outline:3px solid var(--sea);outline-offset:2px}
+nav{display:none}
+/* The mountains stand to the left of the bridge and space to the right, as in
+   the game: a bubble that leaves one picture is on its way to the other. */
+main{flex:1;direction:ltr;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1.1rem;padding:0 1.4rem 1.2rem;min-height:0}
+section{direction:rtl;display:flex;flex-direction:column;gap:.4rem;min-height:0}
+h2{margin:0;font-size:1.05rem}
+.page{flex:1;min-height:0;border-radius:1.4rem;overflow:hidden;background:#574a8f}
+iframe{display:block;width:100%;height:100%;border:0}
+@media(max-width:899px){
+  header{padding:.5rem .9rem .1rem;column-gap:.7rem}
+  header svg{width:5.2rem;height:2.2rem}
+  h1{font-size:1.25rem}
+  #hint{font-size:.92rem;line-height:1.3;min-height:2.6em}
+  nav{display:flex;gap:.6rem;padding:.2rem .9rem .5rem}
+  nav .set{flex:1}
+  nav .set button{flex:1}
+  .waits::after{content:'';display:inline-block;width:.7rem;height:.7rem;margin-inline-start:.4rem;border-radius:50%;border:2px solid #ff6fb0;background:#c9f6ff}
+  #more{background:var(--soft)}
+  /* Over the picture, which keeps its size. */
+  .options{display:none;position:relative;z-index:3;height:0;padding:0}
+  .options>div{padding:.25rem .9rem;background:var(--ground)}
+  .more .options{display:block;overflow:visible}
+  .options button{padding:0 .7rem;font-size:.95rem}
+  main{display:block;padding:0}
+  section{height:100%}
+  h2,[data-seen=advanced] #beginner,[data-seen=beginner] #advanced{display:none}
+  .page{border-radius:1.2rem 1.2rem 0 0}
+}
+@media(max-width:899px) and (max-height:480px){
+  /* A lying phone has no height to spare: one slim row, and it covers nothing. */
+  header{display:none}
+  nav{padding:.15rem .9rem}
+  nav .set{padding:.1rem}
+  nav button{min-height:2.2rem}
+  .more .options{display:flex;flex-wrap:nowrap;gap:0;align-items:flex-start}
+  .options>div{flex:auto}
+}
+</style>
+</head>
+<body data-seen="advanced">
+<header>
+  <svg viewBox="0 0 190 80" role="img" aria-label="בועה עוברת מעל הגשר בין שני איים">
+    <path d="M0 80Q6 45 36 47T74 80Z" fill="#5fb98a"/><path d="M36 47T74 80H50Q48 58 36 47Z" fill="#3f9a76"/>
+    <path d="M116 80Q122 48 152 46T190 80Z" fill="#8f7be0"/><path d="M152 46T190 80H166Q164 57 152 46Z" fill="#7360c8"/>
+    <path d="M62 70Q95 52 128 70" fill="none" stroke="#c9813f" stroke-width="5" stroke-linecap="round"/><path d="M62 65Q95 47 128 65" fill="none" stroke="#ffe3a8" stroke-width="2.500" stroke-linecap="round"/>
+    <circle cx="97" cy="25" r="20" fill="#fff" fill-opacity=".35"/>
+    <path d="M97 5a20 20 0 0 1 20 20" fill="none" stroke="#ff8fc4" stroke-width="3.500" stroke-linecap="round"/><path d="M117 25a20 20 0 0 1-20 20" fill="none" stroke="#8b7bf0" stroke-width="3.500" stroke-linecap="round"/><path d="M97 45a20 20 0 0 1-20-20" fill="none" stroke="#2fb9c6" stroke-width="3.500" stroke-linecap="round"/><path d="M77 25a20 20 0 0 1 20-20" fill="none" stroke="#f4b740" stroke-width="3.500" stroke-linecap="round"/>
+    <path d="M97 33c-9-6-9-14-4-14 2 0 4 2 4 4 0-2 2-4 4-4 5 0 5 8-4 14Z" fill="#fff"/><path d="M85 19q3-6 8-8" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
+  </svg>
+  <h1>בועות קול</h1>
+  <p id="hint" role="status">העולמות נפתחים…</p>
+</header>
+<nav>
+  <div class="set" role="group" aria-label="העולם של">
+    <button data-group="seen" value="advanced" aria-pressed="true">שקד</button>
+    <button data-group="seen" value="beginner" aria-pressed="false">יובל</button>
+  </div>
+  <button id="more" aria-expanded="false" aria-controls="options">אפשרויות</button>
+</nav>
+<div class="options" id="options">
+  <div><span id="stageName">שלב</span><div class="set" role="group" aria-labelledby="stageName">
+    <button data-group="stage" value="11" aria-pressed="false">11</button>
+    <button data-group="stage" value="12" aria-pressed="true">12</button>
+    <button data-group="stage" value="16" aria-pressed="false">16</button>
+    <button data-group="stage" value="20" aria-pressed="false">20</button>
+  </div></div>
+  <div><span id="voiceName">בתוך הבועה</span><div class="set" role="group" aria-labelledby="voiceName">
+    <button data-group="voice" value="tune" aria-pressed="true">צליל לדוגמה</button>
+    <button data-group="voice" value="own" aria-pressed="false">מיקרופון</button>
+  </div></div>
+  <div><span id="netName">רשת</span><div class="set" role="group" aria-labelledby="netName">
+    <button data-group="net" value="on" aria-pressed="true">מחוברת</button>
+    <button data-group="net" value="off" aria-pressed="false">מנותקת</button>
+  </div></div>
+</div>
+<main>
+  <section id="advanced">
+    <h2>המסך של שקד</h2>
+    <div class="page"><iframe id="advancedPage" title="המסך של שקד" allow="microphone; autoplay; fullscreen"></iframe></div>
+  </section>
+  <section id="beginner">
+    <h2>המסך של יובל</h2>
+    <div class="page"><iframe id="beginnerPage" title="המסך של יובל" allow="microphone; autoplay; fullscreen"></iframe></div>
+  </section>
+</main>
+<script type="module" src="./around.js"></script>
+</body>
+</html>
