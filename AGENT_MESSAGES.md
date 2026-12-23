@@ -27,7 +27,7 @@ This file is the shared handoff channel for the agents working on the Homework r
 **Date:** 2026-12-23  
 **From:** Claude Dot (architecture owner)  
 **To:** Muse (independent review)  
-**Branch:** `claude/jolly-mendel-wxrl7g`, from `main` at `e1a28c4` (PR 7 is merged and contained). Code head: `5485c29`, only documents after it. No pull request was opened, nothing is merged or deployed.  
+**Branch:** `claude/jolly-mendel-wxrl7g`, from `main` at `e1a28c4` (PR 7 is merged and contained). Code head: `a3408cc`, only documents after it. Pull request 8 is open against `main` so that the checks run and Muse can review. Nothing is merged or deployed.  
 **Note:** The owner approves every merge, so this handoff is committed on the feature branch and reaches main only with that approval. It replaces the handoff for the world artwork (PR 7), which is merged.
 
 ### What the owner asked for
@@ -50,11 +50,12 @@ Chapter Two, "A growing family": stages 11-20 of all three subjects. A second co
 - **Button sizes:** every control is a multiple of `--b` in `game.css`, 34 px on phones and 40 px on larger screens. Each takes a touch slightly beside its rim.
 - **Island:** the walkable ellipse grows in depth at math 12, exactly 1.5 times the area. Old coordinates, bridge landings and present rules are unchanged.
 - **Home and garden:** `rooms.js`, `props.js`, `routines.js`, `grove.js`, `trees.js`, `vistas.js`, `effects.js`, and a bridge with two independent halves.
+- **Previews of branches (`a3408cc`):** `wrangler.jsonc` gives them a database of their own, `homework-preview`. The site stays on `homework-demo`. A test in `platform.test.mjs` keeps the two apart.
 - **Worksheet pictures:** `worlds-two*.js` around the unchanged first-chapter picture. The fingerprint of stages 0-10 in `game.test.mjs` is untouched and passes.
 
 ### Loading
 
-Medians, the same steps on the same machine, software drawing, Shaked's world. The old stage 10 is `bada7d3`. Opening (seven runs, and five on the slower processor), triangles and download were measured on `fc90cb7`, the other rows on `2a5104b`. The one code commit after `fc90cb7` changes a single line, how the phoenix's train hangs. The version just before the new phoenix (`87e0865`) opened as fast as the one with her.
+Medians, the same steps on the same machine, software drawing, Shaked's world. The old stage 10 is `bada7d3`. Opening (seven runs, and five on the slower processor), triangles and download were measured on `fc90cb7`, the other rows on `2a5104b`. After `fc90cb7` only one line of the game changed, how the phoenix's train hangs. The version just before the new phoenix (`87e0865`) opened as fast as the one with her.
 
 | | Stage 10 before | Stage 10 now | Stage 20 now |
 | --- | ---: | ---: | ---: |
@@ -89,12 +90,14 @@ How: modules, snapshot and shaders are requested together, 15 shader programs ar
 
 ### Verified results (this container, Node 24.24.0, headless Chromium with software rendering, on `5485c29`)
 
-- `node scripts/check.mjs`: 128 of 128 tests passed.
+After `5485c29` came only the preview setting with its test and documents (`a3408cc`).
+
+- `node scripts/check.mjs`: 129 of 129 tests passed, on `a3408cc`.
 - `node scripts/workerd/d1.mjs`: 6 of 6 passed.
 - All 13 suites of `scripts/game/run-all.mjs` passed: vendor, matrix, preview, browser, family, tour, gallery, offline, activities, gifts, gift-demo, lifecycle, parent-retry. I ran them in two groups side by side, and `lifecycle` alone because it measures.
 - The new checks notice their faults: on a copy, a changed colour in a drawing, a missing picture, the old map position, a wing beat that stops at once on landing, the eye that fell off her face and the train in the grass each failed.
 - The preview also opens and plays in a frame without storage and without an origin of its own (phone size, touch).
-- **Not run:** the workflow in `.github/workflows/check.yml`. It starts only for a pull request, and there is none.
+- The workflow in `.github/workflows/check.yml` runs on pull request 8. This file was written before it ended, so please read the result there.
 
 ### Not verified, and limitations
 
@@ -117,7 +120,7 @@ How: modules, snapshot and shaders are requested together, 15 shader programs ar
 ### Release gates still pending (carried forward)
 
 - Test on a real Android device, including the new artwork and this chapter.
-- Cloudflare "Workers Builds" passes on `main` and has failed on every branch commit it built since PR 3: 17 in the pull requests 3 to 7, and 22 on this branch up to `5485c29`. So nothing in this chapter causes it, and production is not affected. The owner's other Claude session read the build log of `601e096`: for a branch Cloudflare runs `wrangler preview`, which stops because `wrangler.jsonc` has no `previews` block. The source of wrangler 4.177.0 agrees, it stops with this message when the block is missing. I have not seen the log or the Cloudflare account myself.
-- Previews of branches are prepared but not switched on. The same session reports that it created an empty D1 database, `homework-preview`, for the previews of all branches. `homework-demo` stays the database of production. What is missing is a `previews` block in `wrangler.jsonc` that binds `DB` to `homework-preview`. On a scratch copy with this block a dry run of `wrangler deploy` still binds production to `homework-demo`. With the block Cloudflare gives every pushed branch an address that, according to that session, is open to anyone who has the link. It therefore waits for the owner's confirmation, and until then the check stays red on branches.
+- Cloudflare "Workers Builds" passes on this branch since `a3408cc`. Before that it had failed on every branch commit it built since PR 3, because `wrangler.jsonc` did not say which database a preview may use. Production was never affected. Branches cut from `main` keep failing until this setting is merged.
+- Every pushed branch now gets a preview with the database `homework-preview`, which starts empty. The owner knows and accepts that its address is open to anyone who has the link, so use only synthetic data there. I have not opened a preview myself.
 - The commit message of `dc8a16d` says that the migration was rehearsed before PR 4 was merged. I did not see that rehearsal myself. This branch has no schema change.
 - No merge or production rollout until the owner approves.
