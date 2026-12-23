@@ -1,28 +1,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import './canvas-stub.mjs';
 
 // Two causes of flicker that a still picture never shows: painted layers that
 // share one plane, and pictures at equal depth that swap places every frame.
-const pen = new Proxy(function () {}, {
-  get: (_, key) => (key === Symbol.toPrimitive ? () => 0 : pen),
-  apply: () => pen,
-  set: () => true,
-});
-const canvas = () => {
-  const el = { width: 1, height: 1 };
-  el.getContext = () => new Proxy({}, { get: (_, key) => (key === 'canvas' ? el : pen), set: () => true });
-  return el;
-};
-globalThis.document = { createElement: canvas };
-globalThis.Path2D = class {
-  moveTo() {}
-  quadraticCurveTo() {}
-};
 globalThis.innerWidth = 390;
 globalThis.innerHeight = 844;
 const T = await import('./public/game/three.js');
 const { group } = await import('./public/game/shape.js');
 const { createCreature } = await import('./public/game/creature.js');
+const { createPhoenix } = await import('./public/game/phoenix.js');
+const { createRabbit } = await import('./public/game/rabbit.js');
 const { buildSky } = await import('./public/game/island.js');
 
 // Area of facing triangles that lie in the same plane under another colour.
@@ -51,10 +39,16 @@ function shared(mesh, gap) {
   return total;
 }
 
-for (const [name, student] of [['dragon', 'advanced'], ['cat', 'beginner']]) test('no two painted layers of the ' + name + ' share a plane, so her wings hold still', () => {
-  for (const math of [2, 5, 6, 7, 10]) {
+const first = (student) => (world, math) => createCreature(world, student, { math, english: 0, reading: 0 });
+for (const [name, create, stages] of [
+  ['dragon', first('advanced'), [2, 5, 6, 7, 10]],
+  ['cat', first('beginner'), [2, 5, 6, 7, 10]],
+  ['phoenix', createPhoenix, [11, 12, 13, 14, 15, 16, 17, 18, 19, 20]],
+  ['rabbit', createRabbit, [11, 12, 13, 14, 15, 16, 17, 18, 19, 20]],
+]) test('no two painted layers of the ' + name + ' share a plane, so her wings hold still', () => {
+  for (const math of stages) {
     const world = group();
-    createCreature(world, student, { math, english: 0, reading: 0 });
+    create(world, math);
     world.traverse((m) => {
       if (m.userData.baked) assert.ok(shared(m, 0.004) < 0.01, 'overlapping layers at stage ' + math);
     });
@@ -69,10 +63,17 @@ test('the two skies crossfade in a fixed order, without a jump anywhere on the b
   let before;
   for (let i = 0; i <= 200; i++) {
     sky.resize(12.95, 28, 0.3, i / 200, 0.45);
-    const seen = new Map();
+    const seen = new Map(),
+      domes = [];
     camera.traverseVisible((m) => {
-      if (m.isMesh) seen.set(m, m.material.opacity);
+      if (!m.isMesh) return;
+      if (m.renderOrder > -10) seen.set(m, m.material.opacity);
+      else domes.push(m);
     });
+    // The night comes in over the day, which stays solid until it is covered.
+    const [day, night] = [-11, -10].map((order) => domes.find((m) => m.renderOrder === order));
+    assert.ok(day ? day.material.opacity === 1 : night.material.opacity === 1, 'there is always a sky');
+    if (i) assert.ok(Math.abs(night.material.opacity - i / 200) < 0.001, 'the night fades in evenly');
     const orders = [...seen.keys()].filter((m) => m.scale.x > 12.95).map((m) => m.renderOrder);
     assert.ok(orders.length > 0, 'a landscape is always in view');
     assert.equal(new Set(orders).size, orders.length, 'each landscape has its own place in the order');

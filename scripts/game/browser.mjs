@@ -10,6 +10,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { chromium } from 'playwright-core';
 import { createLocalServer } from '../../local.mjs';
 import { subjects } from '../../public/game/catalog.js';
+import { programs } from './household.mjs';
 const out = resolve(process.argv[2] || 'review');
 mkdirSync(out, { recursive: true });
 const roles = ['beginner', 'advanced', 'parent'];
@@ -65,89 +66,57 @@ try {
   await page.waitForSelector('canvas[data-area=beginner]');
   assert(!(await page.isVisible('#flight')));
   assert(!(await page.isVisible('#floor')));
-  // Build each isolated 3D stage with the actual browser modules. The SVG
-  // inventory test separately checks all cross-subject combinations.
+  // Build all 21 visual stages of each subject with the actual browser modules.
+  // The Node tests check the cross-subject combinations.
   const models = await page.evaluate(async () => {
+    const { Scene } = await import('/game/three.js');
+    const { buildIsland } = await import('/game/island.js');
     const { createCreature } = await import('/game/creature.js');
-    const { buildHome } = await import('/game/home.js');
-    const { buildGarden } = await import('/game/garden.js');
+    const { createSecond } = await import('/game/companions.js');
     const { inventory, subjects, children } = await import('/game/catalog.js');
-    const { group, dispose } = await import('/game/shape.js');
+    const { release } = await import('/game/shape.js');
+    const kinds = {
+      bed: 'sleep', rug: 'sit', sofa: 'sit', chair: 'sit', lamp: 'lamp', lampLow: 'lamp',
+      windowLow: 'look', windowHigh: 'look', pictureLow: 'look', pictureHigh: 'look',
+      table: 'drink', shelf: 'read', dresser: 'drawer',
+      sprout: 'water', firEast: 'water', firWest: 'shake', firBack: 'shake',
+      butterfly: 'butterfly', pond: 'swim', falls: 'splash', mushrooms: 'bounce',
+      crystals: 'chime', geodes: 'chime', arch: 'pass',
+      // Chapter Two
+      smallBed: 'sleep', kitchen: 'sink', stove: 'cook', fridge: 'snack',
+      basin: 'brush', soap: 'soap', bath: 'bath', toilet: 'flush', washer: 'spin',
+      ownRug: 'sit', ownLamp: 'lamp', ownTable: 'musicbox', ownDecor: 'charm', vanity: 'groom',
+      gallery: 'picture', instrument: 'play', plants: 'tend', homeGlow: 'lamp',
+      raisedBed: 'tend', wonderTree: 'gather', lagoon: 'swim', raft: 'raft', grotto: 'symbol',
+      gate: 'lantern', swing: 'swing', lookout: 'scope', fireflies: 'release', fountain: 'fountain',
+    };
+    // Rows of the catalog that are a whole room or the land itself.
+    const scenery = ['sky', 'island', 'orbit', 'peaks', 'glints', 'room', 'path', 'upper', 'castle', 'saucer', 'flags', 'beacon', 'bathroom', 'ownRoom', 'trail', 'seasons', 'pavilion'];
     const signatures = {};
     for (const child of Object.keys(children))
       for (const subject of subjects) {
         const counts = [];
-        for (let n = 0; n <= 10; n++) {
-          const progress = { [subject]: n },
+        for (let n = 0; n <= 20; n++) {
+          const progress = { math: 0, english: 0, reading: 0, [subject]: n },
             ids = inventory(child, progress),
-            world = group();
-          const ctx = { space: child === 'beginner', world, has: (id) => ids.has(id), spots: [], animations: [] };
+            { world, house, spots } = buildIsland(new Scene(), child, progress),
+            fail = (text) => {
+              throw Error(text + ' at ' + child + ' ' + subject + ' ' + n);
+            };
           if (subject === 'math') {
-            const pet = createCreature(world, child, progress);
-            if (pet.egg !== n < 2 || pet.canFly !== n >= 7) throw Error('Incorrect creature ability');
-          }
-          if (subject === 'english') {
-            const house = buildHome(ctx);
-            if ((house?.floors.length ?? 0) !== (n >= 7 ? 2 : n > 0 ? 1 : 0)) throw Error('Incorrect floor count');
-            for (const id of [
-              'bed',
-              'rug',
-              'pictureHigh',
-              'pictureLow',
-              'lamp',
-              'sofa',
-              'chair',
-              'table',
-              'dresser',
-              'shelf',
-              'windowHigh',
-              'windowLow',
-              'lampLow',
-            ]) {
-              const spot = ctx.spots.find((s) => s.id === id);
-              if (ids.has(id) !== !!spot) throw Error('Incorrect indoor interaction ' + id);
-              if (spot && ['bed', 'lamp'].includes(id) && spot.floor !== Number(n >= 7))
-                throw Error('Wrong bedroom');
-            }
-          }
-          if (subject === 'reading') {
-            buildGarden(ctx);
-            for (const id of ids) {
-              if (['sky', 'island', 'orbit', 'peaks', 'egg', 'glints'].includes(id)) continue;
-              if (!ctx.spots.some((s) => s.id === id)) throw Error('Missing garden action ' + id);
-            }
-          }
-          const kinds = {
-            bed: 'sleep',
-            rug: 'sit',
-            sofa: 'sit',
-            chair: 'sit',
-            lamp: 'lamp',
-            lampLow: 'lamp',
-            windowLow: 'look',
-            windowHigh: 'look',
-            pictureLow: 'look',
-            pictureHigh: 'look',
-            table: 'drink',
-            shelf: 'read',
-            dresser: 'drawer',
-            sprout: 'water',
-            firEast: 'water',
-            firWest: 'shake',
-            firBack: 'shake',
-            butterfly: 'butterfly',
-            pond: 'swim',
-            falls: 'splash',
-            mushrooms: 'bounce',
-            crystals: 'chime',
-            geodes: 'chime',
-            arch: 'pass',
-          };
-          for (const s of ctx.spots) {
+            const pet = createCreature(world, child, progress),
+              second = createSecond(world, child, n);
+            if (pet.egg !== n < 2 || pet.canFly !== n >= 7) fail('Incorrect creature ability');
+            if (!second !== n < 11 || (second && (second.egg !== (n === 11) || second.canFly !== n >= 17))) fail('Incorrect second friend');
+          } else for (const id of ids) if (!scenery.includes(id) && id !== 'egg' && !spots.some((s) => s.id === id)) fail('Missing action ' + id);
+          if ((house?.plan.length ?? 0) !== (subject !== 'english' || !n ? 0 : n >= 15 ? 3 : n >= 7 ? 2 : 1)) fail('Incorrect floor count');
+          for (const s of spots) {
             const expected = s.color ? 'pick' : kinds[s.id];
-            if (!ids.has(s.id) || !s.label || !expected || s.kind !== expected)
-              throw Error('Incorrect activity ' + s.id + ' at ' + child + ' ' + subject + ' ' + n);
+            if (!ids.has(s.id) || !s.label || !expected || s.kind !== expected) fail('Incorrect activity ' + s.id);
           }
+          // Each friend sleeps on the right floor, the second one in her own room.
+          const floors = { bed: Number(n >= 7), lamp: Number(n >= 7), smallBed: n >= 16 ? 2 : 1 };
+          for (const [id, floor] of Object.entries(floors)) if (spots.some((s) => s.id === id && s.floor !== floor)) fail('Wrong bedroom for ' + id);
           let vertices = 0,
             extent = 0;
           world.updateMatrixWorld(true);
@@ -158,20 +127,60 @@ try {
             m.geometry.computeBoundingBox();
             const { min, max } = m.geometry.boundingBox.clone().applyMatrix4(m.matrixWorld);
             extent += max.distanceTo(min);
-            if (!a.array.every(Number.isFinite)) throw Error('Invalid model geometry');
+            if (!a.array.every(Number.isFinite)) fail('Invalid model geometry');
           });
-          counts.push(vertices ? vertices + '/' + extent.toFixed(4) : 0);
-          dispose(world);
+          counts.push(vertices + '/' + extent.toFixed(4));
+          release(world);
         }
         signatures[child + ' ' + subject] = counts;
       }
     return signatures;
   });
   for (const [part, counts] of Object.entries(models)) {
-    assert.equal(new Set(counts).size, 11, part + ' has duplicate 3D stages ' + counts);
-    if (!part.endsWith('math')) assert.equal(counts[0], 0);
+    assert.equal(new Set(counts).size, 21, part + ' has duplicate 3D stages ' + counts);
+    // Without progress there is only the empty land.
+    if (!part.endsWith('math')) assert.equal(counts[0], models[part.split(' ')[0] + ' english'][0]);
   }
-  console.log('66 3D builds, finite vertices, floor assignments and action gates passed');
+  console.log('126 3D builds, finite vertices, floor assignments and action gates passed');
+  // The game never asks a shader whether it worked, because that would mean to
+  // wait for it. Here each one is asked. And whatever a grown world draws, the
+  // primer has asked for its program beforehand.
+  const shaders = await page.evaluate(async () => {
+    const T = await import('/game/three.js');
+    const { primer } = await import('/game/primer.js');
+    const { buildIsland, buildSky } = await import('/game/island.js');
+    const { buildBridge } = await import('/game/bridge.js');
+    const { createCreature } = await import('/game/creature.js');
+    const { createSecond } = await import('/game/companions.js');
+    const { veil } = await import('/game/shape.js');
+    const wrong = [],
+      renderer = new T.WebGLRenderer({ canvas: document.createElement('canvas') }),
+      camera = new T.OrthographicCamera(-60, 60, 36, -36, 0.1, 400);
+    renderer.debug.onShaderError = (gl, ...rest) => wrong.push(rest.map((x) => gl.getProgramInfoLog(rest[0]) + (x === rest[0] ? '' : gl.getShaderInfoLog(x))).join(' '));
+    const ask = primer(renderer, camera);
+    for (const name of ['world', 'family', 'play']) ask(name);
+    const ready = renderer.info.programs.length,
+      scene = new T.Scene(),
+      all = { math: 20, english: 20, reading: 20 };
+    camera.position.set(30, 45, 80);
+    camera.lookAt(30, 0, 0);
+    scene.add(camera);
+    buildSky(scene, camera).resize(120, 72, 0, 0.5);
+    for (const child of ['advanced', 'beginner']) {
+      const { house } = buildIsland(scene, child, all);
+      house.fade(true);
+      createCreature(scene, child, all);
+      veil(createSecond(scene, child, 20).root, 0.5);
+    }
+    buildBridge(scene, 'advanced', false, [], { advanced: true, beginner: true })(10, 1, { advanced: true, beginner: true });
+    renderer.render(scene, camera);
+    for (const program of renderer.info.programs) program.getUniforms();
+    return { wrong, ready, all: renderer.info.programs.length, uniforms: renderer.capabilities.maxVertexUniforms };
+  });
+  assert.deepEqual(shaders.wrong, []);
+  assert.equal(shaders.ready, programs, 'keep the number in household.mjs');
+  assert.equal(shaders.all, shaders.ready, 'a shader is missing in primer.js');
+  console.log(shaders.ready + ' shaders compile and link; the primer asks for all of them');
   await page.keyboard.down('ArrowRight');
   await page.waitForTimeout(850);
   await page.keyboard.up('ArrowRight');
@@ -234,7 +243,7 @@ try {
   await trip(page, capture);
   assert(await page.isVisible('#flight'));
   assert.equal((await homework('advanced', 'world')).progress.math, 11);
-  console.log('Bed, floor, visit, return and raw cap passed');
+  console.log('Bed, floor, visit, return and raw progress above ten passed');
   for (const subject of subjects)
     for (let i = 1; i <= 10; i++) insert.run('beginner', '2026-11-' + String(i).padStart(2, '0'), subject);
   await page.goto('about:blank');

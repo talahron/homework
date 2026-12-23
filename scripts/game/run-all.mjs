@@ -19,6 +19,8 @@ const suites = [
   ['matrix', 'scripts/game/matrix.mjs'],
   ['preview', 'scripts/game/preview.mjs', preview],
   ['browser', 'scripts/game/browser.mjs', out],
+  ['family', 'scripts/game/family.mjs', out],
+  ['tour', 'scripts/game/tour.mjs', out],
   ['gallery', 'scripts/game/gallery.mjs', preview, out],
   ['offline', 'scripts/game/offline.mjs', preview, out],
   ['activities', 'scripts/game/activities.mjs', preview, out],

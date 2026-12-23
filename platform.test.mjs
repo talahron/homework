@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { createLocalServer, staticHeaders } from './local.mjs';
 import { access } from './access.mjs';
-import { group, oval, batch, release, tube } from './public/game/shape.js';
+import { batch, box, flat, group, leaf, oval, release, sculpt, tube } from './public/game/shape.js';
 
 const tokens = { beginner: 'a'.repeat(64), advanced: 'b'.repeat(64), parent: 'c'.repeat(64) };
 const keys = Object.fromEntries(Object.entries(tokens).map(([r, t]) => [createHash('sha256').update(t).digest('hex'), r]));
@@ -52,6 +52,16 @@ test('static assets carry a restrictive policy; the local server mirrors product
   assert.equal(query.status, 401);
 });
 
+test('a preview of a branch gets its own database, never the one with the real homework', () => {
+  const config = JSON.parse(readFileSync('./wrangler.jsonc', 'utf8')),
+    [real, ...others] = config.d1_databases,
+    previews = config.previews.d1_databases;
+  assert.deepEqual([others.length, real.binding, real.database_name], [0, 'DB', 'homework-demo']);
+  assert.deepEqual(previews.map((d) => [d.binding, d.database_name]), [['DB', 'homework-preview']]);
+  assert.match(previews[0].database_id, /^[0-9a-f-]{36}$/);
+  assert.notEqual(previews[0].database_id, real.database_id);
+});
+
 test('no public asset contains a link digest; pages load no inline or external script', () => {
   const digests = Object.keys(access);
   const walk = (dir) =>
@@ -71,14 +81,64 @@ test('no public asset contains a link digest; pages load no inline or external s
   }
 });
 
+test('the game page asks for exactly the modules that the game imports, all at once', () => {
+  const found = new Set();
+  (function follow(path) {
+    if (found.has(path)) return;
+    found.add(path);
+    if (path.endsWith('/three.js')) return;
+    const text = readFileSync(new URL(path, 'file:///x/').pathname.replace('/x/', ''), 'utf8');
+    for (const [, a, b] of text.matchAll(/^import[^;]*?from '([^']+)'|\bimport\('([^']+)'\)/gms)) follow(new URL(a ?? b, 'file:///x/' + path).pathname.replace('/x/', ''));
+  })('public/game/main.js');
+  const html = readFileSync('public/game/index.html', 'utf8'),
+    ahead = [...html.matchAll(/<link rel="modulepreload" href="([^"]+)"/g)].map(([, href]) => new URL(href, 'file:///x/public/game/').pathname.replace('/x/', ''));
+  assert.equal(new Set(ahead).size, ahead.length, 'a module is listed twice');
+  assert.deepEqual([...ahead, 'public/game/main.js'].sort(), [...found].sort());
+  // The first request needs the small modules only: it never waits for the game.
+  const main = readFileSync('public/game/main.js', 'utf8');
+  assert.deepEqual([...main.matchAll(/^import[^;]*?from '([^']+)'/gms)].map(([, from]) => from), ['./progress.js']);
+});
+test('a painted shape is a light note until it is baked', () => {
+  const root = group(),
+    arm = group(root, 1, 0, 0, true);
+  const parts = [
+    oval(root, '#ff0000', 1, 2, 3, 1, 2, 1),
+    box(root, ['#000000', '#ffffff'], 0, 0, 0, 1, 1, 1),
+    leaf(root, { c: '#00ff00', sway: 1 }, [0, 0, 0], [0, 1, 0], 0.2),
+    sculpt(root, [[0, 0, 0, 0.3, 0.3, 0.3, '#0000ff']]),
+  ];
+  oval(arm, '#ff0000', 0, 0, 0, 1, 1, 1);
+  // Builders may still turn, move and stretch what they got back.
+  parts[1].rotation.z = Math.PI / 2;
+  parts[1].scale.x = 3;
+  parts[1].position.y = 5;
+  for (const part of parts) {
+    assert(part.isMesh && !part.visible && part.parent === root);
+    assert.equal(part.material, undefined);
+  }
+  batch(root);
+  assert(parts.every((part) => !part.parent));
+  // One mesh for the still parts, one for the arm that moves by itself.
+  assert.deepEqual(root.children.map((c) => !!c.userData.baked), [false, true]);
+  assert.deepEqual(arm.children.map((c) => !!c.userData.baked), [true]);
+  const { position, normal, tone, fx } = root.children[1].geometry.attributes;
+  assert(position.count === normal.count && position.count === tone.count && position.count === fx.count);
+  // Turned by a quarter, the box is three units tall around its new place.
+  const { count } = parts[0].geometry.attributes.position,
+    ys = Array.from({ length: 24 }, (_, i) => position.getY(count + i));
+  assert.equal(Math.min(...ys).toFixed(3), '3.500');
+  assert.equal(Math.max(...ys).toFixed(3), '6.500');
+});
 test('releasing one model disposes only what it owns', () => {
   const disposed = new Set();
   const watch = (resource) => resource.addEventListener('dispose', () => disposed.add(resource));
   const make = () => {
     const root = group();
-    const a = oval(root, '#ffffff', 0, 0, 0, 1, 1, 1);
-    const b = oval(root, '#000000', 1, 0, 0, 1, 1, 1);
-    const swept = tube(root, '#ffffff', 0.1, [
+    // Shapes with a material of their own; painted ones own nothing before
+    // they are baked.
+    const a = oval(root, flat('#ffffff'), 0, 0, 0, 1, 1, 1);
+    const b = oval(root, flat('#000000'), 1, 0, 0, 1, 1, 1);
+    const swept = tube(root, flat('#ffffff'), 0.1, [
       [0, 0, 0],
       [1, 1, 0],
     ]);

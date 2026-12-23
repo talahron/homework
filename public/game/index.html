@@ -7,6 +7,41 @@
     <meta name="referrer" content="no-referrer" />
     <title>שני איים</title>
     <link rel="stylesheet" href="./game.css" />
+    <!-- Every module of the game, so that they arrive together instead of one
+         level of imports after another. platform.test.mjs keeps the list true. -->
+    <link rel="modulepreload" href="./progress.js" />
+    <link rel="modulepreload" href="./gift-rules.js" />
+    <link rel="modulepreload" href="./catalog.js" />
+    <link rel="modulepreload" href="../progression.js" />
+    <link rel="modulepreload" href="./route.js" />
+    <link rel="modulepreload" href="./places.js" />
+    <link rel="modulepreload" href="./three.js" />
+    <link rel="modulepreload" href="./play.js" />
+    <link rel="modulepreload" href="./activities.js" />
+    <link rel="modulepreload" href="./anatomy.js" />
+    <link rel="modulepreload" href="./bridge.js" />
+    <link rel="modulepreload" href="./companions.js" />
+    <link rel="modulepreload" href="./controls.js" />
+    <link rel="modulepreload" href="./creature.js" />
+    <link rel="modulepreload" href="./effects.js" />
+    <link rel="modulepreload" href="./garden.js" />
+    <link rel="modulepreload" href="./gestures.js" />
+    <link rel="modulepreload" href="./gifts.js" />
+    <link rel="modulepreload" href="./grove.js" />
+    <link rel="modulepreload" href="./home.js" />
+    <link rel="modulepreload" href="./island.js" />
+    <link rel="modulepreload" href="./music.js" />
+    <link rel="modulepreload" href="./phoenix.js" />
+    <link rel="modulepreload" href="./primer.js" />
+    <link rel="modulepreload" href="./props.js" />
+    <link rel="modulepreload" href="./rabbit.js" />
+    <link rel="modulepreload" href="./rig.js" />
+    <link rel="modulepreload" href="./rooms.js" />
+    <link rel="modulepreload" href="./routines.js" />
+    <link rel="modulepreload" href="./scenery.js" />
+    <link rel="modulepreload" href="./shape.js" />
+    <link rel="modulepreload" href="./trees.js" />
+    <link rel="modulepreload" href="./vistas.js" />
   </head>
   <body>
     <canvas aria-label="שני איים, משחק תלת ממדי" tabindex="0"></canvas>
@@ -18,9 +53,20 @@
           <button id="audio" data-icon="music" aria-label="צלילים" title="צלילים"></button>
         </nav>
       </header>
+      <div id="pets" hidden role="group" aria-label="עם מי משחקים">
+        <button id="pet0" aria-pressed="true"><img alt="" /></button>
+        <button id="pet1" aria-pressed="false"><img alt="" /></button>
+      </div>
       <div id="map" hidden aria-hidden="true"><i></i><i></i><b id="marker"></b></div>
       <div id="joystick" aria-label="גרירה להליכה"><i></i></div>
+      <div id="choices" hidden role="group" aria-label="בחירה">
+        <button id="pick0" data-icon="star"></button>
+        <button id="pick1" data-icon="star"></button>
+        <button id="pick2" data-icon="star"></button>
+        <button id="pick3" data-icon="star"></button>
+      </div>
       <div id="actions">
+        <button id="floorDown" hidden data-icon="down"><span></span></button>
         <button id="floor" hidden data-icon="stairs"><span></span></button>
         <button id="gardenAction" hidden data-icon="music"><span></span></button>
         <button id="flight" hidden data-icon="wing"><span></span></button>

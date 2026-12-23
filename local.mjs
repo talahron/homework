@@ -39,16 +39,19 @@ export function createLocalServer(database, keys) {
       ])
     ),
     ['/ui.js', ['ui.js', 'text/javascript; charset=utf-8']],
-    ['/worlds.js', ['worlds.js', 'text/javascript; charset=utf-8']],
+    ...['', '-two', '-two-friends', '-two-garden', '-two-home'].map((part) => [
+      '/worlds' + part + '.js',
+      ['worlds' + part + '.js', 'text/javascript; charset=utf-8'],
+    ]),
     ['/progression.js', ['progression.js', 'text/javascript; charset=utf-8']],
   ]);
   files.set('/game/', ['game/index.html', 'text/html; charset=utf-8']);
-  for (const name of readdirSync(new URL('./public/game/', import.meta.url))) {
-    if (!/^[a-z-]+\.(js|css)$/.test(name)) continue;
-    files.set('/game/' + name, [
-      'game/' + name,
-      name.endsWith('.js') ? 'text/javascript; charset=utf-8' : 'text/css; charset=utf-8',
-    ]);
+  const types = { js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', svg: 'image/svg+xml' };
+  for (const folder of ['game/', 'game/faces/']) {
+    for (const name of readdirSync(new URL('./public/' + folder, import.meta.url))) {
+      const [, type] = /^[a-z0-9-]+\.(js|css|svg)$/.exec(name) ?? [];
+      if (type) files.set('/' + folder + name, [folder + name, types[type]]);
+    }
   }
   return createServer(async (req, res) => {
     try {

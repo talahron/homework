@@ -25,6 +25,7 @@ import {
   tau,
   tube,
 } from './shape.js';
+import { seasonTree } from './trees.js';
 import { flowerColor } from './catalog.js';
 import { CircleGeometry, BufferGeometry, Float32BufferAttribute, ShaderMaterial, CatmullRomCurve3, Vector3 } from './three.js';
 
@@ -43,7 +44,7 @@ function petal(g, c, from, to, w, options) {
   return leaf(g, { c: [blend(vivid(c, 0.9), '#b0307a', 0.14), blend(vivid(c), '#ffffff', 0.12)], sway: wind, glow: 0.22 }, from, to, w, { steps: 3, cup: 0.3, single: true, ...options });
 }
 // A flower head facing the player, about 0.6 across.
-function head(g, c, kind) {
+export function head(g, c, kind) {
   const deep = blend(c, '#8a3f9a', 0.3);
   if (kind === 'rose') {
     // Three whorls of overlapping petals around a bud.
@@ -231,38 +232,65 @@ function butterfly(g, space, animations, spot) {
     g.position.y = (follow ? 2.54 : 3.25) + Math.cos(t * 1.924) * 0.213;
   });
 }
-// Moving water: one light shader for the pond surface and the falls.
+// Moving water: one program for the pond, the falls (`true`) and the lagoon
+// ('lagoon'), which adds the sky and a broken reflection of the moon or sun.
 const water = new Map();
-function current(space, fall) {
-  const key = space + '/' + fall;
+export function current(space, kind) {
+  const key = space + '/' + kind;
   if (water.has(key)) return water.get(key);
-  const [deep, clear, foam] = space
-    ? [[0.36, 0.35, 0.86], [0.56, 0.83, 1.0], [1.0, 0.9, 1.0]]
-    : [[0.2, 0.6, 0.76], [0.55, 0.91, 0.92], [1.0, 1.0, 0.97]];
+  const fall = kind === true;
+  // The colours are numbers handed over, so both worlds share the program.
+  const [deep, clear, foam, sheen, gleam] = space
+    ? [[0.36, 0.35, 0.86], [0.56, 0.83, 1.0], [1.0, 0.9, 1.0], [0.72, 0.5, 0.92], [1.0, 0.86, 0.95]]
+    : [[0.2, 0.6, 0.76], [0.55, 0.91, 0.92], [1.0, 1.0, 0.97], [1.0, 0.82, 0.74], [1.0, 0.9, 0.6]];
   const material = share(
     new ShaderMaterial({
-      uniforms: { time: clock, deep: { value: deep }, clear: { value: clear }, foam: { value: foam } },
-      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader:
-        'uniform float time; uniform vec3 deep; uniform vec3 clear; uniform vec3 foam; varying vec2 vUv; void main(){' +
-        (fall
-          ? `float x = vUv.x * 6.283; float y = vUv.y * 9.0 - time * 1.5;
-          float s = sin(x * 2.0 + sin(y * 0.7)) * 0.5 + sin(x * 5.0 + y * 0.35) * 0.35 + sin(y * 1.9 + x) * 0.25;
-          vec3 c = mix(clear, foam, smoothstep(0.35, 0.8, s)); c = mix(c, deep, smoothstep(0.15, -0.8, s) * 0.55);
-          c = mix(c, foam, smoothstep(0.74, 1.0, vUv.y));
-          gl_FragColor = vec4(c, 0.96 * (1.0 - smoothstep(0.62, 1.0, vUv.y)));`
-          : `vec2 p = (vUv - 0.5) * 2.0; float r = length(p);
-          float w = sin(p.x * 9.0 + time * 1.1 + sin(p.y * 7.0 - time * 0.8)) + sin(p.y * 11.0 - time * 0.9 + p.x * 4.0);
-          vec3 c = mix(clear, deep, smoothstep(1.0, 0.15, r)); c += (foam - c) * smoothstep(1.45, 1.75, w) * 0.75;
-          c = mix(c, foam, smoothstep(0.88, 0.97, r + 0.02 * w) * 0.6); gl_FragColor = vec4(c, 1.0);`) +
-        '}',
-      transparent: !!fall,
+      uniforms: { time: clock, kind: { value: fall ? 2 : kind ? 1 : 0 }, deep: { value: deep }, clear: { value: clear }, foam: { value: foam }, sheen: { value: sheen }, gleam: { value: gleam } },
+      vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `
+uniform float time, kind;
+uniform vec3 deep, clear, foam, sheen, gleam;
+varying vec2 vUv;
+vec3 pond(vec2 p, float r) {
+  float w = sin(p.x * 9.0 + time * 1.1 + sin(p.y * 7.0 - time * 0.8)) + sin(p.y * 11.0 - time * 0.9 + p.x * 4.0);
+  vec3 c = mix(clear, deep, smoothstep(1.0, 0.15, r));
+  c += (foam - c) * smoothstep(1.45, 1.75, w) * 0.75;
+  return mix(c, foam, smoothstep(0.88, 0.97, r + 0.02 * w) * 0.6);
+}
+vec3 lagoon(vec2 p, float r) {
+  float w = sin(p.x * 13.0 + time * 0.9 + sin(p.y * 9.0 - time * 0.7)) + sin(p.y * 17.0 - time * 0.8 + p.x * 5.0);
+  vec3 c = mix(clear, deep, smoothstep(1.0, 0.1, r));
+  c = mix(c, sheen, smoothstep(-0.3, 1.0, p.y) * 0.5);
+  float column = (p.x + 0.12 + 0.05 * sin(p.y * 22.0 + time * 1.6)) * 5.0;
+  float bands = 0.5 + 0.5 * sin(p.y * 36.0 + sin(p.x * 21.0 + time) * 1.4 - time * 1.2);
+  c += gleam * exp(-column * column) * smoothstep(0.2, 0.95, bands) * 0.62 * smoothstep(1.0, 0.45, r);
+  c += (foam - c) * smoothstep(1.55, 1.85, w) * 0.55;
+  return mix(c, foam, smoothstep(0.9, 0.985, r + 0.012 * w) * 0.5);
+}
+vec4 falls() {
+  float x = vUv.x * 6.283;
+  float y = vUv.y * 9.0 - time * 1.5;
+  float s = sin(x * 2.0 + sin(y * 0.7)) * 0.5 + sin(x * 5.0 + y * 0.35) * 0.35 + sin(y * 1.9 + x) * 0.25;
+  vec3 c = mix(clear, foam, smoothstep(0.35, 0.8, s));
+  c = mix(c, deep, smoothstep(0.15, -0.8, s) * 0.55);
+  c = mix(c, foam, smoothstep(0.74, 1.0, vUv.y));
+  return vec4(c, 0.96 * (1.0 - smoothstep(0.62, 1.0, vUv.y)));
+}
+void main() {
+  vec2 p = (vUv - 0.5) * 2.0;
+  float r = length(p);
+  if (kind > 1.5) gl_FragColor = falls();
+  else gl_FragColor = vec4(kind > 0.5 ? lagoon(p, r) : pond(p, r), 1.0);
+}`,
+      transparent: fall,
+      // Solid water does not blend at all, so it needs no program of its own.
+      blending: fall ? 1 : 0,
     }),
   );
   water.set(key, material);
   return material;
 }
-export function buildGarden({ world, has, space, spots, animations }) {
+export function buildGarden({ world, has, space, spots, animations, shape, rim }) {
   function plant(id, scale, label, kind = 'chime', height = 0.55, radius = 0.41, base = 1) {
     const [x, z] = gardenSites[id];
     const spot = { id, x, z, label, kind, height, radius, y: 0, floor: 0, last: -20 };
@@ -330,7 +358,10 @@ export function buildGarden({ world, has, space, spots, animations }) {
   ].entries()) {
     if (has(id)) {
       const w = id === 'firEast';
-      fir(plant(id, s * 1.52, w ? 'להשקות' : 'לנער', w ? 'water' : 'shake', 1.182, 0.676, 1.35).g, space, i + 2);
+      const { g } = plant(id, s * 1.52, w ? 'להשקות' : 'לנער', w ? 'water' : 'shake', 1.182, 0.676, 1.35);
+      // Reading 13 gives each of the three trees a season of its own.
+      if (has('seasons')) seasonTree(g, space, ['blossom', 'autumn', 'frost'][i]);
+      else fir(g, space, i + 2);
     }
   }
   for (const [id, s, c] of [
@@ -368,7 +399,7 @@ export function buildGarden({ world, has, space, spots, animations }) {
       oval(g, { c: space ? ['#b765c0', '#ffc4ef'] : ['#a8694f', '#e3a878'], sway: 0.12 }, x - 0.05, h * 0.92, z, 0.045, 0.13, 0.045, 8);
       leaf(g, { c: green, sway: 0.12 }, [x, 0.05, z], [x + 0.2, h * 0.72, z + 0.05], 0.05, { steps: 3, single: true });
     }
-    const ripple = ring(g, flat('#ffffff', 0.7), 0, 0.2, 0, 0.829, 0.02, 0.625, true);
+    const ripple = ring(g, flat('#ffffff', 0.91), 0, 0.2, 0, 0.829, 0.02, 0.625, true);
     animations.push((t) => {
       ripple.visible = t - spot.last < 1;
       ripple.scale.setScalar(0.129 + ((t - spot.last) % 1));
@@ -418,8 +449,16 @@ export function buildGarden({ world, has, space, spots, animations }) {
   if (has('falls')) {
     const { g } = plant('falls', 1, 'להשפריץ', 'splash', 0, 0.643);
     // A sheet of water pours from the pond over the lip and turns to mist.
-    const path = new CatmullRomCurve3([[-0.62, 0.15, -0.12], [0.02, 0.13, 0.5], [0.42, 0.08, 1.2], [0.56, -0.34, 1.62], [0.6, -1.7, 1.86], [0.62, -3.5, 1.98], [0.62, -5.6, 2.02]].map((p) => new Vector3(...p)));
-    const n = 30,
+    // Where the ground now reaches further, a brook carries it to the new lip.
+    const far = brook(shape, rim, has('lagoon')),
+      [fx, fz] = far ? [-0.12, far - gardenSites.falls[1]] : [0.6, 1.62];
+    const path = new CatmullRomCurve3(
+      (far
+        ? [[-0.62, 0.15, -0.12], [-0.1, 0.12, 0.6], [-0.3, 0.075, 1.7], [-0.5, 0.06, 3.1], [-0.2, 0.055, fz - 0.7], [fx, -0.34, fz], [fx, -1.7, fz + 0.24], [fx, -3.5, fz + 0.36], [fx, -5.6, fz + 0.4]]
+        : [[-0.62, 0.15, -0.12], [0.02, 0.13, 0.5], [0.42, 0.08, 1.2], [0.56, -0.34, 1.62], [0.6, -1.7, 1.86], [0.62, -3.5, 1.98], [0.62, -5.6, 2.02]]
+      ).map((p) => new Vector3(...p)),
+    );
+    const n = far ? 42 : 30,
       pos = [],
       uv = [],
       index = [];
@@ -442,14 +481,14 @@ export function buildGarden({ world, has, space, spots, animations }) {
     geo.setAttribute('uv', new Float32BufferAttribute(uv, 2));
     geo.setIndex(index);
     solid(g, geo, current(space, true));
-    for (const [x, z, s] of [[-0.42, 0.62, 0.2], [0.72, 0.42, 0.22], [-0.1, 1.2, 0.17], [1.02, 1.06, 0.2]]) rock(g, space ? ['#8f77d6', '#f0e2ff'] : ['#9693b4', '#f4ebe6'], x, 0.05, z, s * 1.2, s * 0.8, s, 3);
-    for (const [x, y, r, a] of [[0.62, -4.7, 2.6, 0.26], [0.1, -5.3, 2.4, 0.2], [1.2, -5.2, 2.2, 0.2]]) halo(g, space ? '#e6d6ff' : '#ffffff', x, y, 2.3, r, a);
-    halo(g, space ? '#b9a5ff' : '#bff2f0', 0.6, -2.4, 2.2, 2.6, 0.22);
+    for (const [x, z, s] of far ? [[-0.85, 0.75, 0.2], [0.62, 0.7, 0.22], [-1.02, 1.6, 0.17], [0.42, 1.55, 0.2], [-0.95, fz - 0.9, 0.2], [0.6, fz - 1, 0.18], [-0.8, fz - 0.25, 0.22], [0.62, fz - 0.3, 0.2]] : [[-0.42, 0.62, 0.2], [0.72, 0.42, 0.22], [-0.1, 1.2, 0.17], [1.02, 1.06, 0.2]]) rock(g, space ? ['#8f77d6', '#f0e2ff'] : ['#9693b4', '#f4ebe6'], x, 0.05, z, s * 1.2, s * 0.8, s, 3);
+    for (const [x, y, r, a] of [[0.62, -4.7, 2.6, 0.26], [0.1, -5.3, 2.4, 0.2], [1.2, -5.2, 2.2, 0.2]]) halo(g, space ? '#e6d6ff' : '#ffffff', x + fx - 0.6, y, fz + 0.68, r, a);
+    halo(g, space ? '#b9a5ff' : '#bff2f0', fx, -2.4, fz + 0.58, 2.6, 0.22);
     const drops = Array.from({ length: 6 }, () => oval(g, flat('#f1ffff'), 0, 0, 0, 0.035, 0.081, 0.034, 6));
     animations.push((t) =>
       drops.forEach((drop, i) => {
         const f = (t + i / 6) % 1;
-        drop.position.set(0.56 + 0.52 * Math.sin(i * 6.7), 0.1 - f * 3.1, 1.75 + 0.35 * f);
+        drop.position.set(fx - 0.04 + 0.52 * Math.sin(i * 6.7), 0.1 - f * 3.1, fz + 0.13 + 0.35 * f);
       }),
     );
   }
@@ -463,6 +502,15 @@ export function buildGarden({ world, has, space, spots, animations }) {
       spark(world, x, y, z, s * 1.35);
       halo(world, '#ffe7a0', x, y, z, s * 6, 0.55, 0.04);
     }
+}
+// Where the brook leaves the ground, when that is no longer the old rim.
+function brook(shape, rim, lagoon) {
+  if (!shape || (!shape.wide && !lagoon)) return 0;
+  const x = gardenSites.falls[0] - 0.12;
+  if (!shape.wide) return 11 + Math.sqrt(2.92 ** 2 - (x - 14.6) ** 2);
+  let a = pi / 2;
+  while (a > 0 && rim(a)[0] < x) a -= 0.01;
+  return rim(a)[1] + 0.04;
 }
 function clampArc(f) {
   return Math.max(0, Math.min(pi, ((f - 0.2) / 0.6) * pi));

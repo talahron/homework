@@ -9,8 +9,57 @@ export const pi = Math.PI,
   tau = pi * 2;
 export const vec = (x, y, z) => new T.Vector3(x, y, z);
 export const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
+// three.js works out the place of every object again before every picture, and
+// with it the places of all objects below. Hardly anything in a world moves at
+// any one moment, so these look first whether they have been moved at all. The
+// scene itself must stand still for that (see `mount` in play.js).
+const calm = (Base) =>
+  class extends Base {
+    updateMatrix() {
+      const { position: p, quaternion: q, scale: s, parent } = this,
+        k = (this.known ??= new Float64Array(10));
+      if (
+        this.under === parent &&
+        k[0] === p.x && k[1] === p.y && k[2] === p.z &&
+        k[3] === q.x && k[4] === q.y && k[5] === q.z && k[6] === q.w &&
+        k[7] === s.x && k[8] === s.y && k[9] === s.z
+      )
+        return;
+      this.under = parent;
+      k[0] = p.x;
+      k[1] = p.y;
+      k[2] = p.z;
+      k[3] = q.x;
+      k[4] = q.y;
+      k[5] = q.z;
+      k[6] = q.w;
+      k[7] = s.x;
+      k[8] = s.y;
+      k[9] = s.z;
+      super.updateMatrix();
+    }
+  };
+const Mesh = calm(T.Mesh);
+class Group extends calm(T.Group) {
+  // Most groups only held shapes that were baked into a larger mesh. An empty
+  // one is taken out of the tree, so that nobody visits it before every picture.
+  // It still knows where it belongs, and is back as soon as it holds something.
+  rest() {
+    const { children } = this.parent,
+      i = children.indexOf(this);
+    if (i >= 0) children.splice(i, 1);
+    this.away = true;
+  }
+  add(...things) {
+    if (this.away) {
+      this.away = false;
+      this.parent.children.push(this);
+    }
+    return super.add(...things);
+  }
+}
 export function group(parent, x = 0, y = 0, z = 0, live = false) {
-  const g = new T.Group();
+  const g = new Group();
   g.position.set(x, y, z);
   g.userData.live = live;
   parent?.add(g);
@@ -54,10 +103,11 @@ export function rgb(c) {
 export const blend = (a, b, k) => {
   const x = rgb(a),
     y = rgb(b);
-  return [0, 1, 2].map((i) => x[i] + (y[i] - x[i]) * k);
+  return [x[0] + (y[0] - x[0]) * k, x[1] + (y[1] - x[1]) * k, x[2] + (y[2] - x[2]) * k];
 };
 // A tint is a colour, a [bottom, top] pair, a function of the local point, or
-// an object adding effects: glow (0–1 unlit), sway (wind), shine, facet.
+// an object adding effects: glow (0–1 unlit), sway (wind), shine, facet, and
+// flow: a wave that travels along a plume and grows towards its tip.
 export const tint = (c, effects) => ({ c, ...effects });
 export const lit = (c, glow = 1) => ({ c, glow });
 
@@ -84,9 +134,46 @@ export function mood(name, k) {
   for (const [key, u] of Object.entries(theme(name)))
     u.value = blend(moods.advanced[key], moods.beginner[key], k);
 }
+// Parts that move by themselves can still share one draw call (rig.js). Each
+// point then carries the number of its part, and the places of all parts are
+// handed over together, three rows for each. Every other mesh has one place.
+export const joints = { most: 40 };
+const placing = `
+#ifdef PARTS
+uniform vec4 pose[PARTS * 3];
+vec4 across, up, along;
+void join(float part) {
+  int i = int(part + 0.5) * 3;
+  across = pose[i];
+  up = pose[i + 1];
+  along = pose[i + 2];
+}
+vec3 place(vec3 p) {
+  vec4 q = vec4(p, 1.0);
+  return vec3(dot(across, q), dot(up, q), dot(along, q));
+}
+vec3 aim(vec3 n) { return vec3(dot(across.xyz, n), dot(up.xyz, n), dot(along.xyz, n)); }
+float scale() { return length(vec3(across.x, up.x, along.x)); }
+#else
+#define join(part)
+vec3 place(vec3 p) { return (modelMatrix * vec4(p, 1.0)).xyz; }
+vec3 aim(vec3 n) { return mat3(modelMatrix) * n; }
+float scale() { return length(modelMatrix[0].xyz); }
+#endif
+`;
+// With `pose` a material draws a rig, otherwise an ordinary mesh.
+const brush = (vertexShader, fragmentShader, uniforms, look, pose) =>
+  new T.ShaderMaterial({
+    vertexShader: placing + vertexShader,
+    fragmentShader,
+    uniforms: pose ? { ...uniforms, pose: { value: pose } } : uniforms,
+    defines: pose ? { PARTS: joints.most } : {},
+    ...look,
+  });
 const vertex = `
 attribute vec4 tone;
 attribute vec4 fx;
+attribute vec4 facing;
 uniform float time;
 varying vec4 vTone;
 varying vec4 vLit;
@@ -94,13 +181,21 @@ varying float vShine;
 const vec3 sun = vec3(-0.42, 0.72, 0.55);
 const vec3 back = vec3(0.62, 0.34, -0.71);
 void main() {
-  vec4 w = modelMatrix * vec4(position, 1.0);
+  // The fourth byte of the normal is free, so it holds the number of the part.
+  join(facing.w * 127.0);
+  vec4 w = vec4(place(position), 1.0);
   if (fx.x > 0.0) {
     float a = time * 1.6 + w.x * 0.55 + w.z * 0.35 + fx.y * 6.3;
     w.x += fx.x * (sin(a) + 0.35 * sin(a * 2.3 + 1.0)) * 0.7;
     w.z += fx.x * cos(a * 0.8) * 0.25;
   }
-  vec3 n = normalize(mat3(modelMatrix) * normal);
+  // A mesh without this attribute reads w = 1, so 1 means no flow.
+  if (fx.w < 0.998) {
+    float flow = 1.0 - fx.w,
+      b = time * 2.1 - flow * 5.2 + fx.y * 6.3;
+    w.xyz += flow * scale() * vec3(0.09 * sin(b * 0.7 + 1.0), 0.16 * sin(b), 0.11 * cos(b * 0.8));
+  }
+  vec3 n = normalize(aim(normal));
   vec3 v = normalize((viewMatrix * vec4(n, 0.0)).xyz);
   vTone = tone;
   vLit = vec4(dot(n, sun), n.y, v.z, dot(n, back));
@@ -126,48 +221,149 @@ void main() {
   c += vec3(1.0, 0.98, 0.94) * s * s * 0.85;
   gl_FragColor = vec4(mix(c, vTone.rgb, vTone.a), opacity);
 }`;
-function art(name, own) {
-  const make = () =>
-    new T.ShaderMaterial({
-      vertexShader: vertex,
-      fragmentShader: fragment,
-      uniforms: { ...theme(name), time: clock, opacity: { value: 1 } },
-    });
+// three.js writes into the program itself whether paint is solid, unless it is
+// told not to blend at all. That way solid and see-through paint are drawn by
+// the same program, and nothing has to be prepared when a wall fades.
+const [solidly, blended] = [0, 1];
+export function thin(material, opacity) {
+  material.uniforms.opacity.value = opacity;
+  material.transparent = opacity < 1;
+  material.blending = opacity < 1 ? blended : solidly;
+}
+function art(name, own, pose) {
+  const make = () => brush(vertex, fragment, { ...theme(name), time: clock, opacity: { value: 1 } }, { blending: solidly }, pose);
   return own ? make() : cached('art/' + name, make);
 }
+// The same paint for a mesh that a model shapes by itself every frame.
+export const paint = (name) => art(name, true);
 // Fade a model that has its own material (a house in front of the player).
 export function veil(root, opacity) {
   root.traverse((m) => {
     // Its contact shadows and lights share materials with the island, so they
     // step aside while the walls are see-through.
     if (m.userData.soft) m.visible = opacity === 1;
-    if (m.isSprite) m.material.opacity = (m.userData.full ??= m.material.opacity) * opacity;
-    if (!m.isMesh || !m.material.isShaderMaterial || shared.has(m.material)) return;
-    m.material.uniforms.opacity.value = opacity;
-    m.material.transparent = opacity < 1;
+    if (!m.isMesh || !m.material.uniforms.opacity || shared.has(m.material)) return;
+    if (m.userData.lamp) {
+      m.material.opacity = (m.userData.full ??= m.material.opacity) * opacity;
+      return;
+    }
+    thin(m.material, opacity);
     m.material.depthWrite = opacity === 1;
   });
 }
+
+// ---- Pictures -----------------------------------------------------------
+// Painted pictures, soft spots, lamps and plain colours are one short program.
+// The materials of three.js would be five long ones, and the graphics chip has
+// to prepare every program before its first use.
+const pictureVertex = `
+uniform float front;
+varying vec2 vUv;
+void main() {
+  vUv = uv;
+  vec4 p = modelViewMatrix * vec4(position, 1.0);
+  // The light of a lamp faces the player from every side.
+  if (front > 0.5) {
+    p = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+    p.xy += position.xy * vec2(length(modelMatrix[0].xyz), length(modelMatrix[1].xyz));
+  }
+  gl_Position = projectionMatrix * p;
+}`;
+const pictureFragment = `
+uniform sampler2D map;
+uniform vec3 ink;
+uniform float opacity, plain;
+varying vec2 vUv;
+void main() {
+  gl_FragColor = mix(texture2D(map, vUv), vec4(1.0), plain) * vec4(ink, opacity);
+}`;
+// Without a map it is a plain colour. The opacity can be changed like that of
+// any material of three.js.
+export function picture(map, { color = '#ffffff', opacity = 1, opaque = false, front = false, bright = false } = {}) {
+  const uniforms = { map: { value: map }, ink: { value: rgb(color) }, opacity: { value: opacity }, front: { value: +front }, plain: { value: +!map } };
+  const material = new T.ShaderMaterial({
+    vertexShader: pictureVertex,
+    fragmentShader: pictureFragment,
+    uniforms,
+    transparent: !opaque,
+    depthWrite: opaque,
+    blending: opaque ? solidly : bright ? T.AdditiveBlending : blended,
+  });
+  return Object.defineProperty(material, 'opacity', {
+    get: () => uniforms.opacity.value,
+    set: (v) => {
+      uniforms.opacity.value = v;
+    },
+  });
+}
+// An upright sheet of paper, one wide and one high. `floor` repeats the last
+// row of the picture below it.
+export const sheet = (floor = 0) =>
+  form('sheet' + floor, () => {
+    const geo = new T.BufferGeometry(),
+      rows = [[-0.5 - floor, 0], [-0.5, 0], [0.5, 1]].slice(floor ? 0 : 1);
+    geo.setAttribute('position', new T.Float32BufferAttribute(rows.flatMap(([y]) => [-0.5, y, 0, 0.5, y, 0]), 3));
+    geo.setAttribute('uv', new T.Float32BufferAttribute(rows.flatMap(([, v]) => [0, v, 1, v]), 2));
+    geo.setIndex([0, 1, 3, 0, 3, 2, 2, 3, 5, 2, 5, 4].slice(0, floor ? 12 : 6));
+    return geo;
+  });
 export function flat(color, opacity = 1) {
-  return cached(
-    color + '/' + opacity,
-    () =>
-      new T.MeshBasicMaterial({
-        color,
-        opacity,
-        transparent: opacity < 1,
-        depthWrite: opacity === 1,
-        side: T.DoubleSide,
-      }),
-  );
+  return cached(color + '/' + opacity, () => {
+    const material = picture(null, { color, opacity, opaque: opacity === 1 });
+    material.userData.flat = opacity === 1 && color;
+    return material;
+  });
 }
 
 // ---- Forms --------------------------------------------------------------
+// A painted shape is only a note for batch(): a form, a tint, a place, a turn
+// and a size. An island has four thousand of them, and a mesh of three.js
+// would be some twenty objects each, thrown away again a moment later.
+const none = Object.freeze([]);
+class Part {
+  constructor(parent, geometry, tint, x, y, z, w, h, d) {
+    this.isObject3D = this.isMesh = true;
+    this.parent = parent;
+    this.children = none;
+    this.geometry = geometry;
+    this.userData = { tint };
+    this.position = vec(x, y, z);
+    this.scale = vec(w, h, d);
+    this.pivot = null;
+    // Nothing is drawn before it is baked.
+    this.visible = false;
+  }
+  get rotation() {
+    return (this.pivot ??= new T.Group()).rotation;
+  }
+  get quaternion() {
+    return (this.pivot ??= new T.Group()).quaternion;
+  }
+  // Its place under `inverse`, asked for once, by the baker.
+  place(inverse, out) {
+    const { position: p, scale: s, pivot } = this;
+    if (pivot) out.compose(p, pivot.quaternion, s);
+    else out.set(s.x, 0, 0, p.x, 0, s.y, 0, p.y, 0, 0, s.z, p.z, 0, 0, 0, 1);
+    return out.premultiply(this.parent.matrixWorld).premultiply(inverse);
+  }
+  // three.js tells an object when it moves to another group.
+  dispatchEvent() {}
+  updateMatrixWorld() {}
+  updateWorldMatrix() {}
+  traverse(visit) {
+    visit(this);
+  }
+  removeFromParent() {
+    clear([this]);
+  }
+}
 export function solid(g, geo, c, x = 0, y = 0, z = 0, w = 1, h = 1, d = 1) {
-  const material = c?.isMaterial;
-  // An unbaked part falls back to its plain colour.
-  const m = new T.Mesh(geo, material ? c : flat(typeof c === 'string' ? c : '#c9b8dc'));
-  if (!material) m.userData.tint = c;
+  if (!c?.isMaterial) {
+    const part = new Part(g, geo, c, x, y, z, w, h, d);
+    g.children.push(part);
+    return part;
+  }
+  const m = new Mesh(geo.real?.() ?? geo, c);
   m.position.set(x, y, z);
   m.scale.set(w, h, d);
   g.add(m);
@@ -187,10 +383,24 @@ export function oval(g, c, x, y, z, w, h, d, segments = 14) {
   );
 }
 // A chamfered box: 24 vertices whose normals stay on the faces, so the
-// chamfers shade like a soft rounded edge for 44 triangles.
+// chamfers shade like a soft rounded edge for 44 triangles. Every box is the
+// same pattern with other lengths, so the pattern is worked out only once.
 function chamfer(w, h, d, r) {
   const s = [w / 2, h / 2, d / 2];
   r = Math.min(r, ...s.map((v) => v * 0.98));
+  const pattern = form(r > 0 ? 'chamfer' : 'cuboid', () => cuboid(r > 0 ? 0.5 : 0)),
+    corner = pattern.attributes.position.array,
+    normal = pattern.attributes.normal.array,
+    pos = new Float32Array(72);
+  for (let i = 0; i < 72; i++) pos[i] = Math.sign(corner[i]) * (normal[i] ? s[i % 3] : s[i % 3] - r);
+  const geo = new T.BufferGeometry();
+  geo.setAttribute('position', new T.BufferAttribute(pos, 3));
+  geo.setAttribute('normal', new T.BufferAttribute(normal, 3));
+  geo.setIndex(new T.BufferAttribute(pattern.index.array, 1));
+  return geo;
+}
+function cuboid(r) {
+  const s = [1, 1, 1];
   const pos = [],
     normal = [],
     index = [],
@@ -324,51 +534,226 @@ export function ring(g, c, x, y, z, r, size, stretch = 1, horizontal = false, si
   if (horizontal) m.rotation.x = pi / 2;
   return m;
 }
+// The Catmull-Rom curve of three.js, with the terms of every stretch worked out
+// once instead of at each of the few hundred steps that measure its length.
+// Returns places along it, evenly spaced by length or by parameter, and a
+// frame at each that never twists (three.js, computeFrenetFrames).
+const measure = 200;
+function track(points, count, { even = false, soft = false } = {}) {
+  const n = points.length - 1,
+    terms = new Float64Array(n * 12),
+    far = (i, j, a) => 2 * points[i][a] - points[j][a];
+  for (let i = 0; i < n; i++) {
+    const b = points[i],
+      c = points[i + 1],
+      d = i + 2 <= n ? points[i + 2] : [0, 1, 2].map((a) => far(n, n - 1, a)),
+      // Two points alone share one imagined neighbour.
+      a = i ? points[i - 1] : n === 1 ? d : [0, 1, 2].map((k) => far(0, 1, k));
+    let u = 1,
+      v = 1,
+      w = 1;
+    if (soft) {
+      // Centripetal: the time between two points grows with the root of the way.
+      const gap = (p, q) => ((p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2 + (p[2] - q[2]) ** 2) ** 0.25;
+      v = gap(b, c);
+      if (v < 1e-4) v = 1;
+      u = gap(a, b);
+      if (u < 1e-4) u = v;
+      w = gap(c, d);
+      if (w < 1e-4) w = v;
+    }
+    for (let k = 0; k < 3; k++) {
+      const p = b[k],
+        q = c[k],
+        s = soft ? ((p - a[k]) / u - (q - a[k]) / (u + v) + (q - p) / v) * v : (q - a[k]) * 0.5,
+        e = soft ? ((q - p) / v - (d[k] - p) / (v + w) + (d[k] - q) / w) * v : (d[k] - p) * 0.5,
+        at = i * 12 + k * 4;
+      terms[at] = p;
+      terms[at + 1] = s;
+      terms[at + 2] = -3 * p + 3 * q - 2 * s - e;
+      terms[at + 3] = 2 * p - 2 * q + s + e;
+    }
+  }
+  let x = 0,
+    y = 0,
+    z = 0;
+  const go = (t) => {
+    const f = n * t,
+      i = Math.min(n - 1, Math.floor(f)),
+      k = f - i,
+      at = i * 12;
+    x = terms[at] + k * (terms[at + 1] + k * (terms[at + 2] + k * terms[at + 3]));
+    y = terms[at + 4] + k * (terms[at + 5] + k * (terms[at + 6] + k * terms[at + 7]));
+    z = terms[at + 8] + k * (terms[at + 9] + k * (terms[at + 10] + k * terms[at + 11]));
+  };
+  const lengths = new Float64Array(measure + 1);
+  go(0);
+  for (let i = 1; i <= measure; i++) {
+    const px = x,
+      py = y,
+      pz = z;
+    go(i / measure);
+    lengths[i] = lengths[i - 1] + Math.sqrt((x - px) ** 2 + (y - py) ** 2 + (z - pz) ** 2);
+  }
+  const path = new Float64Array(count * 3 + 3),
+    normals = new Float64Array(count * 3 + 3),
+    binormals = new Float64Array(count * 3 + 3);
+  let tx = 0,
+    ty = 0,
+    tz = 0,
+    nx = 0,
+    ny = 0,
+    nz = 0;
+  for (let i = 0, low = 0; i <= count; i++) {
+    // The parameter at this share of the whole length.
+    const goal = (i / count) * lengths[measure];
+    while (low < measure - 1 && lengths[low + 1] <= goal) low++;
+    const t = i === count ? 1 : (low + (goal - lengths[low]) / (lengths[low + 1] - lengths[low] || 1)) / measure;
+    go(even ? t : i / count);
+    path[i * 3] = x;
+    path[i * 3 + 1] = y;
+    path[i * 3 + 2] = z;
+    go(Math.max(0, t - 1e-4));
+    const ax = x,
+      ay = y,
+      az = z;
+    go(Math.min(1, t + 1e-4));
+    const ox = tx,
+      oy = ty,
+      oz = tz,
+      q = 1 / (Math.sqrt((x - ax) ** 2 + (y - ay) ** 2 + (z - az) ** 2) || 1);
+    tx = (x - ax) * q;
+    ty = (y - ay) * q;
+    tz = (z - az) * q;
+    if (!i) {
+      // Any direction across the start will do: the axis it leans to least.
+      const u = Math.abs(tx),
+        v = Math.abs(ty),
+        w = Math.abs(tz),
+        a = w <= u && w <= v ? [0, 0, 1] : v <= u ? [0, 1, 0] : [1, 0, 0];
+      let cx = ty * a[2] - tz * a[1],
+        cy = tz * a[0] - tx * a[2],
+        cz = tx * a[1] - ty * a[0];
+      const k = 1 / (Math.sqrt(cx * cx + cy * cy + cz * cz) || 1);
+      cx *= k;
+      cy *= k;
+      cz *= k;
+      nx = ty * cz - tz * cy;
+      ny = tz * cx - tx * cz;
+      nz = tx * cy - ty * cx;
+    } else {
+      // Turn the last frame by as much as the direction has turned.
+      let cx = oy * tz - oz * ty,
+        cy = oz * tx - ox * tz,
+        cz = ox * ty - oy * tx;
+      const len = Math.sqrt(cx * cx + cy * cy + cz * cz);
+      if (len > Number.EPSILON) {
+        cx /= len;
+        cy /= len;
+        cz /= len;
+        const a = Math.acos(clamp(ox * tx + oy * ty + oz * tz, -1, 1)),
+          cos = Math.cos(a),
+          sin = Math.sin(a),
+          dot = (cx * nx + cy * ny + cz * nz) * (1 - cos),
+          mx = nx * cos + (cy * nz - cz * ny) * sin + cx * dot,
+          my = ny * cos + (cz * nx - cx * nz) * sin + cy * dot;
+        nz = nz * cos + (cx * ny - cy * nx) * sin + cz * dot;
+        nx = mx;
+        ny = my;
+      }
+    }
+    normals[i * 3] = nx;
+    normals[i * 3 + 1] = ny;
+    normals[i * 3 + 2] = nz;
+    binormals[i * 3] = ty * nz - tz * ny;
+    binormals[i * 3 + 1] = tz * nx - tx * nz;
+    binormals[i * 3 + 2] = tx * ny - ty * nx;
+  }
+  return { path, normals, binormals };
+}
+// Rings of `sides` points along a track, joined into a skin. Many share one
+// size, and with it the same list of triangles. `back` is for rings that run
+// the other way round.
+const skins = new Map();
+function rings(count, sides, back = false) {
+  const key = count + (back ? '-' : '/') + sides;
+  if (!skins.has(key)) {
+    const index = new Uint16Array(count * sides * 6);
+    for (let i = 0, at = 0; i < count; i++)
+      for (let j = 0; j < sides; j++) {
+        const a = i * sides + j,
+          d = i * sides + ((j + 1) % sides),
+          b = a + sides,
+          c = d + sides;
+        for (const v of back ? [a, b, d, b, c, d] : [a, d, b, d, c, b]) index[at++] = v;
+      }
+    skins.set(key, index);
+  }
+  return skins.get(key);
+}
+// The least a form can be for the baker. Only a shape with a material of its
+// own, which is never baked, needs the real thing.
+class Form {
+  constructor(position, normal, index) {
+    this.attributes = { position: { array: position, count: position.length / 3 }, normal: { array: normal } };
+    this.index = { array: index };
+    this.userData = {};
+  }
+  real() {
+    const geo = new T.BufferGeometry();
+    geo.setAttribute('position', new T.BufferAttribute(this.attributes.position.array, 3));
+    geo.setAttribute('normal', new T.BufferAttribute(this.attributes.normal.array, 3));
+    geo.setIndex(new T.BufferAttribute(this.index.array, 1));
+    return geo;
+  }
+  dispose() {}
+}
+const skinned = (position, normal, index) => new Form(position, normal, index);
 export function tube(g, c, r, points, steps = 12, sides = 6) {
-  const curve = new T.CatmullRomCurve3(points.map((v) => vec(...v)));
-  return solid(g, new T.TubeGeometry(curve, steps, r, sides, false), c);
+  const { path, normals, binormals } = track(points, steps, { even: true, soft: true }),
+    pos = new Float32Array((steps + 1) * sides * 3),
+    normal = new Float32Array(pos.length);
+  for (let i = 0, at = 0; i <= steps; i++)
+    for (let j = 0; j < sides; j++) {
+      const a = (tau * j) / sides,
+        u = -Math.cos(a),
+        v = Math.sin(a);
+      for (let k = i * 3; k < i * 3 + 3; k++, at++) {
+        normal[at] = normals[k] * u + binormals[k] * v;
+        pos[at] = path[k] + normal[at] * r;
+      }
+    }
+  return solid(g, skinned(pos, normal, rings(steps, sides, true)), c);
 }
 export function lathe(g, c, profile, n = 24, x = 0, y = 0, z = 0) {
-  return solid(g, new T.LatheGeometry(profile.map((p) => new T.Vector2(...p)), n), c, x, y, z);
+  return solid(g, form('lathe' + [n, ...profile].join(), () => new T.LatheGeometry(profile.map((p) => new T.Vector2(...p)), n)), c, x, y, z);
 }
 // Swept tapered tubes give necks, tails and horns a smooth varying section.
 export function sweep(g, c, points, radii, sides = 10, detail = 4) {
-  const curve = new T.CatmullRomCurve3(
-    points.map((p) => vec(...p)),
-    false,
-    'catmullrom',
-  );
   const count = (points.length - 1) * detail,
-    path = curve.getPoints(count);
-  const { normals, binormals } = curve.computeFrenetFrames(count, false);
-  const verts = [],
-    indices = [];
-  for (let i = 0; i <= count; i++) {
+    { path, normals, binormals } = track(points, count),
+    pos = new Float32Array((count + 1) * sides * 3),
+    normal = new Float32Array(pos.length),
+    index = rings(count, sides);
+  for (let i = 0, at = 0; i <= count; i++) {
     const f = i / detail,
       k = Math.floor(f),
       r = radii[k] + ((radii[k + 1] ?? 0) - radii[k]) * (f - k);
     for (let j = 0; j < sides; j++) {
       const a = (tau * j) / sides,
-        p = path[i]
-          .clone()
-          .addScaledVector(normals[i], Math.cos(a) * r)
-          .addScaledVector(binormals[i], Math.sin(a) * r);
-      verts.push(p.x, p.y, p.z);
-      if (i < count) {
-        const b = i * sides + j,
-          n = i * sides + ((j + 1) % sides);
-        indices.push(b, n, b + sides, n, n + sides, b + sides);
-      }
+        u = Math.cos(a) * r,
+        v = Math.sin(a) * r;
+      for (let q = i * 3; q < i * 3 + 3; q++) pos[at++] = path[q] + normals[q] * u + binormals[q] * v;
     }
   }
-  const geo = new T.BufferGeometry();
-  geo.setAttribute('position', new T.Float32BufferAttribute(verts, 3));
-  geo.setIndex(indices);
-  geo.computeVertexNormals();
-  return solid(g, geo, c);
+  smooth(pos, normal, index);
+  return solid(g, skinned(pos, normal, index), c);
 }
 // Outlines are drawn in local xy with optional quadratic control points.
 export function relief(g, c, x, y, z, outline, depth = 0.06, b = 0.015, curve = 6) {
+  return solid(g, form(['relief', depth, b, curve, ...outline].join(), () => carve(outline, depth, b, curve)), c, x, y, z - depth / 2);
+}
+function carve(outline, depth, b, curve) {
   const s = new T.Shape();
   s.moveTo(...outline[0]);
   for (const p of outline.slice(1)) {
@@ -376,7 +761,7 @@ export function relief(g, c, x, y, z, outline, depth = 0.06, b = 0.015, curve = 
     else s.quadraticCurveTo(...p);
   }
   s.closePath();
-  const geo = new T.ExtrudeGeometry(s, {
+  return new T.ExtrudeGeometry(s, {
     depth,
     steps: 1,
     bevelEnabled: !!b,
@@ -385,23 +770,22 @@ export function relief(g, c, x, y, z, outline, depth = 0.06, b = 0.015, curve = 
     bevelSegments: 1,
     curveSegments: curve,
   });
-  return solid(g, geo, c, x, y, z - depth / 2);
 }
 // One pointed leaf, petal, feather or grass blade with a raised midrib, seen
 // from both sides. It starts at `from`, ends at `to` and arches along `bow`.
 // `shape` moves the widest point: below 1 near the base, above 1 near the tip.
 // `single` keeps the front only, for blades the camera never gets behind.
 export function leaf(g, c, from, to, width, { bow = [0, 0, 0], face = [0, 0, 1], shape = 1, cup = 0.22, steps = 4, blunt = 0, single = false } = {}) {
-  const rows = steps + 1,
-    count = rows * 3,
-    sides = single ? 1 : 2,
-    pos = new Float32Array(count * 3 * sides),
-    normal = new Float32Array(count * 3 * sides),
-    index = [];
+  const { index, along, half } = blades(steps, single),
+    outline = contour(steps, shape, blunt),
+    count = (steps + 1) * 3,
+    pos = new Float32Array(count * (single ? 3 : 6)),
+    normal = new Float32Array(pos.length);
   const dx = to[0] - from[0],
     dy = to[1] - from[1],
-    dz = to[2] - from[2];
-  for (let i = 0; i <= steps; i++) {
+    dz = to[2] - from[2],
+    rib = cup * width;
+  for (let i = 0, at = 0; i <= steps; i++) {
     const f = i / steps,
       arch = 4 * f * (1 - f),
       lean = 4 - 8 * f;
@@ -420,49 +804,91 @@ export function leaf(g, c, from, to, width, { bow = [0, 0, 0], face = [0, 0, 1],
     sx *= q;
     sy *= q;
     sz *= q;
-    const nx = sy * tz - sz * ty,
-      ny = sz * tx - sx * tz,
-      nz = sx * ty - sy * tx;
-    const w = width * Math.max(Math.max(0, Math.sin(pi * Math.pow(f, shape))) ** 0.8, blunt * (f > 0 ? 1 : 0.4));
-    for (let k = 0; k < 3; k++) {
-      const at = (i * 3 + k) * 3,
-        side = (k - 1) * w,
-        rib = k === 1 ? cup * width : 0;
-      pos[at] = from[0] + dx * f + bow[0] * arch + sx * side + nx * rib;
-      pos[at + 1] = from[1] + dy * f + bow[1] * arch + sy * side + ny * rib;
-      pos[at + 2] = from[2] + dz * f + bow[2] * arch + sz * side + nz * rib;
-    }
-    if (i < steps)
-      for (let k = i * 3; k < i * 3 + 2; k++) index.push(k, k + 1, k + 3, k + 1, k + 4, k + 3);
+    const x = from[0] + dx * f + bow[0] * arch,
+      y = from[1] + dy * f + bow[1] * arch,
+      z = from[2] + dz * f + bow[2] * arch,
+      w = width * outline[i];
+    pos[at++] = x - sx * w;
+    pos[at++] = y - sy * w;
+    pos[at++] = z - sz * w;
+    pos[at++] = x + (sy * tz - sz * ty) * rib;
+    pos[at++] = y + (sz * tx - sx * tz) * rib;
+    pos[at++] = z + (sx * ty - sy * tx) * rib;
+    pos[at++] = x + sx * w;
+    pos[at++] = y + sy * w;
+    pos[at++] = z + sz * w;
   }
-  smooth(pos, normal, index);
-  if (!single) {
-    // Both faces carry their own outward normals.
-    const faces = index.length;
-    for (let i = 0; i < count * 3; i++) {
-      pos[count * 3 + i] = pos[i];
-      normal[count * 3 + i] = -normal[i];
+  smooth(pos, normal, half);
+  // Both faces carry their own outward normals.
+  if (!single)
+    for (let i = 0, back = count * 3; i < count * 3; i++, back++) {
+      pos[back] = pos[i];
+      normal[back] = -normal[i];
     }
-    for (let i = 0; i < faces; i += 3) index.push(index[i] + count, index[i + 2] + count, index[i + 1] + count);
-  }
-  const geo = new T.BufferGeometry();
-  geo.setAttribute('position', new T.BufferAttribute(pos, 3));
-  geo.setAttribute('normal', new T.BufferAttribute(normal, 3));
-  geo.setIndex(index);
-  // Leaf-local coordinate along the blade, for base-to-tip gradients.
-  geo.userData.along = Array.from({ length: count * sides }, (_, i) => Math.floor((i % count) / 3) / steps);
+  const geo = skinned(pos, normal, index);
+  geo.userData.along = along;
   return solid(g, geo, c);
 }
-// Two triangles of grass, always facing the camera side.
-export function blade(g, c, [x, y, z], [tx, ty, tz], width) {
-  const mx = x + (tx - x) * 0.36,
-    my = y + (ty - y) * 0.42,
-    geo = new T.BufferGeometry();
-  geo.setAttribute('position', new T.BufferAttribute(new Float32Array([x, y, z, mx + width, my, z, tx, ty, tz, mx - width, my, z]), 3));
-  geo.setAttribute('normal', new T.BufferAttribute(new Float32Array([0, 0.5, 1, 0.6, 0.6, 1, 0, 1, 0.8, -0.6, 0.6, 1]), 3));
-  geo.setIndex([0, 1, 2, 0, 2, 3]);
-  geo.userData.along = [0, 0.42, 1, 0.42];
-  return solid(g, geo, c);
+// What all leaves with the same number of steps have in common: the triangles
+// (of the front alone in `half`) and the leaf-local coordinate along the blade,
+// for base-to-tip gradients.
+const foliage = new Map();
+function blades(steps, single) {
+  const key = steps + (single ? '/' : '//');
+  if (foliage.has(key)) return foliage.get(key);
+  const count = (steps + 1) * 3,
+    sides = single ? 1 : 2,
+    half = [];
+  for (let i = 0; i < steps; i++)
+    for (let k = i * 3; k < i * 3 + 2; k++) half.push(k, k + 1, k + 3, k + 1, k + 4, k + 3);
+  const back = [];
+  for (let i = 0; i < half.length; i += 3) back.push(half[i] + count, half[i + 2] + count, half[i + 1] + count);
+  const made = {
+    half: new Uint16Array(half),
+    index: new Uint16Array(single ? half : [...half, ...back]),
+    along: Float64Array.from({ length: count * sides }, (_, i) => Math.floor((i % count) / 3) / steps),
+  };
+  foliage.set(key, made);
+  return made;
+}
+const contours = new Map();
+function contour(steps, shape, blunt) {
+  const key = steps + '/' + shape + '/' + blunt;
+  if (!contours.has(key))
+    contours.set(
+      key,
+      Float64Array.from({ length: steps + 1 }, (_, i) =>
+        Math.max(Math.max(0, Math.sin(pi * Math.pow(i / steps, shape))) ** 0.8, blunt * (i > 0 ? 1 : 0.4)),
+      ),
+    );
+  return contours.get(key);
+}
+// Blades of grass, two triangles each, always facing the camera side. A meadow
+// has hundreds, so they are noted down one by one and made as a single part:
+//   const grow = turf(world, { sway, glow }); grow(tint, root, tip, width); grow.done();
+export function turf(g, look) {
+  const pos = [],
+    normal = [],
+    tones = [],
+    index = [];
+  function grow(c, [x, y, z], [tx, ty, tz], width) {
+    const mx = x + (tx - x) * 0.36,
+      my = y + (ty - y) * 0.42,
+      a = rgb(c[0]),
+      b = rgb(c[1]),
+      at = pos.length / 3;
+    pos.push(x, y, z, mx + width, my, z, tx, ty, tz, mx - width, my, z);
+    normal.push(0, 0.5, 1, 0.6, 0.6, 1, 0, 1, 0.8, -0.6, 0.6, 1);
+    for (const f of [0, 0.42, 1, 0.42]) tones.push(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f);
+    index.push(at, at + 1, at + 2, at, at + 2, at + 3);
+  }
+  grow.done = () => {
+    if (!index.length) return;
+    const geo = skinned(new Float32Array(pos), new Float32Array(normal), new (pos.length > 196605 ? Uint32Array : Uint16Array)(index));
+    geo.userData.tones = Float64Array.from(tones);
+    solid(g, geo, { c: '#ffffff', ...look });
+  };
+  return grow;
 }
 // Area-weighted vertex normals, left unnormalised: the baker scales them.
 function smooth(p, n, index) {
@@ -479,11 +905,15 @@ function smooth(p, n, index) {
     const x = ay * bz - az * by,
       y = az * bx - ax * bz,
       z = ax * by - ay * bx;
-    for (const k of [a, b, c]) {
-      n[k] += x;
-      n[k + 1] += y;
-      n[k + 2] += z;
-    }
+    n[a] += x;
+    n[a + 1] += y;
+    n[a + 2] += z;
+    n[b] += x;
+    n[b + 1] += y;
+    n[b + 2] += z;
+    n[c] += x;
+    n[c + 1] += y;
+    n[c + 2] += z;
   }
 }
 
@@ -493,89 +923,130 @@ function smooth(p, n, index) {
 // meshed once with surface nets when the model is built. Each mass is
 // [x, y, z, rx, ry, rz, colour] or a capsule [x, y, z, r, x2, y2, z2, r2, colour].
 export function sculpt(g, masses, { cell = 0.055, soft = 0.09, paint } = {}) {
-  const parts = masses.map((m) => (m.length === 7 ? { e: m, c: rgb(m[6]) } : { k: m, c: rgb(m[8]) }));
-  const lo = [Infinity, Infinity, Infinity],
-    hi = [-Infinity, -Infinity, -Infinity];
-  for (const { e, k } of parts)
+  const size = masses.length,
+    colours = new Float64Array(size * 3),
+    lo = [Infinity, Infinity, Infinity],
+    hi = [-Infinity, -Infinity, -Infinity],
+    // The numbers of all masses in one row, as the innermost loop reads them:
+    // a centre and one over the radii, or an end, the way to the other end,
+    // one over its square, the radius there and by how much it changes.
+    round = new Uint8Array(size),
+    data = new Float64Array(size * 9);
+  masses.forEach((m, i) => {
+    const o = i * 9;
+    round[i] = m.length === 7 ? 1 : 0;
+    colours.set(rgb(m[round[i] ? 6 : 8]), i * 3);
     for (let a = 0; a < 3; a++) {
-      lo[a] = Math.min(lo[a], e ? e[a] - e[3 + a] : Math.min(k[a] - k[3], k[4 + a] - k[7]));
-      hi[a] = Math.max(hi[a], e ? e[a] + e[3 + a] : Math.max(k[a] + k[3], k[4 + a] + k[7]));
+      lo[a] = Math.min(lo[a], round[i] ? m[a] - m[3 + a] : Math.min(m[a] - m[3], m[4 + a] - m[7]));
+      hi[a] = Math.max(hi[a], round[i] ? m[a] + m[3 + a] : Math.max(m[a] + m[3], m[4 + a] + m[7]));
+      data[o + a] = m[a];
+      data[o + 3 + a] = round[i] ? 1 / m[3 + a] : m[4 + a] - m[a];
     }
+    data[o + 6] = round[i] ? Math.min(m[3], m[4], m[5]) : 1 / (data[o + 3] ** 2 + data[o + 4] ** 2 + data[o + 5] ** 2);
+    data[o + 7] = round[i] ? 0 : m[3];
+    data[o + 8] = round[i] ? 0 : m[7] - m[3];
+  });
   const n = lo.map((v, a) => Math.ceil((hi[a] - v + soft) / cell) + 3);
   for (let a = 0; a < 3; a++) lo[a] = (lo[a] + hi[a]) / 2 - ((n[a] - 1) * cell) / 2;
-  const near = new Float32Array(parts.length);
+  const near = new Float32Array(size),
+    sharp = 4 / soft;
   function field(x, y, z) {
-    let sum = 0,
-      min = Infinity;
-    for (let i = 0; i < parts.length; i++) {
-      const { e, k } = parts[i];
+    let min = Infinity;
+    for (let i = 0, o = 0; i < size; i++, o += 9) {
+      const px = x - data[o],
+        py = y - data[o + 1],
+        pz = z - data[o + 2],
+        ax = data[o + 3],
+        ay = data[o + 4],
+        az = data[o + 5];
       let d;
-      if (e) {
-        const px = (x - e[0]) / e[3],
-          py = (y - e[1]) / e[4],
-          pz = (z - e[2]) / e[5];
-        const k0 = Math.sqrt(px * px + py * py + pz * pz),
-          k1 = Math.sqrt((px / e[3]) ** 2 + (py / e[4]) ** 2 + (pz / e[5]) ** 2);
-        d = k1 ? (k0 * (k0 - 1)) / k1 : -Math.min(e[3], e[4], e[5]);
+      if (round[i]) {
+        const ux = px * ax,
+          uy = py * ay,
+          uz = pz * az,
+          vx = ux * ax,
+          vy = uy * ay,
+          vz = uz * az,
+          k0 = Math.sqrt(ux * ux + uy * uy + uz * uz),
+          k1 = Math.sqrt(vx * vx + vy * vy + vz * vz);
+        d = k1 ? (k0 * (k0 - 1)) / k1 : -data[o + 6];
       } else {
-        const ax = k[4] - k[0],
-          ay = k[5] - k[1],
-          az = k[6] - k[2];
-        const f = clamp(((x - k[0]) * ax + (y - k[1]) * ay + (z - k[2]) * az) / (ax * ax + ay * ay + az * az), 0, 1);
-        d = Math.hypot(x - k[0] - ax * f, y - k[1] - ay * f, z - k[2] - az * f) - k[3] - (k[7] - k[3]) * f;
+        let f = (px * ax + py * ay + pz * az) * data[o + 6];
+        f = f < 0 ? 0 : f > 1 ? 1 : f;
+        const qx = px - ax * f,
+          qy = py - ay * f,
+          qz = pz - az * f;
+        d = Math.sqrt(qx * qx + qy * qy + qz * qz) - data[o + 7] - data[o + 8] * f;
       }
       near[i] = d;
       if (d < min) min = d;
     }
-    // Exponential smooth minimum, anchored at the nearest mass.
-    for (let i = 0; i < parts.length; i++) sum += near[i] = Math.exp((-4 * (near[i] - min)) / soft);
-    return min - (Math.log(sum) * soft) / 4;
+    // Exponential smooth minimum, anchored at the nearest mass. What is far
+    // behind it adds nothing a number could hold.
+    let sum = 0;
+    for (let i = 0; i < size; i++) {
+      const q = (near[i] - min) * sharp;
+      if (q > 40) near[i] = 0;
+      else sum += near[i] = Math.exp(-q);
+    }
+    return min - Math.log(sum) / sharp;
   }
   const [nx, ny, nz] = n,
-    grid = new Float32Array(nx * ny * nz),
-    at = (i, j, k) => i + nx * (j + ny * k);
-  for (let k = 0; k < nz; k++)
+    layer = nx * ny,
+    grid = new Float32Array(layer * nz),
+    [ox, oy, oz] = lo;
+  for (let k = 0, at = 0; k < nz; k++)
     for (let j = 0; j < ny; j++)
       for (let i = 0; i < nx; ) {
         // Far from the surface the distance itself says how many samples
         // along the row can only have the same sign.
-        const d = field(lo[0] + i * cell, lo[1] + j * cell, lo[2] + k * cell),
+        const d = field(ox + i * cell, oy + j * cell, oz + k * cell),
           skip = Math.max(1, Math.floor((Math.abs(d) / cell) * 0.45));
-        for (const end = Math.min(nx, i + skip); i < end; i++) grid[at(i, j, k)] = d;
+        for (const end = Math.min(nx, i + skip); i < end; i++) grid[at++] = d;
       }
-  const ids = new Int32Array(nx * ny * nz).fill(-1),
+  const ids = new Int32Array(layer * nz).fill(-1),
     pos = [],
     normal = [],
     tones = [],
-    index = [];
-  const steps = [1, nx, nx * ny];
+    index = [],
+    steps = [1, nx, layer],
+    around = [0, 1, nx, nx + 1, layer, layer + 1, layer + nx, layer + nx + 1];
   for (let k = 0; k < nz - 1; k++)
     for (let j = 0; j < ny - 1; j++)
-      for (let i = 0; i < nx - 1; i++) {
-        const base = at(i, j, k);
+      for (let i = 0, base = nx * (j + ny * k); i < nx - 1; i++, base++) {
+        // Most cells lie wholly inside or outside.
+        const inside = grid[base] < 0;
+        if (
+          inside === grid[base + 1] < 0 &&
+          inside === grid[base + nx] < 0 &&
+          inside === grid[base + nx + 1] < 0 &&
+          inside === grid[base + layer] < 0 &&
+          inside === grid[base + layer + 1] < 0 &&
+          inside === grid[base + layer + nx] < 0 &&
+          inside === grid[base + layer + nx + 1] < 0
+        )
+          continue;
         let count = 0,
           sx = 0,
           sy = 0,
           sz = 0;
         for (let c = 0; c < 8; c++) {
-          const a = [c & 1, (c >> 1) & 1, c >> 2],
-            va = grid[base + a[0] + a[1] * nx + a[2] * nx * ny];
+          const va = grid[base + around[c]];
           for (let axis = 0; axis < 3; axis++) {
-            if (a[axis]) continue;
-            const vb = grid[base + a[0] + a[1] * nx + a[2] * nx * ny + steps[axis]];
+            if ((c >> axis) & 1) continue;
+            const vb = grid[base + around[c] + steps[axis]];
             if (va < 0 === vb < 0) continue;
             const f = va / (va - vb);
-            sx += a[0] + (axis === 0 ? f : 0);
-            sy += a[1] + (axis === 1 ? f : 0);
-            sz += a[2] + (axis === 2 ? f : 0);
+            sx += (c & 1) + (axis === 0 ? f : 0);
+            sy += ((c >> 1) & 1) + (axis === 1 ? f : 0);
+            sz += (c >> 2) + (axis === 2 ? f : 0);
             count++;
           }
         }
-        if (!count) continue;
-        const x = lo[0] + (i + sx / count) * cell,
-          y = lo[1] + (j + sy / count) * cell,
-          z = lo[2] + (k + sz / count) * cell;
-        const h = cell * 0.4;
+        const x = ox + (i + sx / count) * cell,
+          y = oy + (j + sy / count) * cell,
+          z = oz + (k + sz / count) * cell,
+          h = cell * 0.4;
         const v = vec(
           field(x + h, y, z) - field(x - h, y, z),
           field(x, y + h, z) - field(x, y - h, z),
@@ -583,37 +1054,41 @@ export function sculpt(g, masses, { cell = 0.055, soft = 0.09, paint } = {}) {
         ).normalize();
         const d = field(x, y, z);
         let total = 0,
-          c = [0, 0, 0];
-        for (let m = 0; m < parts.length; m++) {
+          r = 0,
+          g = 0,
+          b = 0;
+        for (let m = 0; m < size; m++) {
           total += near[m];
-          for (let q = 0; q < 3; q++) c[q] += parts[m].c[q] * near[m];
+          r += colours[m * 3] * near[m];
+          g += colours[m * 3 + 1] * near[m];
+          b += colours[m * 3 + 2] * near[m];
         }
-        c = c.map((q) => q / total);
+        const c = [r / total, g / total, b / total],
+          p = [x - v.x * d, y - v.y * d, z - v.z * d],
+          t = paint?.(p, v, c) ?? c;
         ids[base] = pos.length / 3;
-        const p = [x - v.x * d, y - v.y * d, z - v.z * d];
-        pos.push(...p);
+        pos.push(p[0], p[1], p[2]);
         normal.push(v.x, v.y, v.z);
-        tones.push(...(paint?.(p, v, c) ?? c));
+        tones.push(t[0], t[1], t[2]);
       }
   for (let k = 1; k < nz - 1; k++)
     for (let j = 1; j < ny - 1; j++)
-      for (let i = 1; i < nx - 1; i++) {
-        const base = at(i, j, k),
-          inside = grid[base] < 0;
+      for (let i = 1, base = 1 + nx * (j + ny * k); i < nx - 1; i++, base++) {
+        const inside = grid[base] < 0;
         for (let axis = 0; axis < 3; axis++) {
           if (inside === grid[base + steps[axis]] < 0) continue;
           const u = steps[(axis + 1) % 3],
-            v = steps[(axis + 2) % 3];
-          const q = [ids[base - u - v], ids[base - v], ids[base], ids[base - u]];
-          if (!inside) q.reverse();
-          index.push(q[0], q[1], q[2], q[0], q[2], q[3]);
+            v = steps[(axis + 2) % 3],
+            a = ids[base - u - v],
+            b = ids[base - v],
+            c = ids[base],
+            d = ids[base - u];
+          if (inside) index.push(a, b, c, a, c, d);
+          else index.push(d, c, b, d, b, a);
         }
       }
-  const geo = new T.BufferGeometry();
-  geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
-  geo.setAttribute('normal', new T.Float32BufferAttribute(normal, 3));
-  geo.setIndex(index);
-  geo.userData.tones = tones;
+  const geo = skinned(new Float32Array(pos), new Float32Array(normal), new Uint16Array(index));
+  geo.userData.tones = Float64Array.from(tones);
   return solid(g, geo, { c: '#ffffff', plain: true });
 }
 // A weathered stone: a sphere pushed in and out, shaded in facets.
@@ -659,13 +1134,9 @@ function radial() {
   return glowMap;
 }
 export function glow(g, c, x, y, z, size, opacity = 0.5) {
-  const sprite = new T.Sprite(
-    new T.SpriteMaterial({ map: radial(), color: c, opacity, depthWrite: false, blending: T.AdditiveBlending }),
-  );
-  sprite.position.set(x, y, z);
-  sprite.scale.set(size, size, 1);
-  g.add(sprite);
-  return sprite;
+  const lamp = solid(g, sheet(), picture(radial(), { color: c, opacity, front: true, bright: true }), x, y, z, size, size);
+  lamp.userData.lamp = true;
+  return lamp;
 }
 // Soft painted light: camera-facing motes that batch() merges into one draw.
 // `drift` lets a mote wander and twinkle, like pollen or fireflies.
@@ -678,15 +1149,17 @@ const haloVertex = `
 attribute vec3 centre;
 attribute vec4 tone;
 attribute float drift;
+attribute float part;
 uniform float time;
 varying vec2 vUv;
 varying vec4 vTone;
 void main() {
-  vec4 w = modelMatrix * vec4(centre, 1.0);
+  join(part);
+  vec4 w = vec4(place(centre), 1.0);
   float a = time * (0.35 + 0.3 * fract(centre.x * 7.13)) + centre.x * 5.0 + centre.z * 3.0;
   w.xyz += drift * vec3(sin(a), 0.55 * sin(a * 1.31 + 1.0), 0.6 * cos(a * 0.83));
   vec4 p = viewMatrix * w;
-  p.xy += position.xy * length(modelMatrix[0].xyz);
+  p.xy += position.xy * scale();
   vUv = uv;
   vTone = tone;
   if (drift > 0.0) vTone.a *= 0.62 + 0.38 * sin(a * 3.1);
@@ -700,30 +1173,13 @@ void main() {
   float a = d * d * (0.55 + 0.9 * d * d);
   gl_FragColor = vec4(vTone.rgb * a * vTone.a * 1.6, 1.0);
 }`;
-function haloMaterial() {
-  return cached(
-    'halo',
-    () =>
-      new T.ShaderMaterial({
-        vertexShader: haloVertex,
-        fragmentShader: haloFragment,
-        uniforms: { time: clock },
-        transparent: true,
-        depthWrite: false,
-        blending: T.AdditiveBlending,
-      }),
-  );
+function haloMaterial(pose) {
+  const make = () => brush(haloVertex, haloFragment, { time: clock }, { transparent: true, depthWrite: false, blending: T.AdditiveBlending }, pose);
+  return pose ? make() : cached('halo', make);
 }
 // A soft contact shadow. Static ones are merged into one draw per island.
 export function shadow(g, x, z, w, d, y = 0.019, strength = 0.42) {
-  const mat = new T.MeshBasicMaterial({
-    color: '#2a2052',
-    transparent: true,
-    opacity: strength,
-    depthWrite: false,
-    map: radial(),
-  });
-  const mesh = solid(g, form('disc', () => new T.CircleGeometry(1, 24)), mat, x, y, z, w, d, 1);
+  const mesh = solid(g, form('disc', () => new T.CircleGeometry(1, 24)), picture(radial(), { color: '#2a2052', opacity: strength }), x, y, z, w, d, 1);
   mesh.rotation.x = -pi / 2;
   return mesh;
 }
@@ -734,10 +1190,12 @@ export function shades(g, x, z, w, d, y = 0.019, strength = 0.42) {
 }
 const shadeVertex = `
 attribute float strength;
+attribute float part;
 varying vec3 vShade;
 void main() {
   vShade = vec3(uv, strength);
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  join(part);
+  gl_Position = projectionMatrix * viewMatrix * vec4(place(position), 1.0);
 }`;
 const shadeFragment = `
 varying vec3 vShade;
@@ -745,18 +1203,13 @@ void main() {
   float d = clamp(1.0 - length(vShade.xy), 0.0, 1.0);
   gl_FragColor = vec4(0.17, 0.11, 0.33, vShade.z * d * d * (3.0 - 2.0 * d));
 }`;
-function shadeMaterial() {
-  return cached(
-    'shade',
-    () =>
-      new T.ShaderMaterial({
-        vertexShader: shadeVertex,
-        fragmentShader: shadeFragment,
-        transparent: true,
-        depthWrite: false,
-      }),
-  );
+function shadeMaterial(pose) {
+  const make = () => brush(shadeVertex, shadeFragment, {}, { transparent: true, depthWrite: false }, pose);
+  return pose ? make() : cached('shade', make);
 }
+// What a rig is drawn with: the same paint, shade or light. `pose` holds the
+// places of its parts.
+export const jointed = (kind, name, pose) => (kind === 'paint' ? art(name, true, pose) : kind === 'shade' ? shadeMaterial(pose) : haloMaterial(pose));
 function quads(rows) {
   const geo = new T.BufferGeometry(),
     index = [];
@@ -815,23 +1268,166 @@ function facets(p, n) {
     }
   }
 }
+// The inner loops of the baker. An island has well over a hundred thousand
+// points and is baked once, on a page that has only just opened. Each loop is
+// short and always meets the same kinds of lists, so that the browser has it
+// compiled after the first few parts.
+let low = 0,
+  high = 0,
+  rise = new Float64Array(4096);
+function move(from, count, m, to, at) {
+  const [a, b, c, , d, e, f, , g, h, i, , x, y, z] = m;
+  low = Infinity;
+  high = -Infinity;
+  for (let k = 0; k < count * 3; k += 3, at += 3) {
+    const u = from[k],
+      v = from[k + 1],
+      w = from[k + 2],
+      up = b * u + e * v + h * w + y;
+    to[at] = a * u + d * v + g * w + x;
+    to[at + 1] = up;
+    to[at + 2] = c * u + f * v + i * w + z;
+    if (up < low) low = up;
+    if (up > high) high = up;
+  }
+}
+// Cofactors of the 3x3 part carry normals through uneven scales. Returns
+// whether the part is mirrored.
+function turn(from, count, m, to, at) {
+  const [m0, m1, m2, , m4, m5, m6, , m8, m9, m10] = m,
+    n0 = m5 * m10 - m6 * m9,
+    n1 = m6 * m8 - m4 * m10,
+    n2 = m4 * m9 - m5 * m8,
+    n4 = m2 * m9 - m1 * m10,
+    n5 = m0 * m10 - m2 * m8,
+    n6 = m1 * m8 - m0 * m9,
+    n8 = m1 * m6 - m2 * m5,
+    n9 = m2 * m4 - m0 * m6,
+    n10 = m0 * m5 - m1 * m4,
+    flipped = m0 * n0 + m1 * n1 + m2 * n2 < 0,
+    sign = flipped ? -127 : 127;
+  for (let k = 0; k < count * 3; k += 3, at += 4) {
+    const x = from[k],
+      y = from[k + 1],
+      z = from[k + 2],
+      nx = n0 * x + n4 * y + n8 * z,
+      ny = n1 * x + n5 * y + n9 * z,
+      nz = n2 * x + n6 * y + n10 * z,
+      len = sign / (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1);
+    to[at] = nx * len;
+    to[at + 1] = ny * len;
+    to[at + 2] = nz * len;
+  }
+  return flipped;
+}
+// How far up its part each point lies, from 0 to 1.
+function climb(pos, start, count) {
+  const span = high - low > 0.03 ? high - low : 0;
+  if (!span) rise.fill(1, 0, count);
+  else for (let i = 0, at = start * 3 + 1; i < count; i++, at += 3) rise[i] = (pos[at] - low) / span;
+}
+// Three ways to choose a colour, all noted in `ink` before contact darkening:
+// evenly from `a` (below) by `b` (to the top), or asked for point by point.
+// Sculpted masses and grass bring their own.
+function wash(ink, count, a, b) {
+  const [r, g, u] = a,
+    [dr, dg, du] = b;
+  for (let i = 0, at = 0; i < count; i++) {
+    const f = rise[i];
+    ink[at++] = r + dr * f;
+    ink[at++] = g + dg * f;
+    ink[at++] = u + du * f;
+  }
+}
+function ask(ink, count, c, from, normal, at) {
+  for (let i = 0; i < count * 3; i += 3, at += 4) {
+    const t = rgb(c(from[i], from[i + 1], from[i + 2], rise[i / 3], normal[at + 1] / 127));
+    ink[i] = t[0];
+    ink[i + 1] = t[1];
+    ink[i + 2] = t[2];
+  }
+}
+const byte = (v) => (v <= 0 ? 0 : v >= 1 ? 255 : v * 255);
+// `dim` darkens a model where it meets the ground.
+function dry(ink, count, tone, start, pos, lamp, dim) {
+  for (let i = 0, y = start * 3 + 1, at = start * 4; i < count * 3; i += 3, y += 3, at += 4) {
+    let k = 1,
+      cool = 1;
+    if (dim && pos[y] < 0.42) {
+      const f = pos[y] > 0 ? 1 - pos[y] / 0.42 : 1;
+      k = 1 - 0.24 * f * f;
+      cool = k * 1.04;
+    }
+    tone[at] = byte(ink[i] * k);
+    tone[at + 1] = byte(ink[i + 1] * k);
+    tone[at + 2] = byte(ink[i + 2] * cool);
+    tone[at + 3] = lamp;
+  }
+}
+// Wind bends a plant by its height, so its parts move together.
+function stir(fx, start, count, pos, { sway = 0, shine = 0, flow = 0, phase = 0 }) {
+  const wave = typeof flow === 'function' ? flow : null;
+  for (let i = 0, y = start * 3 + 1, at = start * 4; i < count; i++, y += 3, at += 4) {
+    const f = rise[i];
+    if (sway) fx[at] = byte((sway * pos[y]) / 3);
+    fx[at + 1] = phase;
+    fx[at + 2] = shine * 255;
+    fx[at + 3] = flow ? 255 - Math.round(clamp(wave ? wave(f) : flow * f * f, 0, 1) * 255) : 255;
+  }
+}
+function weave(index, cursor, list, count, start, flipped) {
+  const second = flipped ? 2 : 1,
+    third = 3 - second;
+  if (list)
+    for (let i = 0; i < count; i += 3) {
+      index[cursor++] = start + list[i];
+      index[cursor++] = start + list[i + second];
+      index[cursor++] = start + list[i + third];
+    }
+  else
+    for (let i = 0; i < count; i += 3) {
+      index[cursor++] = start + i;
+      index[cursor++] = start + i + second;
+      index[cursor++] = start + i + third;
+    }
+  return cursor;
+}
+// Take baked parts out of their groups, all of a group at once.
+function clear(parts) {
+  const homes = new Set();
+  for (const part of parts) {
+    homes.add(part.parent);
+    part.parent = null;
+  }
+  for (const { children } of homes) {
+    let n = 0;
+    for (const child of children) if (child.parent) children[n++] = child;
+    children.length = n;
+  }
+}
 const world = new T.Matrix4();
+const warmer = [0.13, 0.15, 0.07],
+  even = [0, 0, 0];
+let inkpot = new Float64Array(12288);
 // Bake opaque shapes into one mesh per moving part, static shadows into a
 // second and static glows into a third. Explicitly animated children and
 // see-through materials stay independent.
 export function batch(root, name = 'both', { own = false, ground = false } = {}) {
   const parts = [],
     halos = [],
-    marks = [];
+    marks = [],
+    holders = [];
   let material;
   (function collect(obj) {
     for (const child of [...obj.children]) {
       if (child.userData.live) batch(child, name, { own, ground });
       else if (child.userData.halo) halos.push(child);
       else if (child.userData.shade) marks.push(child);
-      else if (child.isMesh && (child.userData.tint || (child.material.isMeshBasicMaterial && !child.material.transparent && !child.material.map)))
-        parts.push(child);
-      else if (child.isGroup) collect(child);
+      else if (child.isMesh && (child.userData.tint || child.material.userData.flat)) parts.push(child);
+      else if (child.isGroup) {
+        collect(child);
+        holders.push(child);
+      }
     }
   })(root);
   root.updateWorldMatrix(true, true);
@@ -840,16 +1436,22 @@ export function batch(root, name = 'both', { own = false, ground = false } = {})
   if (parts.length) {
     let total = 0,
       indices = 0,
+      most = 0,
       windy = false;
     const baked = parts.map((part) => {
       const t = part.userData.tint,
-        look = t && !Array.isArray(t) && typeof t === 'object' ? t : { c: t ?? '#' + part.material.color.getHexString(), glow: t ? 0 : 1 };
+        look = t && !Array.isArray(t) && typeof t === 'object' ? t : { c: t ?? part.material.userData.flat, glow: t ? 0 : 1 };
       const mesh = look.facet ? cut(part.geometry) : raw(part.geometry);
       total += mesh.count;
       indices += mesh.index?.length ?? mesh.count;
-      windy ||= !!(look.sway || look.shine);
-      return { mesh, look, part, m: world.multiplyMatrices(inverse, part.matrixWorld).elements.slice() };
+      most = Math.max(most, mesh.count);
+      windy ||= !!(look.sway || look.shine || look.flow);
+      return { mesh, look };
     });
+    if (rise.length < most) {
+      rise = new Float64Array(most * 2);
+      inkpot = new Float64Array(most * 6);
+    }
     const pos = new Float32Array(total * 3),
       normal = new Int8Array(total * 4),
       tone = new Uint8Array(total * 4),
@@ -857,102 +1459,39 @@ export function batch(root, name = 'both', { own = false, ground = false } = {})
       index = total > 65535 ? new Uint32Array(indices) : new Uint16Array(indices);
     let start = 0,
       cursor = 0;
-    baked.forEach(({ mesh, look, part, m }, order) => {
+    baked.forEach(({ mesh, look }, order) => {
       const { count, position, along, tones, index: list } = mesh,
-        turn = mesh.normal;
-      const { c, glow = 0, sway = 0, shine = 0, plain = false } = look;
-      // Cofactors of the 3x3 part carry normals through uneven scales.
-      const [m0, m1, m2, , m4, m5, m6, , m8, m9, m10, , mx, my, mz] = m;
-      const n0 = m5 * m10 - m6 * m9,
-        n1 = m6 * m8 - m4 * m10,
-        n2 = m4 * m9 - m5 * m8,
-        n4 = m2 * m9 - m1 * m10,
-        n5 = m0 * m10 - m2 * m8,
-        n6 = m1 * m8 - m0 * m9,
-        n8 = m1 * m6 - m2 * m5,
-        n9 = m2 * m4 - m0 * m6,
-        n10 = m0 * m5 - m1 * m4,
-        flipped = m0 * n0 + m1 * n1 + m2 * n2 < 0,
-        sign = flipped ? -127 : 127;
-      let low = Infinity,
-        high = -Infinity;
-      for (let i = 0, at = start * 3; i < count * 3; i += 3, at += 3) {
-        const x = position[i],
-          y = position[i + 1],
-          z = position[i + 2],
-          up = m1 * x + m5 * y + m9 * z + my;
-        pos[at] = m0 * x + m4 * y + m8 * z + mx;
-        pos[at + 1] = up;
-        pos[at + 2] = m2 * x + m6 * y + m10 * z + mz;
-        if (up < low) low = up;
-        if (up > high) high = up;
+        { c, glow = 0, plain = false } = look,
+        m = (parts[order].place?.(inverse, world) ?? world.multiplyMatrices(inverse, parts[order].matrixWorld)).elements;
+      move(position, count, m, pos, start * 3);
+      const flipped = turn(mesh.normal, count, m, normal, start * 4);
+      if (along) rise.set(along);
+      else climb(pos, start, count);
+      let ink = inkpot;
+      if (tones) ink = tones;
+      else if (typeof c === 'function') ask(ink, count, c, position, normal, start * 4);
+      else if (Array.isArray(c) && typeof c[0] !== 'number') {
+        const a = rgb(c[0]),
+          b = rgb(c[1]);
+        wash(ink, count, a, [b[0] - a[0], b[1] - a[1], b[2] - a[2]]);
+      } else {
+        // A plain colour is painted a little warmer above and cooler below.
+        const a = rgb(c);
+        if (plain || glow === 1) wash(ink, count, a, even);
+        else wash(ink, count, [a[0] - 0.62 * warmer[0], a[1] - 0.62 * warmer[1], a[2] - 0.62 * warmer[2]], warmer);
       }
-      const pair = Array.isArray(c) && typeof c[0] !== 'number' ? [rgb(c[0]), rgb(c[1])] : null,
-        mix = typeof c === 'function' ? c : null,
-        one = pair || mix ? null : rgb(c),
-        span = high - low > 0.03 ? high - low : 0,
-        glows = typeof glow === 'function',
-        phase = sway && look.loose ? (order * 97) % 256 : 0;
-      for (let i = 0; i < count; i++) {
-        const at = (start + i) * 4,
-          y = pos[(start + i) * 3 + 1],
-          f = along ? along[i] : span ? (y - low) / span : 1;
-        const x = turn[i * 3],
-          u = turn[i * 3 + 1],
-          v = turn[i * 3 + 2];
-        const nx = n0 * x + n4 * u + n8 * v,
-          ny = n1 * x + n5 * u + n9 * v,
-          nz = n2 * x + n6 * u + n10 * v,
-          len = sign / (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1);
-        normal[at] = nx * len;
-        normal[at + 1] = ny * len;
-        normal[at + 2] = nz * len;
-        let r, gr, b;
-        if (tones) {
-          r = tones[i * 3];
-          gr = tones[i * 3 + 1];
-          b = tones[i * 3 + 2];
-        } else if (pair) {
-          r = pair[0][0] + (pair[1][0] - pair[0][0]) * f;
-          gr = pair[0][1] + (pair[1][1] - pair[0][1]) * f;
-          b = pair[0][2] + (pair[1][2] - pair[0][2]) * f;
-        } else if (one) {
-          // A plain colour is painted a little warmer above and cooler below.
-          const k = plain || glow === 1 ? 0 : f - 0.62;
-          r = one[0] + k * 0.13;
-          gr = one[1] + k * 0.15;
-          b = one[2] + k * 0.07;
-        } else [r, gr, b] = rgb(mix(position[i * 3], position[i * 3 + 1], position[i * 3 + 2], f, (ny * len) / 127));
-        const lamp = glows ? glow(f) : glow;
-        // Contact darkening where a model meets the ground.
-        if (ground && y < 0.42 && !(glow >= 1)) {
-          const dim = 1 - 0.24 * clamp(1 - y / 0.42, 0, 1) ** 2;
-          r *= dim;
-          gr *= dim;
-          b *= dim * 1.04;
-        }
-        tone[at] = clamp(r, 0, 1) * 255;
-        tone[at + 1] = clamp(gr, 0, 1) * 255;
-        tone[at + 2] = clamp(b, 0, 1) * 255;
-        tone[at + 3] = lamp * 255;
-        if (fx) {
-          // Wind bends a plant by its height, so its parts move together.
-          fx[at] = clamp((sway * y) / 3, 0, 1) * 255;
-          fx[at + 1] = phase;
-          fx[at + 2] = shine * 255;
-        }
+      const glows = typeof glow === 'function';
+      dry(ink, count, tone, start, pos, glows ? 0 : glow * 255, ground && !(glow >= 1));
+      if (glows) for (let i = 0; i < count; i++) tone[(start + i) * 4 + 3] = glow(rise[i]) * 255;
+      if (fx) {
+        const { sway = 0, shine = 0, flow = 0 } = look;
+        stir(fx, start, count, pos, { sway, shine, flow, phase: flow ? (look.phase ?? 0) * 255 : sway && look.loose ? (order * 97) % 256 : 0 });
       }
-      const corner = list ? list.length : count,
-        second = flipped ? 2 : 1;
-      for (let i = 0; i < corner; i += 3) {
-        index[cursor++] = start + (list ? list[i] : i);
-        index[cursor++] = start + (list ? list[i + second] : i + second);
-        index[cursor++] = start + (list ? list[i + 3 - second] : i + 3 - second);
-      }
+      cursor = weave(index, cursor, list, list ? list.length : count, start, flipped);
       start += count;
-      if (!shared.has(part.geometry)) part.geometry.dispose();
-      part.removeFromParent();
+      if (!shared.has(parts[order].geometry)) parts[order].geometry.dispose();
     });
+    clear(parts);
     const merged = new T.BufferGeometry();
     merged.setIndex(new T.BufferAttribute(index, 1));
     merged.setAttribute('position', new T.BufferAttribute(pos, 3));
@@ -962,6 +1501,8 @@ export function batch(root, name = 'both', { own = false, ground = false } = {})
     material = art(name, own);
     const mesh = new T.Mesh(merged, material);
     mesh.userData.baked = true;
+    mesh.userData.kind = 'paint/' + name;
+    mesh.matrixAutoUpdate = false;
     root.add(mesh);
   }
   if (marks.length) {
@@ -985,6 +1526,8 @@ export function batch(root, name = 'both', { own = false, ground = false } = {})
     geo.setAttribute('strength', new T.Float32BufferAttribute(strength, 1));
     const mesh = new T.Mesh(geo, shadeMaterial());
     mesh.userData.soft = true;
+    mesh.userData.kind = 'shade';
+    mesh.matrixAutoUpdate = false;
     root.add(mesh);
   }
   if (halos.length) {
@@ -1013,10 +1556,13 @@ export function batch(root, name = 'both', { own = false, ground = false } = {})
     geo.setAttribute('drift', new T.Float32BufferAttribute(drift, 1));
     const mesh = new T.Mesh(geo, haloMaterial());
     mesh.userData.soft = true;
+    mesh.userData.kind = 'halo';
+    mesh.matrixAutoUpdate = false;
     mesh.frustumCulled = false;
     mesh.renderOrder = 2;
     root.add(mesh);
   }
+  for (const g of holders) if (!g.children.length) g.rest?.();
   return material;
 }
 // Remove a model and dispose only what it owns, so a single island or
@@ -1026,13 +1572,12 @@ export function release(root) {
     mats = new Set(),
     textures = new Set();
   root.traverse((obj) => {
-    // Sprites use one geometry owned by three.js itself.
-    if (obj.geometry && !obj.isSprite && !shared.has(obj.geometry)) geometries.add(obj.geometry);
-    for (const m of [obj.material].flat()) {
-      if (!m || shared.has(m)) continue;
-      mats.add(m);
-      if (m.map && !shared.has(m.map)) textures.add(m.map);
-    }
+    if (obj.geometry && !shared.has(obj.geometry)) geometries.add(obj.geometry);
+    const m = obj.material,
+      map = m?.uniforms?.map?.value;
+    if (!m || shared.has(m)) return;
+    mats.add(m);
+    if (map && !shared.has(map)) textures.add(map);
   });
   root.removeFromParent();
   for (const g of geometries) g.dispose();
@@ -1045,7 +1590,7 @@ export function dispose(root) {
   const geometries = new Set(),
     mats = new Set();
   root.traverse((obj) => {
-    if (obj.geometry && !obj.isSprite) geometries.add(obj.geometry);
+    if (obj.geometry) geometries.add(obj.geometry);
     if (obj.material) mats.add(obj.material);
   });
   for (const geometry of forms.values()) geometries.add(geometry);

@@ -1,5 +1,5 @@
 import * as T from './three.js';
-import { clamp, clock, dice, group, rgb, share, tau } from './shape.js';
+import { clamp, clock, dice, group, picture, rgb, share, sheet, tau } from './shape.js';
 
 // Painted backdrops. Skies, planets, ridges and clouds are drawn once per page
 // into small canvases with soft brushes, then shown on a few flat quads.
@@ -130,9 +130,7 @@ export function skyTexture(space, aspect) {
       ctx.fill();
     }
   }
-  const map = texture(ctx);
-  map.colorSpace = T.SRGBColorSpace;
-  return map;
+  return texture(ctx);
 }
 
 // ---- Sun, moon and planets ----------------------------------------------
@@ -509,27 +507,10 @@ export function clouds(g, rows, tones) {
 }
 
 // ---- The backdrop rig ---------------------------------------------------
-const plane = (name, floor) =>
-  kept(name, () => {
-    const geo = new T.BufferGeometry();
-    // `floor` repeats the last painted row below the picture.
-    const y = [-0.5 - floor, -0.5, 0.5],
-      v = [0, 0, 1];
-    geo.setAttribute('position', new T.Float32BufferAttribute(y.flatMap((h) => [-0.5, h, 0, 0.5, h, 0]), 3));
-    geo.setAttribute('uv', new T.Float32BufferAttribute(v.flatMap((h) => [0, h, 1, h]), 2));
-    geo.setIndex([0, 1, 3, 0, 3, 2, 2, 3, 5, 2, 5, 4]);
-    return geo;
-  });
-const painted = (key, make) =>
-  kept(key, () => {
-    const map = make();
-    map.colorSpace = T.SRGBColorSpace;
-    return new T.MeshBasicMaterial({ map, transparent: true, depthWrite: false });
-  });
 export function backdrop(camera, space) {
   const rig = group(camera, 0, 0, -222);
   const quad = (key, make, order, floor = 0) => {
-    const m = new T.Mesh(plane('plane' + floor, floor), painted(key, make));
+    const m = new T.Mesh(sheet(floor), kept(key, () => picture(make())));
     // Both landscapes hang at the same depth. Each keeps a fixed place in the
     // order, or rounding decides anew every frame which one covers the other.
     m.renderOrder = order + (space ? 0.5 : 0);
@@ -568,5 +549,5 @@ export function backdrop(camera, space) {
     land.scale.set(wide, tall, 1);
     land.position.set(-yaw * 0.83 * u, 1.35 * u - tall * (0.5 - panorama.horizon / panorama.height) + tilt, 0);
   };
-  return { place, maps: rig.children.map((m) => m.material.map) };
+  return { place, maps: rig.children.map((m) => m.material.uniforms.map.value) };
 }

@@ -4,7 +4,6 @@
   left: 50%;
   transform: translateX(-50%);
   font-size: 14px;
-  min-height: 41px;
   border-color: #dac49c;
   color: #ffdfac;
 }
@@ -72,12 +71,13 @@
 }
 @media (max-width: 770px) {
   #review {
-    top: 69px;
-    min-height: 35px;
+    top: calc(max(var(--pad), env(safe-area-inset-top)) + var(--b) + 10px);
+    min-height: 30px;
+    font-size: 12px;
   }
   .panel {
-    top: 108px;
-    max-height: calc(100% - 114px);
+    top: 98px;
+    max-height: calc(100% - 104px);
     left: 50%;
     transform: translateX(-50%);
   }
@@ -90,7 +90,6 @@
     max-height: calc(100% - 65px);
   }
   #review {
-    left: 50%;
-    top: 15px;
+    top: 14px;
   }
 }

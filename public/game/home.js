@@ -25,7 +25,9 @@ import {
 } from './shape.js';
 import { BufferGeometry, CatmullRomCurve3, Float32BufferAttribute, Vector3 } from './three.js';
 
-import { left, width, back, front } from './places.js';
+import { left, width, back, front, walks } from './places.js';
+import { rig } from './rig.js';
+import { doorway, furnish, topStorey, wallAt, wide } from './rooms.js';
 export { left, width, back, front };
 export const step = 3.015,
   ground = 0.18;
@@ -281,14 +283,43 @@ function spire(g, look, x, y, z, r, h, courses = 7, n = 16) {
   cone(g, gold, x, y + h + 0.2, z, 0.004, 0.03, 0.24, 6);
 }
 const tiles = ['#5560c0', '#a79bf2'];
-function castle(g, has, h) {
+// `top` is the share of the height that belongs to the wider third storey.
+// It rests on the two old towers and gets hanging corner turrets of its own.
+function castle(g, has, h, top) {
+  const stone = looks.advanced.stone;
+  towers(g, h - top, !top);
+  if (!top) return castleRoof(g, has, h, width);
+  const over = group(g, (width - wide) / 2, 0, 0);
+  for (let i = 0; i < 15; i++) {
+    // Stone brackets carry the overhang.
+    const x = 0.5 + (i * (wide - 1)) / 14;
+    box(over, stone, x, h - top - 0.27, depth + 0.1, 0.2, 0.16, 0.13, 0.05);
+    oval(over, stone, x, h - top - 0.35, depth + 0.1, 0.075, 0.075, 0.06, 7);
+  }
+  for (const x of [-0.06, wide + 0.06]) {
+    const z = depth + 0.06;
+    lathe(over, stone, [[0.02, h - top - 0.7], [0.12, h - top - 0.6], [0.2, h - top - 0.42], [0.4, h - top - 0.12], [0.35, h - top + 0.02], [0.32, h - 0.3], [0.4, h - 0.12], [0.42, h + 0.42], [0.36, h + 0.46]], 14, x, 0, z);
+    for (const y of [0.9, 1.9]) {
+      box(over, lit('#ffdf94', 0.95), x, h - top + y, z + 0.32, 0.12, 0.34, 0.03, 0.01);
+      ring(over, ['#8b86b2', '#c9c2dd'], x, h - top + y - 0.42, z, 0.325, 0.022, 1, true, 4, 14);
+    }
+    turret(over, x, h, z);
+  }
+  castleRoof(over, has, h, wide);
+}
+function turret(g, x, h, z) {
+  box(g, lit('#ffdf94', 0.95), x, h + 0.16, z + 0.405, 0.12, 0.26, 0.03, 0.01);
+  halo(g, '#ffcf7a', x, h + 0.16, z + 0.5, 0.9, 0.4);
+  spire(g, tiles, x, h + 0.44, z, 0.66, 1.42, 6, 14);
+}
+// Two stone towers run from the ground to the eaves.
+function towers(g, h, crowned) {
   const w = width,
     d = depth,
     stone = looks.advanced.stone;
-  // Two stone towers run from the ground to the eaves.
   for (const x of [-0.06, w + 0.06]) {
     const z = d + 0.06;
-    lathe(g, stone, [[0.46, -0.18], [0.46, 0.05], [0.36, 0.16], [0.33, 0.3], [0.32, h - 0.3], [0.4, h - 0.12], [0.42, h + 0.42], [0.36, h + 0.46]], 14, x, 0, z);
+    lathe(g, stone, [[0.46, -0.18], [0.46, 0.05], [0.36, 0.16], [0.33, 0.3], [0.32, h - 0.3], [0.4, h - 0.12], ...(crowned ? [[0.42, h + 0.42], [0.36, h + 0.46]] : [[0.46, h - 0.04]])], 14, x, 0, z);
     for (let y = 0.62; y < h - 0.3; y += 0.6) ring(g, ['#8b86b2', '#c9c2dd'], x, y, z, 0.325, 0.022, 1, true, 4, 14);
     for (let k = 0; k < 7; k++) {
       // Dressed stones and a slit of warm light.
@@ -297,10 +328,21 @@ function castle(g, has, h) {
       const b = box(g, k % 2 ? ['#b9b2d2', '#efe9f6'] : ['#a8a1c8', '#dcd5ea'], x + Math.cos(a) * 0.315, y, z + Math.sin(a) * 0.315, 0.22, 0.12, 0.05, 0.02);
       b.rotation.y = pi / 2 - a;
     }
-    box(g, lit('#ffdf94', 0.95), x, h + 0.16, z + 0.405, 0.12, 0.26, 0.03, 0.01);
-    halo(g, '#ffcf7a', x, h + 0.16, z + 0.5, 0.9, 0.4);
-    spire(g, tiles, x, h + 0.44, z, 0.66, 1.42, 6, 14);
+    if (crowned) turret(g, x, h, z);
   }
+  // Ivy climbs the left tower.
+  for (let i = 0; i < 16; i++) {
+    const y = 0.15 + i * 0.155,
+      a = 0.9 + Math.sin(i * 1.4) * 0.55,
+      p = [-0.06 + Math.cos(a) * 0.36, y, d + 0.06 + Math.sin(a) * 0.36];
+    leaf(g, i % 3 ? ['#4b9f86', '#b8e9a0'] : ['#3f9184', '#8bd6a0'], p, [p[0] + (i % 2 ? 0.17 : -0.17), y + 0.1, p[2] + 0.08], 0.1, { steps: 2, single: true });
+  }
+  // Front step.
+  box(g, stone, w / 2, -0.12, d + 0.42, 2.3, 0.12, 0.5, 0.05);
+}
+function castleRoof(g, has, h, w) {
+  const d = depth,
+    stone = looks.advanced.stone;
   // A hipped main roof with curved courses.
   const rows = 6,
     pos = [],
@@ -376,27 +418,30 @@ function castle(g, has, h) {
       oval(g, gold, x, tip + 0.84, z, 0.055, 0.055, 0.055, 7);
     }
   }
-  // Ivy climbs the left tower.
-  for (let i = 0; i < 16; i++) {
-    const y = 0.15 + i * 0.155,
-      a = 0.9 + Math.sin(i * 1.4) * 0.55,
-      p = [-0.06 + Math.cos(a) * 0.36, y, d + 0.06 + Math.sin(a) * 0.36];
-    leaf(g, i % 3 ? ['#4b9f86', '#b8e9a0'] : ['#3f9184', '#8bd6a0'], p, [p[0] + (i % 2 ? 0.17 : -0.17), y + 0.1, p[2] + 0.08], 0.1, { steps: 2, single: true });
-  }
-  // Front step.
-  box(g, stone, w / 2, -0.12, d + 0.42, 2.3, 0.12, 0.5, 0.05);
 }
 const hull = ['#6a78cf', '#d5e2ff'];
-function saucer(g, has, h) {
-  const w = width,
-    d = depth,
+function saucer(g, has, h, top) {
+  const d = depth,
+    w = top ? wide : width,
     glass = ['#4fc4ee', '#c4f6ff'];
-  const at = (y) => [w / 2, y, d / 2 + 0.06];
+  const at = (y) => [width / 2, y, d / 2 + 0.06];
   // Rounded pylons with light bands.
-  for (const x of [-0.02, w + 0.02]) {
+  const pylon = (x, from, h) => {
     const z = d + 0.05;
-    lathe(g, looks.beginner.stone, [[0.26, -0.18], [0.24, 0], [0.17, 0.2], [0.15, h * 0.5], [0.17, h - 0.2], [0.3, h + 0.02]], 12, x, 0, z);
-    for (let y = 0.7; y < h - 0.3; y += 0.8) ring(g, lit('#9ff6ff', 0.9), x, y, z, 0.165, 0.022, 1, true, 4, 14);
+    lathe(g, looks.beginner.stone, [[0.26, from - 0.18], [0.24, from], [0.17, from + 0.2], [0.15, from + (h - from) * 0.5], [0.17, h - 0.2], [0.3, h + 0.02]], 12, x, 0, z);
+    for (let y = from + 0.7; y < h - 0.3; y += 0.8) ring(g, lit('#9ff6ff', 0.9), x, y, z, 0.165, 0.022, 1, true, 4, 14);
+  };
+  for (const x of [-0.02, width + 0.02]) pylon(x, 0, h - top);
+  if (top) {
+    // The wider deck floats on a ring of light above the first two.
+    const over = (wide - width) / 2;
+    for (const x of [-over - 0.02, width + over + 0.02]) pylon(x, h - top, h);
+    box(g, hull, width / 2, h - top - 0.2, d / 2 + 0.06, w + 0.5, 0.2, d + 0.36, 0.09);
+    for (let i = 0; i < 9; i++) {
+      const x = width / 2 + (i - 4) * 0.94;
+      oval(g, lit(['#9ff6ff', '#ffd9f4', '#fff0b4'][i % 3], 0.95), x, h - top - 0.2, d + 0.25, 0.09, 0.07, 0.05, 8);
+      halo(g, ['#8ff2ff', '#ff9fdc', '#ffd98a'][i % 3], x, h - top - 0.2, d + 0.32, 0.55, 0.45);
+    }
   }
   // The saucer: a broad brim with lamps, a pearl dome and a glass cupola.
   const [cx, , cz] = at(0),
@@ -434,12 +479,12 @@ function saucer(g, has, h) {
   disc(gold, [[0.3, 1.56], [0.31, 1.61], [0.283, 1.66]], h, 28);
   halo(g, '#8fe9ff', cx, h + 1.9, cz + 0.8, 3, 0.22);
   // Hull under the floor, with light strips and landing feet.
-  box(g, hull, cx, -0.16, d / 2 + 0.04, w + 0.62, 0.22, d + 0.46, 0.1);
+  box(g, hull, cx, -0.16, d / 2 + 0.04, width + 0.62, 0.22, d + 0.46, 0.1);
   for (const x of has('beacon') ? [2.588, 5.749] : [2.588]) {
     box(g, lit('#8ff7ef', 1), x, -0.12, d + 0.275, x < 4 ? 1.5 : 1.2, 0.09, 0.03, 0.01);
     halo(g, '#7df5ec', x, -0.1, d + 0.4, 1.9, 0.38);
   }
-  for (const x of [0.35, w - 0.35]) lathe(g, hull, [[0.3, -0.18], [0.24, -0.1], [0.1, 0.02]], 10, x, 0, d + 0.34);
+  for (const x of [0.35, width - 0.35]) lathe(g, hull, [[0.3, -0.18], [0.24, -0.1], [0.1, 0.02]], 10, x, 0, d + 0.34);
   if (has('beacon')) {
     const y = h + 2.24;
     cone(g, ['#8f9ad8', '#eef3ff'], cx, y + 0.28, cz, 0.035, 0.06, 0.62, 8);
@@ -452,23 +497,33 @@ function saucer(g, has, h) {
 export function buildHome({ world, space, has, spots, animations }) {
   if (!has('room')) return null;
   const upper = has('upper'),
+    third = has('bathroom'),
+    own = has('ownRoom'),
     name = space ? 'beginner' : 'advanced',
     look = looks[name];
-  const floors = [group(world, left, ground, back, true)];
+  // Where each storey stands and how far its rooms reach. The third one has a
+  // wall inside it, with a doorway from `z` forward once the room is ready.
+  const plan = [{ left, width }];
+  if (upper) plan.push({ left, width });
+  if (third) {
+    const x = left + (width - wide) / 2;
+    plan.push({ left: x, width: wide, wall: { x: x + wallAt, z: back + doorway, open: own } });
+  }
+  const floors = plan.map((p, i) => group(world, p.left, ground + i * step, back, true));
   shades(floors[0], width / 2, 2.2, 6.6, 3.7, 0.012 - ground, 0.6);
-  if (upper) floors.push(group(world, left, ground + step, back, true));
-  floors.forEach((f, i) => room(f, space, look, i));
+  floors.forEach((f, i) => (i < 2 ? room(f, space, look, i) : topStorey(f, space, look, step, depth, own)));
   const cap = group(world, left, ground, back, true);
-  (space ? saucer : castle)(cap, has, step * floors.length);
+  (space ? saucer : castle)(cap, has, step * floors.length, third ? step : 0);
   const bedroom = upper ? 1 : 0;
-  function item(id, slot, z, floor = 0, label = '', kind = id, height = 0, radius = 0.69) {
-    const x = (width * slot) / 210;
+  function put(id, x, z, floor = 0, label = '', kind = id, height = 0, radius = 0.69) {
     const g = group(floors[floor], x, 0, z);
-    const spot = { id, kind, label, x: x + left, z: z + back, floor, y: ground + floor * step, height, radius };
+    const spot = { id, kind, label, x: x + plan[floor].left, z: z + back, floor, y: ground + floor * step, height, radius };
     if (label) spots.push(spot);
-    if (height) shades(g, 0.06, 0.1, radius * 1.75, 0.95, 0.02, 0.5);
+    // Whatever hangs on a wall or from the ceiling touches no floor.
+    if (height && height < 1.25) shades(g, 0.06, 0.1, radius * 1.75, 0.95, 0.02, 0.5);
     return { g, spot };
   }
+  const item = (id, slot, ...rest) => put(id, (width * slot) / 210, ...rest);
   const rug = item('rug', 108, 2.333, 0, 'לנוח', 'sit', 0.039, 0.87).g;
   for (let i = 0; i < 24; i++) {
     const a = (i * tau) / 24;
@@ -481,7 +536,8 @@ export function buildHome({ world, space, has, spots, animations }) {
     diamond(rug, look.rug2, 0.74 * Math.cos(a), 0.06, 0.46 * Math.sin(a), 0.075, 0.01, 0.05);
   }
   diamond(rug, look.rug2, 0, 0.066, 0, 0.27, 0.012, 0.17);
-  if (has('bed')) bed(item('bed', upper ? 55 : 43, 1.091, bedroom, 'לישון', 'sleep', 0.802, 0.987).g, space, look);
+  const first = has('bed') && item('bed', upper ? 55 : 43, 1.091, bedroom, 'לישון', 'sleep', 0.802, 0.987);
+  if (first) bed(first.g, space, look);
   if (has('sofa')) seat(item('sofa', upper ? 52 : 153, 1.049, 0, 'לשבת', 'sit', 0.683, 0.978).g, space, look, true);
   if (has('chair'))
     seat(item('chair', upper ? 173 : 63, upper ? 1.087 : 2.349, 0, 'לשבת', 'sit', 0.687, 0.655).g, space, look, false);
@@ -548,17 +604,19 @@ export function buildHome({ world, space, has, spots, animations }) {
     if (isWindow) halo(g, space ? '#a9c8ff' : '#ffd9a0', 0, -0.1, 0.5, 2.6, 0.14);
   }
   if (has('path')) trails(world, space);
+  furnish({ has, space, floors, put, animations, house: { look, width, depth, bed: first } });
   // The house has its own material, so it alone can fade.
   for (const part of [...floors, cap]) batch(part, name, { own: true });
+  const skin = rig(world, [...floors, cap]);
   // The expanded rear lawn can put the whole house between the player
   // and the camera. Fade its batched meshes only when they obstruct her.
   let faded = false;
   function fade(behind) {
     if (behind === faded) return;
     faded = behind;
-    for (const part of [...floors, cap]) veil(part, behind ? 0.16 : 1);
+    for (const part of [...floors, cap, skin]) veil(part, behind ? 0.16 : 1);
   }
-  return { floors, cap, fade };
+  return { floors, plan, cap, fade };
 }
 
 // Keep the English-4 reward. The original cream path now winds past the
@@ -632,45 +690,7 @@ function trails(world, space) {
       }
     }
   };
-  road(
-    [
-      [-20.6, 0],
-      [-17.97, 0.34],
-      [-14.29, -0.326],
-      [-10.42, -1.469],
-      [-7.1, 0.52],
-      [-3.4, 2.438],
-      [1.3, 2.866],
-      [5.77, 1.69],
-      [9.8, 1.407],
-      [14.61, 0.11],
-      [17.319, -0.381],
-      [20.6, 0],
-    ],
-    0.624,
-  );
-  road(
-    [
-      [-7.1, 0.52],
-      [-5.1, 4.83],
-      [-0.2, 7.115],
-      [5.952, 7.784],
-      [11.6, 6.79],
-      [14.61, 4.933],
-      [14.61, 0.11],
-    ],
-    0.402,
-  );
-  road(
-    [
-      [14.61, 0.11],
-      [13.1, -2.22],
-      [13, -3.5],
-      [12.75, -5.338],
-      [8.27, -6.08],
-      [3.77, -3.46],
-      [1.3, 2.866],
-    ],
-    0.407,
-  );
+  road(walks.main, 0.624);
+  road(walks.garden, 0.402);
+  road(walks.back, 0.407);
 }

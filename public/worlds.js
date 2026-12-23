@@ -69,9 +69,12 @@ function starfield(id,space,late){
 
 // ---- Land and sky -----------------------------------------------------------
 // The top of the island is a rounded slab, a little deeper towards the viewer.
-const edge=x=>288+52*(1-min(1,abs((x-320)/306))**2.6)**(1/2.6);
-const rimAt=a=>{const c=cos(a),s=sin(a),q=2/2.6,r=1+.007*sin(7*a+1)+.005*sin(13*a);
- return [320+306*Math.sign(c)*abs(c)**q*r,288+(s>0?52:44)*Math.sign(s)*abs(s)**q*(1+.02*sin(9*a))]};
+// `depth` is its reach behind and in front of the road; the second chapter
+// draws the same slab with more of both.
+const near=[44,52];
+const edge=(x,depth=near)=>288+depth[1]*(1-min(1,abs((x-320)/306))**2.6)**(1/2.6);
+const rimAt=(a,depth=near)=>{const c=cos(a),s=sin(a),q=2/2.6,r=1+.007*sin(7*a+1)+.005*sin(13*a);
+ return [320+306*Math.sign(c)*abs(c)**q*r,288+depth[s>0?1:0]*Math.sign(s)*abs(s)**q*(1+.02*sin(9*a))]};
 const smooth=(pts,open)=>{let d='';const m=pts.length;for(let i=0;i<m;i++){const [x,y]=pts[i],[u,v]=pts[(i+1)%m];d+=(i?'':'M'+n1((pts[m-1][0]+x)/2)+' '+n1((pts[m-1][1]+y)/2))+'Q'+n1(x)+' '+n1(y)+' '+n1((x+u)/2)+' '+n1((y+v)/2)}return d+(open?'':'Z')};
 function peak(x,y,w,base,c,snow,turn){
  const h=base-y,at=(f,d,j=0)=>[x+d*w*(f+j),y+h*f**1.08];
@@ -88,15 +91,16 @@ function peak(x,y,w,base,c,snow,turn){
 const cloud=(id,x,y,w,o)=>'<g opacity="'+o+'">'+[[-.36,.02,.2],[-.16,-.06,.28],[.08,-.09,.3],[.3,0,.24],[0,.03,.34]].map(([dx,dy,r])=>E(x+dx*w,y+dy*w,n1(r*w),n1(r*w*.62),url('puff',id))).join('')+'</g>';
 // The scenery never depends on progress, so it is composed once per world.
 const land={};
-function scenery(space){
- const k=tones[space?'u':'s'],id='~',roll=dice(space?41:23);
+// `spot` moves the ringed planet, for a wider picture.
+function backdrop(space,roll,[px,py]=[98,55]){
+ const id='~';
  let s='';
  if(space){
   s+='<g opacity=".8">'+[[120,190,210,58],[260,130,190,60],[400,96,200,56],[540,40,190,60],[600,190,200,70]].map(([x,y,a,b])=>E(x,y,a,b,url('mist',id),'transform="rotate(-24 '+x+' '+y+')"')).join('')+'</g>'+starfield(id,space,false);
   // The rose planet inside its rings, and the small aqua one.
   const ring=(from,sweep)=>[[60,3,'#ffd9ef',.6],[54,6.5,'#ffe7cf',.95],[46.5,3.4,'#f5b9b0',.85]].map(([r,w,c,o])=>L('M'+(-r)+' 0A'+r+' '+n1(r*.27)+' 0 0 '+sweep+' '+r+' 0',c,w,'opacity="'+o+'" stroke-linecap="butt"')).join('');
-  s+=C(98,55,62,url('mist',id),'opacity=".55"')+'<g transform="translate(98 55) rotate(-16)">'+ring(0,1)+'</g>'+C(98,55,33,url('rose',id))+
-   '<g transform="translate(98 55) rotate(-16)">'+L('M-28 -13Q-8 -8 27 -14','#fff0ea',4,'opacity=".45"')+L('M-32 -3Q0 4 32 -3','#d8709f',5,'opacity=".32"')+L('M-29 12Q0 18 28 11','#ffd9e0',3,'opacity=".4"')+E(-9,5.5,7,2.7,'#fff2e4','opacity=".65"')+ring(0,0)+'</g>'+
+  s+=C(px,py,62,url('mist',id),'opacity=".55"')+'<g transform="translate('+px+' '+py+') rotate(-16)">'+ring(0,1)+'</g>'+C(px,py,33,url('rose',id))+
+   '<g transform="translate('+px+' '+py+') rotate(-16)">'+L('M-28 -13Q-8 -8 27 -14','#fff0ea',4,'opacity=".45"')+L('M-32 -3Q0 4 32 -3','#d8709f',5,'opacity=".32"')+L('M-29 12Q0 18 28 11','#ffd9e0',3,'opacity=".4"')+E(-9,5.5,7,2.7,'#fff2e4','opacity=".65"')+ring(0,0)+'</g>'+
    C(549,65,42,url('iceA',id),'opacity=".5"')+C(549,65,20,url('aqua',id))+[[543,59,4],[556,66,3],[546,73,3.4],[557,55,1.8],[538,69,1.8]].map(([x,y,r])=>C(x,y,r,'#3f86b0','opacity=".42"')+E(x+.6,y+1,r*.8,r*.66,'#f2ffff','opacity=".32"')).join('');
   // Rolling dunes with craters and distant spires.
   for(const [x,yy,h] of [[24,211,17],[31,210,23],[372,208,20],[380,209,27],[388,210,16],[600,214,22],[608,214,15]]){const y=yy+13;s+=P('M'+(x-3)+' '+y+'l-.6 -'+n1(h*.62)+'l3.2 -'+n1(h*.38)+'l3.4 '+n1(h*.34)+'l.2 '+n1(h*.66)+'Z','#bdf3fb')+P('M'+n1(x-.4)+' '+(y-h)+'l3.4 '+n1(h*.34)+'l.2 '+n1(h*.66)+'h-3Z','#6d61cc','opacity=".6"')}
@@ -117,12 +121,17 @@ function scenery(space){
  }
  s+=R(0,236,640,164,url('sea',id));
  s+=cloud(id,70,262,150,.75)+cloud(id,590,268,170,.7)+cloud(id,330,372,240,.75)+cloud(id,96,372,200,.8)+cloud(id,560,384,210,.8);
+ return s
+}
+function island(space,roll,depth=near){
+ const k=tones[space?'u':'s'],id='~',at0=a=>rimAt(a,depth);
+ let s='';
  // Blocks that broke away and float beside the cliff.
  const float=(x,y,r)=>P('M'+(x-r)+' '+y+'L'+n1(x-r*.6)+' '+n1(y+r*.8)+'L'+n1(x+r*.1)+' '+n1(y+r*1.15)+'L'+n1(x+r*.75)+' '+n1(y+r*.7)+'L'+(x+r)+' '+y+'Z',k.cliff[1])+P('M'+n1(x+r*.1)+' '+n1(y+r*1.15)+'L'+n1(x+r*.2)+' '+y+'L'+(x+r)+' '+y+'L'+n1(x+r*.75)+' '+n1(y+r*.7)+'Z',k.cliff[2])+E(x,y,r*1.04,n1(r*.42),k.rim)+E(x,n1(y-r*.1),r*1.02,n1(r*.38),k.cap);
  s+=float(17,336,13)+float(626,344,11)+float(52,378,8);
  // The cliff: facets that step inwards and end in broken points.
  const bands=[[1,1],[.995,8],[.985,10],[.9,24],[.88,27],[.72,41],[.69,44],[.42,58]],cols=22,jag=Array.from({length:cols+1},()=>roll());
- const at=(i,b)=>{const a=PI*(i/cols),[x,y]=rimAt(a),[f,d]=bands[b],q=(.42+.58*sin(a))*(b>2?.8+jag[i]*.42:1);return [320+(x-320)*(f+(b>1?(jag[(i*7)%cols]-.5)*.05*b/4:0)),288+(y-288)*(1-(1-f)*.35)+d*q]};
+ const at=(i,b)=>{const a=PI*(i/cols),[x,y]=at0(a),[f,d]=bands[b],q=(.42+.58*sin(a))*(b>2?.8+jag[i]*.42:1);return [320+(x-320)*(f+(b>1?(jag[(i*7)%cols]-.5)*.05*b/4:0)),288+(y-288)*(1-(1-f)*.35)+d*q]};
  for(let b=bands.length-2;b>=0;b--){
   const face={};
   for(let i=0;i<cols;i++){
@@ -137,12 +146,12 @@ function scenery(space){
  if(space)for(const [x,y,c,r] of [[92,338,'#6fe3f7',1],[190,356,'#ff9ede',.9],[286,362,'#6fe3f7',1.15],[372,360,'#b9a2ff',.9],[470,350,'#ff9ede',1],[556,334,'#6fe3f7',.85]])
   s+=C(x,y-2,n1(26*r),url(c==='#6fe3f7'?'iceA':'iceB',id))+G(x,y,r,P('M-7 3L-9 -4L-5 -7L-1 4Z',mix(c,'#5b3fae',.35))+P('M-3 5L-4 -6L0 -12L4 -5L3 5Z',mix(c,'#ffffff',.35))+P('M0 -12L4 -5L3 5L0 5Z',mix(c,'#5b3fae',.2))+P('M3 4L6 -5L9 -3L7 4Z',mix(c,'#ffffff',.1)));
  // The turf rolls over the edge.
- const turf=[],top=[];for(let i=0;i<72;i++){const a=i/72*2*PI,p=rimAt(a);top.push(p);turf.push([320+(p[0]-320)*1.004,p[1]+(sin(a)>0?3.4+2.6*abs(sin(i*1.7)):0)])}
+ const turf=[],top=[];for(let i=0;i<72;i++){const a=i/72*2*PI,p=at0(a);top.push(p);turf.push([320+(p[0]-320)*1.004,p[1]+(sin(a)>0?3.4+2.6*abs(sin(i*1.7)):0)])}
  s+=P(smooth(turf),k.rim)+P(smooth(top),url('ground',id));
  if(!space){
   // Ivy in loose curtains.
   let stems='',leaves='';for(const [x,n] of [[62,4],[70,7],[158,6],[166,9],[232,4],[352,6],[360,9],[432,5],[508,6],[600,5]]){
-   const y=edge(x)+2;stems+='M'+x+' '+n1(y)+'q'+n1(2*sin(x))+' '+(n*2)+' 0 '+(n*3.6);
+   const y=edge(x,depth)+2;stems+='M'+x+' '+n1(y)+'q'+n1(2*sin(x))+' '+(n*2)+' 0 '+(n*3.6);
    for(let i=0;i<n;i++)leaves+='M'+n1(x+(i%2?2.1:-2.1))+' '+n1(y+3+i*3.5)+'l.1 .8'}
   s+=L(stems,'#4d9a7c',.9)+L(leaves,'#7cc48f',2.7);
  }
@@ -152,17 +161,18 @@ function scenery(space){
   s+=E(x,y,r,n1(r*.36),'#6a4fc0','opacity=".28"')+L('M'+(x-r)+' '+y+'A'+r+' '+n1(r*.36)+' 0 0 1 '+(x+r)+' '+y,'#5f46b4',1.3,'opacity=".6"')+L('M'+(x-r)+' '+y+'A'+r+' '+n1(r*.36)+' 0 0 0 '+(x+r)+' '+y,'#fbe6ff',1.5,'opacity=".85"');
  const blades=['','',''];
  for(let i=0;i<150;i++){
-  const near=i%3===0,a=roll()*2*PI,f=near?.98:Math.sqrt(roll())*.94,p=rimAt(a),x=320+(p[0]-320)*f,y=288+(p[1]-288)*f,h=near?6:4.6;
+  const rim=i%3===0,a=roll()*2*PI,f=rim?.98:Math.sqrt(roll())*.94,p=at0(a),x=320+(p[0]-320)*f,y=288+(p[1]-288)*f,h=rim?6:4.6;
   for(let j=-1;j<2;j++)blades[(i+j+3)%3]+='M'+n1(x+j*1.6)+' '+n1(y)+'q'+n1(j*.6)+' -'+n1(h*.6)+' '+n1(j*2.3)+' -'+n1(h-abs(j)*1.2);
  }
  blades.forEach((d,i)=>s+=L(d,k.blades[i],1.05,'opacity="'+(i===2?.75:.85)+'"'));
  for(let i=0;i<20;i++){
   const a=roll()*2*PI;if(abs(sin(a))<.22)continue;
-  const [x,y]=rimAt(a),r=1.8+roll()**2*5;
+  const [x,y]=at0(a),r=1.8+roll()**2*5;
   s+=P('M'+n1(x-r)+' '+n1(y+r*.3)+'L'+n1(x-r*.6)+' '+n1(y-r*.5)+'L'+n1(x+r*.2)+' '+n1(y-r*.72)+'L'+n1(x+r)+' '+n1(y-r*.1)+'L'+n1(x+r*.8)+' '+n1(y+r*.45)+'Z',k.stone[1])+P('M'+n1(x-r)+' '+n1(y+r*.3)+'L'+n1(x+r*.1)+' '+n1(y)+'L'+n1(x+r)+' '+n1(y-r*.1)+'L'+n1(x+r*.8)+' '+n1(y+r*.45)+'Z',k.stone[0],'opacity=".55"');
  }
  return s
 }
+const scenery=space=>{const roll=dice(space?41:23);return backdrop(space,roll)+island(space,roll)};
 function emptySurface(space,id){
  const key=space?'u':'s';land[key]=land[key]||scenery(space);
  return defs(id,space)+R(0,0,640,400,url('sky',id))+land[key].split('~').join(id)
@@ -326,14 +336,17 @@ function shelf(x,y,s,space){
 function pathFlag(x,y){return L('M'+x+' '+y+'v-14','#d9974f',1.5)+C(x,y-14.6,1.5,'#ffe39a')+P('M'+x+' '+(y-13.6)+'q6 -2 10 1t10 0q-4 3 -3 7q-6 2 -10 -.4t-7 .4Z','#e56fae')+P('M'+x+' '+(y-13.6)+'q6 -2 10 1t10 0l-2 2.4q-6 2 -9 -.4t-9 0Z','#ffb0d8')}
 // Stone towers, a tiled hip roof and three spires.
 const spire=(x,y,w,h)=>P('M'+(x-w)+' '+y+'Q'+n1(x-w*.35)+' '+n1(y-h*.4)+' '+x+' '+(y-h)+'Q'+n1(x+w*.35)+' '+n1(y-h*.4)+' '+(x+w)+' '+y+'Q'+x+' '+n1(y+w*.34)+' '+(x-w)+' '+y+'Z','#5058b8')+P('M'+(x-w)+' '+y+'Q'+n1(x-w*.35)+' '+n1(y-h*.4)+' '+x+' '+(y-h)+'Q'+n1(x-w*.05)+' '+n1(y-h*.4)+' '+n1(x-w*.12)+' '+n1(y+w*.16)+'Q'+n1(x-w*.6)+' '+n1(y+w*.14)+' '+(x-w)+' '+y+'Z','#8f8df0')+C(x,y-h-1,1.7,'#ffe39a');
-function castle(roof,id){
+function towers(roof,id){
  let q='';
  for(const x of [-15,209]){
   q+=R(x,roof+1,16,11-roof,url('frame',id))+R(x-1.6,8,19.2,6,'#9b96be','rx="2"');
   let joints='';for(let y=roof+12,i=0;y<8;y+=9,i++)joints+='M'+x+' '+y+'h16M'+(x+(i%2?5:11))+' '+y+'v9';
   q+=L(joints,'#8a84b4',.8,'opacity=".6"');
  }
- q+=P('M-12 '+(roof+3)+'L6 '+(roof-30)+'H204L222 '+(roof+3)+'Z','#5058b8');
+ return q
+}
+function gables(roof,id){
+ let q=P('M-12 '+(roof+3)+'L6 '+(roof-30)+'H204L222 '+(roof+3)+'Z','#5058b8');
  // Courses of tiles in four blues.
  for(let r=0;r<5;r++){let one='',two='';for(let c=0;c<17;c++){const f=(5-r)/5,g=(4-r)/5,l=-11+18*(1-f),w=(210+2*(11-18*(1-f)))/17,x=l+c*w+(r%2)*w*.5,y=roof-30*(1-f)*1.02;if(x+w>221-18*(1-f))continue;const t='M'+n1(x)+' '+n1(y-6.4)+'h'+n1(w-.7)+'v5q-'+n1(w/2)+' 3 -'+n1(w-.7)+' 0Z';if((r*5+c*3)%4<2)one+=t;else two+=t}
   q+=P(one,mix('#6a70d4','#a79bf2',r/4))+P(two,mix('#7a7fe0','#bdb2fa',r/4))}
@@ -342,16 +355,23 @@ function castle(roof,id){
   q+=R(x-w*.72,roof+y-8,n1(w*1.44),16,url('frame',id))+R(x-w*.8,roof+y+6,n1(w*1.6),3,'#fff4e6','rx="1.5"')+P('M'+(x-3)+' '+(roof+y+5)+'v-6q0 -4 3 -4t3 4v6Z','#ffd06a')+P('M'+(x-1.4)+' '+(roof+y+5)+'v-6q0 -2.4 1.4 -2.4t1.4 2.4v6Z','#fff3c8')+spire(x,roof+y-6,w,h);
  return q+spire(-7,roof+2,12,24)+spire(217,roof+2,12,24)
 }
+const castle=(roof,id)=>towers(roof,id)+gables(roof,id);
 // A glass-domed saucer resting on the house, with lamps around the brim.
-function dome(roof,level,id){
+function pylons(roof){
  let q=R(-12,roof+2,12,10-roof,'#7d72d2')+R(210,roof+2,12,10-roof,'#7d72d2');
  for(const x of [-14,217])q+=R(x-3,roof,7,12-roof,'#d5d3fa','rx="3"')+R(x-2,roof,2.4,12-roof,'#ffffff','rx="1.2" opacity=".8"');
- q+=E(105,roof+3,126,8.6,'#6a62c4')+P('M-24 '+(roof-2)+'Q0 '+(roof-16)+' 30 '+(roof-20)+'H180Q210 '+(roof-16)+' 234 '+(roof-2)+'Q210 '+(roof+8)+' 105 '+(roof+8)+'T-24 '+(roof-2)+'Z','#c5c2f4')+P('M-24 '+(roof-2)+'Q0 '+(roof-16)+' 30 '+(roof-20)+'H180Q210 '+(roof-16)+' 234 '+(roof-2)+'Q160 '+(roof-10)+' 105 '+(roof-10)+'T-24 '+(roof-2)+'Z','#f3f1ff')+
+ return q
+}
+function saucer(roof,id){
+ let q=E(105,roof+3,126,8.6,'#6a62c4')+P('M-24 '+(roof-2)+'Q0 '+(roof-16)+' 30 '+(roof-20)+'H180Q210 '+(roof-16)+' 234 '+(roof-2)+'Q210 '+(roof+8)+' 105 '+(roof+8)+'T-24 '+(roof-2)+'Z','#c5c2f4')+P('M-24 '+(roof-2)+'Q0 '+(roof-16)+' 30 '+(roof-20)+'H180Q210 '+(roof-16)+' 234 '+(roof-2)+'Q160 '+(roof-10)+' 105 '+(roof-10)+'T-24 '+(roof-2)+'Z','#f3f1ff')+
   P('M20 '+(roof-15)+'Q30 '+(roof-44)+' 105 '+(roof-44)+'T190 '+(roof-15)+'Q105 '+(roof-6)+' 20 '+(roof-15)+'Z','#8f86ea')+P('M28 '+(roof-17)+'Q40 '+(roof-41)+' 105 '+(roof-41)+'Q74 '+(roof-32)+' 66 '+(roof-13)+'Q44 '+(roof-14)+' 28 '+(roof-17)+'Z','#c9c4ff','opacity=".85"')+
   L('M20 '+(roof-15)+'Q105 '+(roof-6)+' 190 '+(roof-15),'#ffd98a',2.4)+L('M60 '+(roof-12)+'Q64 '+(roof-34)+' 84 '+(roof-42)+'M150 '+(roof-12)+'Q146 '+(roof-34)+' 126 '+(roof-42),'#ffffff',1.4,'opacity=".7"')+
   E(105,roof-42,27,5,'#ffd98a')+P('M80 '+(roof-42)+'Q84 '+(roof-55)+' 105 '+(roof-55)+'T130 '+(roof-42)+'Q105 '+(roof-37)+' 80 '+(roof-42)+'Z','#4fc4e4')+P('M86 '+(roof-43)+'Q90 '+(roof-53)+' 104 '+(roof-53)+'Q96 '+(roof-48)+' 95 '+(roof-41)+'Z','#d5fbff','opacity=".9"');
  for(let i=0;i<9;i++){const x=1+i*26,y=roof+3.6-3.4*((x-105)/126)**2*1.4;q+=C(x,y,4.6,i%2?'#ffd98a':'#8ff2ff','opacity=".3"')+C(x,y,2.1,i%2?'#ffe39a':'#c9fbff')}
- q+=R(-20,11,250,8,'#8f86ea','rx="4"')+R(-20,11,250,3.4,'#e6e0ff','rx="1.7"')+R(58,15,49,2.6,'#8ff2ff','rx="1.3"');
+ return q
+}
+function dome(roof,level,id){
+ let q=pylons(roof)+saucer(roof,id)+R(-20,11,250,8,'#8f86ea','rx="4"')+R(-20,11,250,3.4,'#e6e0ff','rx="1.7"')+R(58,15,49,2.6,'#8ff2ff','rx="1.3"');
  if(level>=10)q+=R(156,15,39,2.6,'#8ff2ff','rx="1.3"')+L('M105 '+(roof-54)+'v-6','#e6e0ff',2.4)+C(105,roof-62,15,url('lamp',id))+C(105,roof-62,3.8,'#f6da97')+C(104,roof-63,1.5,'#fffbe6');
  return q
 }
@@ -571,8 +591,14 @@ function garden(space,level){
 const levelOf=value=>Number.isFinite(value)?Math.max(0,Math.min(10,Math.floor(value))):0;
 const layer=(part,content)=>content?'<g class="world-layer world-layer--'+part+'" data-world-part="'+part+'">'+content+'</g>':'';
 
-/** Return a same-origin, dependency-free SVG illustration. Only fixed local artwork is emitted. */
-export function renderWorld(student, levels={}){
+// Everything that the second chapter draws with (worlds-two.js).
+const kit={n1,C,E,P,R,L,G,flip,url,sparkle,dice,mix,vivid,lin,rad,tones,defs,cloud,smooth,near,edge,rimAt,backdrop,island,petals,points,bloom,flower,prism,gems,arch,treeNew,pondNew,sproutFirst,mushrooms,butterfly,road,lane,spur,room,windowArt,wallArt,rug,soft,bed,lamp,sofa,table,chair,dresser,shelf,pathFlag,spire,towers,gables,pylons,saucer,almond,gem,magicEgg,creature,layer};
+
+/** Return a same-origin, dependency-free SVG illustration. Only fixed local artwork is emitted.
+ *  `extend` draws the stages past ten and returns nothing for all the others. */
+export function renderWorld(student, levels={}, extend){
+ const later=extend?.(kit,student,levels);
+ if(later) return later;
  const space=student!=='advanced';
  const m=levelOf(levels?.math), e=levelOf(levels?.english), r=levelOf(levels?.reading);
  const id=(space?'u':'s')+'-'+m+'-'+e+'-'+r;

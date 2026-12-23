@@ -10,6 +10,9 @@
   --glass: rgba(22, 24, 58, 0.7);
   --rim: 1px solid #f7eaff55;
   --pad: clamp(12px, 2.1vw, 27px);
+  /* The height of a plain button. All the others are measured by it, so they
+     keep their proportions on every screen. */
+  --b: 40px;
 }
 body {
   margin: 0;
@@ -32,6 +35,10 @@ canvas {
 }
 canvas:active {
   cursor: grabbing;
+}
+/* Nothing has been drawn yet: show the evening behind it, not a black canvas. */
+canvas:not([data-area]) {
+  visibility: hidden;
 }
 main {
   pointer-events: none;
@@ -56,7 +63,7 @@ header {
   justify-content: flex-end;
 }
 nav {
-  gap: 9px;
+  gap: 8px;
   direction: rtl;
 }
 button,
@@ -72,15 +79,23 @@ button,
   backdrop-filter: blur(12px);
 }
 button {
-  min-height: 46px;
-  min-width: 46px;
+  position: relative;
+  min-height: var(--b);
+  min-width: var(--b);
   font: inherit;
-  font-size: 16px;
+  font-size: calc(var(--b) * 0.38);
   font-weight: bold;
   color: #fff8ed;
-  gap: 8px;
-  padding: 0 15px;
+  gap: calc(var(--b) * 0.16);
+  padding: 0 calc(var(--b) * 0.32);
   white-space: nowrap;
+}
+/* Small to look at, not to hit: a finger may miss the rim by a little, up to
+   the middle of the gap between two buttons (this counts from inside the rim). */
+button::before {
+  content: '';
+  position: absolute;
+  inset: -8px -5px;
 }
 button {
   cursor: pointer;
@@ -109,8 +124,8 @@ button:has(> svg:only-child),
   padding: 0;
 }
 svg.icon {
-  width: 23px;
-  height: 23px;
+  width: calc(var(--b) * 0.5);
+  height: calc(var(--b) * 0.5);
   pointer-events: none;
   flex: none;
 }
@@ -121,21 +136,21 @@ svg.icon {
   position: absolute;
   right: max(var(--pad), env(safe-area-inset-right));
   bottom: max(var(--pad), env(safe-area-inset-bottom));
-  gap: 12px;
+  gap: 8px;
   align-items: end;
 }
 #actions button {
   border-radius: 50%;
-  width: 73px;
-  height: 73px;
+  width: calc(var(--b) * 1.36);
+  height: calc(var(--b) * 1.36);
   flex-direction: column;
-  font-size: 14px;
-  gap: 3px;
+  font-size: calc(var(--b) * 0.33);
+  gap: 1px;
   padding: 0;
 }
 #actions #action {
-  width: 94px;
-  height: 94px;
+  width: calc(var(--b) * 1.76);
+  height: calc(var(--b) * 1.76);
   color: #352341;
   background: linear-gradient(140deg, #fff1bd, #f7bc82);
   border: 2px solid #fff2c8;
@@ -143,19 +158,19 @@ svg.icon {
     0 4px 0 #ae6d68,
     0 9px 29px #36164c56,
     inset 0 0 10px #fff7be;
-  font-size: 17px;
+  font-size: calc(var(--b) * 0.36);
 }
 #action svg {
-  width: 30px;
-  height: 30px;
+  width: calc(var(--b) * 0.6);
+  height: calc(var(--b) * 0.6);
 }
 #joystick {
   direction: ltr;
   position: absolute;
   left: max(var(--pad), env(safe-area-inset-left));
   bottom: max(var(--pad), env(safe-area-inset-bottom));
-  width: 123px;
-  height: 123px;
+  width: calc(var(--b) * 2.25);
+  height: calc(var(--b) * 2.25);
   border-radius: 50%;
   border: 2px solid #fff8;
   box-shadow:
@@ -180,6 +195,86 @@ svg.icon {
   border: 1px solid white;
   box-shadow: 0 3px 11px #23194955;
   pointer-events: none;
+}
+/* Two companions: tap the other one to play with her, tap this one for her
+   own little show. */
+#pets {
+  position: absolute;
+  top: max(var(--pad), env(safe-area-inset-top));
+  right: max(var(--pad), env(safe-area-inset-right));
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  height: var(--b);
+  direction: rtl;
+}
+#pets button {
+  width: calc(var(--b) * 1.1);
+  height: calc(var(--b) * 1.1);
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid #f7eaff66;
+  background: #4a3f96;
+  filter: saturate(0.82) brightness(0.9);
+}
+#pets img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  pointer-events: none;
+}
+#pets button[aria-pressed='true'] {
+  border-color: #ffda98;
+  box-shadow:
+    0 0 0 2px #7a4a6e66,
+    0 0 12px #ffd98a8c;
+  filter: none;
+}
+/* A small star says that there is something more in her. It sits on the rim,
+   where it covers nobody's face. */
+#pets button[aria-pressed='true']::after {
+  content: '✦';
+  position: absolute;
+  bottom: -4px;
+  right: -4px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: linear-gradient(140deg, #fff1bd, #f7bc82);
+  color: #7a3d63;
+  font-size: 9px;
+  line-height: 14px;
+}
+#choices {
+  position: absolute;
+  right: max(var(--pad), env(safe-area-inset-right));
+  bottom: calc(max(var(--pad), env(safe-area-inset-bottom)) + var(--b) * 1.76 + 14px);
+  display: flex;
+  gap: 8px;
+  padding: 5px;
+  border: var(--rim);
+  border-radius: 34px;
+  background: var(--glass);
+  box-shadow: 0 4px 16px #22103c27;
+}
+#choices button {
+  padding: 0;
+  border-radius: 50%;
+  border-color: transparent;
+  background: #fff1;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+#choices button[aria-pressed='true'] {
+  color: #352341;
+  background: linear-gradient(140deg, #fff1bd, #f7bc82);
+}
+/* Long names of activities take two lines instead of leaving the button. */
+#action span {
+  max-width: calc(var(--b) * 1.56);
+  line-height: 1.08;
+  text-align: center;
+  white-space: normal;
 }
 #state,
 #toast,
@@ -210,7 +305,7 @@ svg.icon {
   margin: 16px auto 0;
 }
 #state.soft {
-  top: 87px;
+  top: calc(var(--pad) + var(--b) + 36px);
   padding: 11px;
   font-size: 14px;
   display: flex;
@@ -301,8 +396,8 @@ svg.icon {
 }
 @media (max-width: 650px) {
   #map {
-    bottom: 119px;
-    transform: translateX(-50%) scale(0.84);
+    bottom: calc(var(--pad) + var(--b) * 1.76 + 4px);
+    transform: translateX(-50%) scale(0.76);
   }
   #toast {
     top: 19%;
@@ -322,62 +417,22 @@ svg.icon {
 @media (max-width: 650px), (max-height: 499px) {
   :root {
     --pad: 12px;
-  }
-  button {
-    min-width: 41px;
-    min-height: 42px;
-    font-size: 14px;
-    gap: 5px;
-    padding: 0 10px;
-  }
-  nav {
-    gap: 5px;
-  }
-  svg.icon {
-    width: 20px;
-    height: 20px;
-  }
-  #actions {
-    gap: 7px;
-  }
-  #actions button {
-    width: 58px;
-    height: 58px;
-    font-size: 12px;
-    gap: 1px;
-  }
-  #actions #action {
-    width: 75px;
-    height: 75px;
-    font-size: 15px;
-  }
-  #joystick {
-    width: 100px;
-    height: 100px;
+    --b: 34px;
   }
   #hint {
-    bottom: 126px;
+    bottom: calc(var(--pad) + var(--b) * 2.25 + 12px);
     font-size: 13px;
   }
 }
-@media (max-width: 400px) {
-  #actions button:not(#action) {
-    width: 53px;
-    height: 53px;
-  }
+@media (max-width: 520px) {
   #floor {
     position: absolute;
-    bottom: 85px;
-    right: 6px;
+    bottom: calc(var(--b) * 1.76 + 9px);
+    right: calc(var(--b) * 0.2);
   }
-  #travel {
-    padding: 0 9px;
-  }
-}
-@media (max-width: 355px) {
-  #travel {
-    padding: 0 7px;
-    font-size: 13px;
+  /* Above the stairs, which stand above the action button here. */
+  #choices {
+    bottom: calc(max(var(--pad), env(safe-area-inset-bottom)) + var(--b) * 3.12 + 22px);
   }
 }
 @media (prefers-reduced-motion: reduce) {

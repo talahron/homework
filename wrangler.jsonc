@@ -17,5 +17,14 @@
       "migrations_dir": "migrations"
     }
   ],
+  "previews": {
+    "d1_databases": [
+      {
+        "binding": "DB",
+        "database_name": "homework-preview",
+        "database_id": "546c20a7-1b44-48b1-bfb7-e702ac776d6c"
+      }
+    ]
+  },
   "workers_dev": true
 }

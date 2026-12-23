@@ -49,6 +49,10 @@ Before merging a schema change, rehearse it on a local export:
 `node scripts/rehearse-migration.mjs backup.sql` (see
 [rollout](docs/architecture-improvements.md#rollout-and-rollback)). Old demo rows are not read by the production dashboard.
 
+Every other branch gets a preview (`npx wrangler preview`) with a database of its
+own, `homework-preview`, which starts empty. Anyone with the address can open a
+preview, so only synthetic data belongs there.
+
 ## Daily practice settings
 In the parent dashboard, open the settings for either track. Choose 1–20
 exercises, one level, and at least one topic. The count cannot be lower than
@@ -113,7 +117,7 @@ These tools are never installed or executed on the Cloudflare Worker.
 
 ## Separate 3D game
 
-[Play and review instructions](docs/game.md) · [Item and unlock matrix](docs/matrix.md)
+[Play and review instructions](docs/game.md) · [Item and unlock matrix](docs/matrix.md) · [Chapter Two](docs/chapter-two.md)
 
 The optional `/game/` entry uses the same child link fragment and the existing
 approval counts. The worksheet keeps the original independent SVG. The standalone
@@ -123,7 +127,10 @@ review build uses only synthetic levels and includes an SVG comparison panel.
 Each child starts with an egg on a bare surface. Math approvals develop the
 creature (pink dragon for Shaked, winged cat for Yuval), English approvals
 add furnishings to the open castle/spaceship, and reading approvals grow
-the surrounding garden. Each subject independently has ten visual stages.
+the surrounding garden. Each subject independently has twenty visual stages.
+From stage 11 a second creature joins each family (a phoenix for Shaked, a
+moon rabbit for Yuval), the shared home gets more rooms, among them a private
+bedroom, and the garden becomes an adventure.
 The same local, deterministic SVG renderer composes all combinations; no AI
 calls, external assets, stored images, or separate hosting service.
 
@@ -135,7 +142,7 @@ same partially completed set cannot double-count its reward. A parent may
 approve outstanding work from an earlier day. New rewards are durable keys
 (student, day, version, subject); legacy daily rewards are retained without
 double-counting already-reviewed open sets. Raw progress continues beyond
-stage ten, capped visually until more stages are added. The parent can also
+stage twenty, capped visually until more stages are added. The parent can also
 award a manual +1 for any subject at any time, independent of submissions.
 Only six aggregate manual counters are stored, plus a one-week retry key per
 parent action so a repeated request cannot award twice; the same total drives the
@@ -161,8 +168,9 @@ of this update, pre-launch historical submissions are permanently removed
 at the owner's request. Math and English settings and all access links
 remain the same.
 
-World art is in `public/worlds.js`; update only the local artwork and stage
-rules to extend the game. The parent authorization and persistence rules
+World art is in `public/worlds.js` (stages 0–10) and `public/worlds-two*.js`
+(stages 11–20, loaded only for a world that has grown that far); update only the
+local artwork and stage rules to extend the game. The parent authorization and persistence rules
 are in `world.mjs` and `app.mjs`. The browser checks approval counts and the active set every
 10 seconds while visible, animates growth, and automatically reloads on a
 new set or completed approval.

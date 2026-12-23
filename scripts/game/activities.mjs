@@ -5,7 +5,7 @@ import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import { origin } from '../../public/game/route.js';
 import { hold, position } from './crossing.mjs';
-const file = pathToFileURL(resolve(process.argv[2] || 'game-preview.html')).href;
+const file = pathToFileURL(resolve(process.argv[2] || 'game-preview.html')).href + '?stage=10';
 const out = resolve(process.argv[3] || 'review');
 mkdirSync(out, { recursive: true });
 const browser = await chromium.launch({
@@ -139,8 +139,8 @@ try {
   assert(!(await mobile.isVisible('#flight')));
   assert.equal(await mobile.getAttribute('#action', 'data-current'), 'jump');
   await mobile.tap('#review');
-  await mobile.locator('#reading').press('End');
-  for (let i = 0; i < 3; i++) await mobile.locator('#reading').press('ArrowLeft');
+  await mobile.locator('#reading').press('Home');
+  for (let i = 0; i < 7; i++) await mobile.locator('#reading').press('ArrowRight');
   assert.equal(await mobile.inputValue('#math'), '0');
   assert.equal(await mobile.inputValue('#reading'), '7');
   await mobile.tap('#close');
