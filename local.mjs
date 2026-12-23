@@ -49,6 +49,7 @@ export function createLocalServer(database, keys) {
       ['worlds' + part + '.js', 'text/javascript; charset=utf-8'],
     ]),
     ['/progression.js', ['progression.js', 'text/javascript; charset=utf-8']],
+    ['/abilities.js', ['abilities.js', 'text/javascript; charset=utf-8']],
   ]);
   files.set('/game/', ['game/index.html', 'text/html; charset=utf-8']);
   const types = { js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', svg: 'image/svg+xml' };

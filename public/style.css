@@ -87,6 +87,8 @@ summary{cursor:pointer;font-weight:650}
 .world-time,.world-how{text-align:center;color:#14524a;margin:.6rem 0 0;font-size:1.15rem;font-weight:750;line-height:1.4}
 .world-how{margin-top:.1rem;font-size:1rem;font-weight:400}
 .world-how:empty{display:none}
+.world-magic{text-align:center;color:#6a4a9c;margin:.35rem 0 0;font-size:1rem;font-weight:650;line-height:1.4}
+.world-magic:empty{display:none}
 .world-scene{display:block;width:100%;height:auto}
 .world-done{text-align:center;color:#176350;font-size:3rem;font-weight:800;margin:.6rem 0}
 .world-reward{animation:world-reward 1.4s ease-out;transform-box:fill-box;transform-origin:center}
@@ -98,6 +100,7 @@ summary{cursor:pointer;font-weight:650}
 .progress-table tbody th{text-align:right;background:#f7fbf8;padding-inline-start:.5rem}
 .progress-table td{font-weight:750}
 .progress-complete{background:#d8f1df;color:#176350}
+.progress-table .progress-magic{padding:.4rem .5rem;font-size:.9rem;font-weight:400;text-align:right;background:#f6f1fc;color:#57398a}
 .review-card{border:1px solid #c9e2d3;border-radius:1rem;padding:.75rem;margin:.65rem 0;background:#f6fbf8}
 .review-card h3{margin:.1rem 0 .45rem}
 .review-subject{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.4rem;align-items:start;border-top:1px solid #c9e2d3;padding:.35rem 0}

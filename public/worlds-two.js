@@ -7,7 +7,7 @@
 // Every unlock is wrapped in <g data-item="id"> with the id of the game's
 // catalog; the tests compare these ids with the inventory of the game.
 import { renderWorld as firstChapter } from './worlds.js?v=5';
-import { CHAPTER_ONE_STAGES, visualStages } from './progression.js?v=2';
+import { CHAPTER_ONE_STAGES, visualStages } from './progression.js?v=3';
 import { friends } from './worlds-two-friends.js?v=1';
 import { grove } from './worlds-two-garden.js?v=1';
 import { house } from './worlds-two-home.js?v=1';
