@@ -10,6 +10,7 @@ import { chromium } from 'playwright-core';
 import { createLocalServer } from '../../local.mjs';
 import { hold, open, position } from './crossing.mjs';
 import { score } from '../../public/game/music.js';
+import { allow } from './playtime.mjs';
 
 const a = 'beginner',
   b = 'advanced',
@@ -29,6 +30,7 @@ const browser = await chromium.launch({
   args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader'],
 });
 const errors = [],
+  entries = [],
   writes = [];
 const shot = (page, name) => page.screenshot({ path: out + '/' + name + '.png' });
 const until = (p, selector) => p.waitForSelector(selector, { state: 'attached', timeout: 80000 });
@@ -66,7 +68,7 @@ async function start(student, mobile) {
   page.on('request', (r) => {
     const url = new URL(r.url());
     if (url.origin !== host || url.searchParams.has('key')) errors.push('bad origin or query');
-    if (r.method() === 'POST') writes.push(url.pathname);
+    if (r.method() === 'POST') (url.pathname === '/api/game/enter' ? entries : writes).push(url.pathname);
   });
   await page.addInitScript(() => {
     // Observe actual rendered PCM and loops, without replacing AudioContext.
@@ -102,7 +104,7 @@ async function start(student, mobile) {
   await until(page, '.world-art');
   if (mobile) await page.tap('.world-art');
   else await page.click('.world-art');
-  await until(page, 'canvas[data-area=' + student + ']');
+  await until(page, 'canvas[data-area=' + student + '][data-hour]');
   const url = new URL(page.url());
   assert(url.pathname === '/game/' && url.hash === '#key=' + keys[student]);
   assert.equal(await page.evaluate(() => window.songs.length), 0);
@@ -152,6 +154,7 @@ try {
   await award(a, 'reading', 3);
   await award(a, 'math', 7);
   await award(b, 'math', 7);
+  await allow(host, keys.parent);
   const progress = () => db.prepare('SELECT * FROM world_manual_progress ORDER BY student,subject').all();
   const before = progress();
   const yuval = await start(a, true);
@@ -242,6 +245,7 @@ try {
   await shaked.reload();
   await until(shaked, 'canvas[data-placed="1"]');
   assert.deepEqual(writes, Array(4).fill('/api/game/gift'));
+  assert.equal(entries.length, 2, 'one for each girl, and none for the reloads');
   assert.deepEqual(errors, []);
   await award(b, 'reading', 1);
   const raw = await (await fetch(host + '/api/world?game=1', { headers: auth(b) })).json();
