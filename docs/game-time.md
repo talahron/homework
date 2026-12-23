@@ -10,6 +10,9 @@ where they live, and how a visit ends. How it looks to the family is described i
   full series is `min(math, english, reading)` of the raw totals, so submitted work, legacy daily credits
   and the parent's `+1` for practice on paper count alike.
 - Every new series is one **part** of five minutes. Parts add up until she plays and are never lost.
+- A subject that the parent has switched off gets no new credits. As soon as its total is the lowest of the
+  three, approvals complete no new series. Nothing is lost: the credits of the other subjects wait, and each
+  later credit of the missing one completes a series.
 - One **visit** uses everything she has, without a break. Whatever is earned while it runs is added to the
   same visit.
 - What was approved before this version earned its place in the world, but no game time: both girls start
@@ -60,7 +63,8 @@ minimum, and a correction by hand can neither give time twice nor make it negati
 | `POST /api/game/gift` | the child | as before, but only while a visit runs. Otherwise 403 `asleep` |
 | `POST /api/parent/game-time` | the parent | `{ student, commandId }`: one part. The key is required, and 409 says that it was used for the other girl |
 
-`GET /api/today` and `GET /api/world` tell a child her own time, `GET /api/parent` tells the parent both.
+`GET /api/today` and `GET /api/world` tell a child her own time as `time`. `GET /api/parent` tells the parent
+both, each in the entry of that girl in `today`.
 Neither the game nor the pages ask more often than before. A visit adds two requests, one when it begins
 and one when its sun has set.
 

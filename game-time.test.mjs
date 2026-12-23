@@ -128,9 +128,9 @@ test('what was approved before the rollout stays progress, but is no game time',
   restart();
   assert.deepEqual(await look('beginner'), { student: 'beginner', time: night }, 'nothing opens before the upgrade');
   assert.equal(sql.prepare("SELECT COUNT(*) n FROM sqlite_master WHERE name='game_time'").get().n, 0);
-  const { progress, time } = await json('parent', 'parent');
+  const { progress, today } = await json('parent', 'parent');
   assert.deepEqual(progress.beginner, { math: 12, english: 9, reading: 30 });
-  assert.deepEqual(time, { beginner: night, advanced: night });
+  assert.deepEqual(today.map((girl) => girl.time), [night, night]);
   assert.equal(row('beginner').baseline, 9);
   // Only English is behind, so one more of it completes the tenth series.
   await practise('beginner', 'math', 'reading');
@@ -356,7 +356,7 @@ test('the end of a visit issues no worksheet and erases no answer', async (t) =>
 
 test('the parent sees the time of both girls, waiting and running', async (t) => {
   const { series, json, enter, pass, bonus } = family(t);
-  const time = async () => (await json('parent', 'parent')).time;
+  const time = async () => Object.fromEntries((await json('parent', 'parent')).today.map((girl) => [girl.student, girl.time]));
   assert.deepEqual(await time(), { beginner: night, advanced: night });
   await series('beginner', 2);
   await bonus('advanced');
@@ -391,7 +391,8 @@ test('writes of an older Worker, corrected totals and foreign rows cannot make t
   for (const subject of subjects) old(subject, 2);
   assert.equal(await minutesOf('advanced'), 5);
   assert.deepEqual(row('advanced').used, 3);
-  assert.equal((await json('parent', 'parent')).time.advanced.left, minutes(5));
+  const { today } = await json('parent', 'parent');
+  assert.equal(today.find((girl) => girl.student === 'advanced').time.left, minutes(5));
   assert.throws(() => sql.prepare("INSERT INTO game_time(student,baseline) VALUES ('guest',0)").run());
   assert.throws(() => sql.prepare("UPDATE game_time SET ends=1 WHERE student='beginner'").run());
 });

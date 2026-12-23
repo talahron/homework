@@ -171,7 +171,7 @@ for (const [label, totals] of [
     assert.deepEqual(await allProgress(db), totals);
     assert.deepEqual(await auditProgress(db), []);
     // What was approved before earns no game time, however much it was.
-    assert.deepEqual(dashboard.time, { beginner: night, advanced: night });
+    assert.deepEqual(dashboard.today.map((girl) => girl.time), [night, night]);
     assert.deepEqual(
       after.game_time.map((r) => [r.student, r.baseline, r.bonus, r.used, r.since, r.ends]),
       ['advanced', 'beginner'].map((student) => [student, Math.min(...Object.values(totals[student])), 0, 0, null, null]),

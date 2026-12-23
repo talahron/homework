@@ -132,7 +132,7 @@ test('earned game time on D1: one visit for every tab, exact milliseconds, nothi
   assert.deepEqual(await json('beginner', 'game/enter', {}, at(903)), { student: 'beginner', time: night });
   assert.deepEqual((await sql('SELECT holder,version FROM game_gifts')).results, [{ holder: 'beginner', version: 1 }]);
   const dashboard = await json('parent', 'parent', undefined, at(904));
-  assert.deepEqual(dashboard.time, { beginner: night, advanced: night });
+  assert.deepEqual(dashboard.today.map((girl) => girl.time), [night, night]);
   assert(dashboard.commands.includes(bonus));
 });
 

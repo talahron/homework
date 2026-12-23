@@ -635,7 +635,7 @@ async function parentView() {
           button.onclick=()=>more(button,child);
           lights.set(child.student,light={row,playing,shown});
         }
-        light.state={left:0,running:false,...data.time?.[child.student],at:performance.now()};
+        light.state={left:0,running:false,...child.time,at:performance.now()};
       }
       paint();
     };
