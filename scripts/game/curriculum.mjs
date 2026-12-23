@@ -33,8 +33,8 @@ try{
   const types=['בעיות מילוליות','סדר פעולות חשבון','שברים - חלק מכמות','סדרות'];
   await form.getByLabel('מספר תרגילים',{exact:true}).fill('4');
   await form.getByLabel('מספר תמונות באנגלית',{exact:true}).fill('0');
-  await form.getByLabel('רמת הבנת הנקרא',{exact:true}).selectOption('off');
-  await form.getByLabel('רמת חשבון',{exact:true}).selectOption('medium');
+  await form.getByLabel('רמת הבנת הנקרא').selectOption('off');
+  await form.getByLabel('רמת חשבון').selectOption('medium');
   for(const c of await form.locator('input[type=checkbox]').all())await c.uncheck();
   for(const t of types)await form.getByLabel(t,{exact:true}).check();
   const saved=parent.waitForResponse(r=>r.url().endsWith('/api/parent/practice'));
@@ -62,7 +62,7 @@ try{
   assert.equal((await (await submit).json()).score,4);
   // Reading only can be configured without selecting a math topic.
   await form.getByLabel('מספר תרגילים',{exact:true}).fill('0');
-  await form.getByLabel('רמת הבנת הנקרא',{exact:true}).selectOption('easy');
+  await form.getByLabel('רמת הבנת הנקרא').selectOption('easy');
   const saved2=parent.waitForResponse(r=>r.url().endsWith('/api/parent/practice'));
   await form.getByRole('button',{name:'שמירת הגדרות'}).click();
   assert.equal((await saved2).status(),200);

@@ -1,3 +1,4 @@
+import {DISTINCT_WORKSHEETS_START_DAY} from './reading.mjs';
 // Ordered, concrete beginner vocabulary. The media asset uses the same indices.
 // Append new words rather than reordering existing ones.
 export const vocabulary = [
@@ -32,13 +33,19 @@ export const DEFAULT_ENGLISH_WORDS = 5;
 // Review gaps are measured from the last completed scheduled encounter.
 // The schedule records exposure, not mastery (there is no graded recall test).
 export const REVIEW_GAPS = [1, 3, 7, 14, 30];
-export function englishWords(day, count = DEFAULT_ENGLISH_WORDS, states = [], avoid = []) {
+export function englishWords(day, count = DEFAULT_ENGLISH_WORDS, states = [], avoid = [], student) {
   const wanted=Math.max(0, Math.min(MAX_ENGLISH_WORDS, Math.floor(count)));
   const state=new Map(states.filter(s=>Number.isInteger(s.word_index) && vocabulary[s.word_index]).map(s=>[s.word_index,s]));
   const byDate=(a,b)=>a.next_due.localeCompare(b.next_due) || a.repetitions-b.repetitions || a.word_index-b.word_index;
   const seenToday=states.filter(s=>state.has(s.word_index) && s.last_seen===day).sort((a,b)=>a.word_index-b.word_index);
   const due=states.filter(s=>state.has(s.word_index) && s.last_seen<day && s.next_due<=day).sort(byDate);
   const unseen=vocabulary.map((_,word_index)=>({word_index})).filter(s=>!state.has(s.word_index));
+  // Give new words a different stable order per child. Both keep access to
+  // the whole vocabulary. Scheduled reviews still take priority.
+  if(day>=DISTINCT_WORKSHEETS_START_DAY && (student==='beginner'||student==='advanced')) {
+    const parity=student==='beginner'?0:1;
+    unseen.sort((a,b)=>Number(a.word_index%2!==parity)-Number(b.word_index%2!==parity)||a.word_index-b.word_index);
+  }
   const upcoming=states.filter(s=>state.has(s.word_index) && s.last_seen<day && s.next_due>day).sort(byDate);
   // Keep already practised cards on the ordinary daily set. A parent reset
   // may choose a different set; avoid every card from the previous set first.

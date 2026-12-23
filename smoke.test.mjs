@@ -6,7 +6,7 @@ import {DatabaseSync} from 'node:sqlite';
 import {exercises,handleApi,israelDay,schema} from './app.mjs';
 import {renderWorld} from './public/worlds.js';
 import {READING_BANK} from './reading-bank.mjs';
-import {ADVENTURE_START_DAY,readingFor} from './reading.mjs';
+import {ADVENTURE_START_DAY,DISTINCT_WORKSHEETS_START_DAY,readingFor} from './reading.mjs';
 
 const tokens={beginner:'a'.repeat(64),advanced:'b'.repeat(64),parent:'c'.repeat(64)};
 const hashes=Object.fromEntries(Object.entries(tokens).map(([role,token])=>[createHash('sha256').update(token).digest('hex'),role]));
@@ -962,4 +962,44 @@ test('parent can assign any single subject independently, without credit for dis
     for(const s of ['math','english','reading'])assert.equal(world.progress[s],Number(s===subject));
     sqlite.close();
   }
+});
+
+test('reading rotation keeps siblings separate even after different refresh counts',()=>{
+  for(const [level,bank] of Object.entries(READING_BANK)) {
+    const seen={beginner:new Set(),advanced:new Set()};
+    for(let d=0;d<bank.length;d++){
+      const day=new Date(Date.parse(DISTINCT_WORKSHEETS_START_DAY+'T00:00:00Z')+d*86400000).toISOString().slice(0,10);
+      const a=new Set(),b=new Set();
+      for(let v=0;v<bank.length*2;v++){
+        a.add(readingFor(day,level,v,'beginner').id);
+        b.add(readingFor(day,level,v,'advanced').id);
+      }
+      assert.equal(a.size+b.size,bank.length);
+      assert([...a].every(id=>!b.has(id)));
+      for(const student of ['beginner','advanced'])seen[student].add(readingFor(day,level,0,student).id);
+    }
+    assert.equal(seen.beginner.size,bank.length);
+    assert.equal(seen.advanced.size,bank.length);
+    assert.equal(readingFor('2026-12-23',level,3,'advanced').id,readingFor('2026-12-23',level,3).id);
+  }
+});
+
+test('same-level siblings get different reading and new English words through the API',async t=>{
+  const {send,sqlite}=fixture();
+  t.after(()=>sqlite.close());
+  const now=new Date(DISTINCT_WORKSHEETS_START_DAY+'T08:00:00Z');
+  const json=async(role,path,body)=>{const r=await send(role,path,body,now);assert.equal(r.status,200);return r.json();};
+  for(const student of ['beginner','advanced']){
+    await json('parent','parent/practice',{student,count:3,level:'medium',topics:['addition','subtraction','division'],englishCount:5,readingLevel:'medium'});
+    await json('parent','new-set',{student});
+  }
+  const a=await json('beginner','today'),b=await json('advanced','today');
+  assert.notEqual(a.reading.id,b.reading.id);
+  assert(a.english.every(w=>!b.english.some(x=>x.index===w.index)));
+  assert.notDeepEqual(a.questions,b.questions);
+  await json('parent','new-set',{student:'beginner'});
+  const next=await json('beginner','today');
+  assert.notEqual(next.reading.id,b.reading.id);
+  assert.notEqual(next.reading.id,a.reading.id);
+  assert.deepEqual(await json('advanced','today'),b);
 });

@@ -103,6 +103,11 @@ export function exercises(student, day, version, plan) {
     [order[i], order[j]] = [order[j], order[i]];
   }
   const seen = new Set();
+  // Each child has her own seed; if both receive the same plan and set
+  // number, also avoid the other child's questions when the pool allows.
+  // Very small pools (e.g. 20 easy fractions) may have to share some items.
+  const sibling = student==='advanced' && day>=ARITHMETIC_RANGE_START_DAY
+    ? new Set(exercises('beginner',day,version,plan).map(([q])=>q)) : new Set();
   // Pick a different topic whenever possible, so each selected topic appears.
   return Array.from({length:plan.count}, (_, index) => {
     const topic = order[index % order.length];
@@ -113,11 +118,14 @@ export function exercises(student, day, version, plan) {
       if (plan.level === 'medium') range.factor = [1,100];
       if (plan.level === 'hard') {range.factor = [1,1000];range.secondFactor = [1,100];}
     }
-    let exercise;
+    let exercise, fallback;
     for (let n = 0; n < 300; n++) {
       exercise = generator(pick, range);
-      if (!seen.has(exercise[0])) break;
+      if (seen.has(exercise[0])) continue;
+      fallback ??= exercise;
+      if (!sibling.has(exercise[0])) { fallback=exercise; break; }
     }
+    exercise=fallback??exercise;
     seen.add(exercise[0]);
     return exercise;
   });

@@ -93,7 +93,7 @@ async function activeFor(db, student, day) {
   // Older math-only refresh versions remain unchanged until the next
   // deliberate parent reset, so the answer a child is typing stays valid.
   const refreshed = stored ? null : await savedEnglishSet(db,student,day,row?.version ?? 0);
-  const reading = stored ? saved.reading ?? null : readingFor(day,plan?.readingLevel ?? defaultReadingLevel(student),refreshed!==null ? row.version : 0);
+  const reading = stored ? saved.reading ?? null : readingFor(day,plan?.readingLevel ?? defaultReadingLevel(student),refreshed!==null ? row.version : 0,student);
   const english = stored ? saved.english??[] : row?.submitted && !saved?.damaged ? [] : refreshed ?? await dailyEnglish(db,student,day,plan?.englishCount ?? DEFAULT_ENGLISH_WORDS);
   return {active:safeRow(student,day,row,list,english,reading),list,reading,row,plan};
 }

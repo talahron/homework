@@ -93,3 +93,15 @@ test('sequences present exactly one blank and recognisable rules for all levels'
     assert(level==='easy'?middle===0:middle>0);
   }
 });
+
+test('same-level siblings with identical plans have distinct questions when the pool permits',()=>{
+  for(const level of ['easy','medium','hard']) for(const topic of ['addition','subtraction','multiplication','division','missing','word_problem','order_of_operations','fraction_of_quantity','sequence']) {
+    const plan={count:5,level,topics:[topic]};
+    for(let v=0;v<20;v++){
+      const a=exercises('beginner','2026-12-25',v,plan),b=exercises('advanced','2026-12-25',v,plan);
+      assert(a.every(([q])=>!b.some(([q2])=>q===q2)),level+' '+topic+' '+v);
+    }
+  }
+  const plan={count:20,level:'easy',topics:['fraction_of_quantity']};
+  assert.equal(new Set(exercises('advanced','2026-12-25',0,plan).map(([q])=>q)).size,20);
+});
