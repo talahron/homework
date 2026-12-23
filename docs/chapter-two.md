@@ -22,6 +22,11 @@ adapted. What appears at each stage, with its action, is listed in the generated
 - `gestures.js` describes every performance once, in body-neutral channels (head, lean, lift, turn, reach, squash). Each companion maps them to her own anatomy (`calm` in `anatomy.js`), eggs included.
 - Her tail feathers and the light of the comet are flat, so `balance` and `trailing` in `anatomy.js` let them swing across behind her when she turns round, and keep them open to the viewer in between. Both faces are drawn, and `companions.test.mjs` measures from six directions how much of them the camera sees and that they never sink into the grass. Beside a friend on that side she turns to her, so her train hides nobody.
 
+## Buttons
+
+- Everything that can be pressed is measured by one length, `--b` in `game.css`: 34 px on phones and 40 px on larger screens. The other controls are multiples of it, so they stay in proportion.
+- The buttons are small so that the world is seen, but each takes a touch up to 4 px beside it and 7 px above and below. `family.mjs` checks on nine screen sizes that a finger 20 px off the middle still presses the right one, and that nothing overlaps.
+
 ## Island
 
 - The walkable ellipse grows in depth only, from 21.1 × 11.9 to 21.1 × 17.85: exactly 1.5 times the area. Both landings of the bridge, every old coordinate and the rules for presents stay as they were (`route.js`).

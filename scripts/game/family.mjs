@@ -322,18 +322,25 @@ async function visit() {
 async function screens() {
   const home = await household({ beginner: all(20), advanced: all(20) }),
     page = await home.play(browser, 'beginner', { view: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }),
-    sizes = [[320, 568], [360, 740], [390, 844], [568, 320], [740, 360], [844, 390], [768, 1024], [1280, 720]];
+    sizes = [[320, 568], [360, 740], [390, 844], [430, 932], [568, 320], [740, 360], [844, 390], [768, 1024], [1280, 720]];
   const look = async (name) => {
     for (const [width, height] of sizes) {
       await page.setViewportSize({ width, height });
       await page.waitForTimeout(120);
       const faults = await page.evaluate(() => {
         const wrong = [],
-          seen = [...document.querySelectorAll('#ui button, #joystick')].filter((b) => b.checkVisibility()).map((b) => [b, b.getBoundingClientRect()]);
+          // The small map takes no touch, but it may not lie on a button either.
+          seen = [...document.querySelectorAll('#ui button, #joystick, #map')].filter((b) => b.checkVisibility()).map((b) => [b, b.getBoundingClientRect()]);
         for (const [b, r] of seen) {
           if (r.left < -0.5 || r.top < -0.5 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5) wrong.push(b.id + ' leaves the screen');
-          if (r.width < 40 || r.height < 40) wrong.push(b.id + ' is only ' + Math.round(r.width) + '×' + Math.round(r.height));
-          if (!(b.getAttribute('aria-label') || b.textContent.trim())) wrong.push(b.id + ' has no name');
+          if (b.id !== 'map') {
+            // They are small to look at. A finger that lands 20 pixels beside
+            // the middle still has to press this one and no other.
+            for (const [x, y] of [[0, 0], [-20, 0], [20, 0], [0, -20], [0, 20]])
+              if (document.elementFromPoint((r.left + r.right) / 2 + x, (r.top + r.bottom) / 2 + y) !== b) wrong.push(b.id + ' (' + Math.round(r.width) + '×' + Math.round(r.height) + ') misses a finger at ' + [x, y]);
+            if (r.width < 33 || r.height < 33) wrong.push(b.id + ' is too small to see');
+            if (!(b.getAttribute('aria-label') || b.textContent.trim())) wrong.push(b.id + ' has no name');
+          }
           for (const [q, s] of seen) {
             if (b.id >= q.id) continue;
             // Round buttons: corners may meet, the circles may not.
@@ -372,7 +379,7 @@ async function screens() {
   assert.deepEqual(page.wrong, []);
   await page.close();
   home.close();
-  console.log('Buttons are inside, apart, named and large enough on', sizes.length, 'screens in five situations');
+  console.log('Buttons are inside, apart, named and easy to hit on', sizes.length, 'screens in five situations');
 }
 
 // The same things without swaying, spinning or flying sparks.
