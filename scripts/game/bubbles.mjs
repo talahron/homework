@@ -387,10 +387,11 @@ async function lost() {
     await page.until('bubble', 'send');
     await page.waitForTimeout(1500);
     then = [rows().length, (await page.state()).bubble];
-    deaf = false;
     await route.abort('failed');
   });
   await page.speak();
+  // Only now: a look before the second try would have told her, and rightly so.
+  deaf = false;
   assert.deepEqual(then, [1, 'send'], 'it does not leave before she knows');
   assert.equal(sent.length, 2);
   assert.equal(sent[0], sent[1], 'the same letter, not another one');
