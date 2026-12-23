@@ -2,8 +2,11 @@
 // initial load, rendering cost with both islands and many gifts, the stall
 // and state loss when the sibling's island changes, and GPU resource growth
 // over repeated updates. Synthetic keys, in-memory database, loopback only.
+// The same steps run at the end of each chapter: stage 10 with one creature on
+// each island, and stage 20 with two on each and everything unlocked.
 //
 //   CHROMIUM=/path/to/chromium node scripts/game/lifecycle.mjs [outDir]
+//   STAGES=10 …    only one of the two
 //   BASELINE=1 …   report the numbers without asserting state preservation
 //
 // Headless SwiftShader numbers are relative, not phone measurements.
@@ -20,65 +23,9 @@ import { freePoint, sources } from '../../public/game/gift-rules.js';
 const baseline = process.env.BASELINE === '1';
 const out = resolve(process.argv[2] || 'review');
 mkdirSync(out, { recursive: true });
-const roles = ['beginner', 'advanced', 'parent'];
-const tokens = Object.fromEntries(roles.map((r) => [r, randomBytes(32).toString('hex')]));
-const keys = Object.fromEntries(roles.map((r) => [createHash('sha256').update(tokens[r]).digest('hex'), r]));
-const db = new DatabaseSync(':memory:');
-const server = createLocalServer(db, keys);
-server.listen(0, '127.0.0.1');
-await once(server, 'listening');
-const origin = 'http://127.0.0.1:' + server.address().port;
-const api = async (role, path, body) => {
-  const res = await fetch(origin + '/api/' + path, {
-    method: body ? 'POST' : 'GET',
-    headers: { Authorization: 'Bearer ' + tokens[role], 'Content-Type': 'application/json' },
-    body: body && JSON.stringify(body),
-  });
-  const data = await res.json();
-  assert(res.ok, JSON.stringify(data));
-  return data;
-};
-// Raw progress through the real parent endpoint (no direct table writes).
-async function award(student, subject, n) {
-  for (let i = 0; i < n; i++) await api('parent', 'parent/manual-progress', { student, subject });
-}
-await api('parent', 'parent');
-for (const subject of ['math', 'english', 'reading']) {
-  await award('advanced', subject, 10);
-  await award('beginner', subject, 9);
-}
-// Every unlocked gift source for both children, placed on free ground.
-const placed = [];
-for (const [creator, island] of [
-  ['advanced', 'beginner'],
-  ['beginner', 'advanced'],
-]) {
-  const { progress } = await api(creator, 'world?game=1');
-  assert(progress.reading >= 9);
-  for (const source of Object.keys(sources)) {
-    const made = await fetch(origin + '/api/game/gift', {
-      method: 'POST',
-      headers: { Authorization: 'Bearer ' + tokens[creator] },
-      body: JSON.stringify({ op: 'make', source }),
-    });
-    if (!made.ok) continue;
-    const gift = (await made.json()).gifts.find((g) => g.holder === creator);
-    let spot;
-    for (let x = -18; x <= 18 && !spot; x += 1.5)
-      for (let z = -9; z <= 9 && !spot; z += 1.5) if (freePoint(placed, island, x, z)) spot = { x, z };
-    const put = { op: 'put', id: gift.id, version: gift.version, island, ...spot };
-    const res = await (await fetch(origin + '/api/game/gift', {
-      method: 'POST',
-      headers: { Authorization: 'Bearer ' + tokens[creator] },
-      body: JSON.stringify(put),
-    })).json();
-    placed.splice(0, placed.length, ...res.gifts);
-  }
-}
-
 // Count WebGL work and live GPU objects without touching the game code.
 const instrument = () => {
-  const stats = (window.__stats = { draws: 0, triangles: 0, renders: 0, buffers: 0, textures: 0, programs: 0, ready: 0 });
+  const stats = (window.__stats = { draws: 0, triangles: 0, renders: 0, buffers: 0, uploads: 0, textures: 0, programs: 0, ready: 0 });
   for (const proto of [WebGLRenderingContext.prototype, WebGL2RenderingContext.prototype]) {
     const wrap = (name, fn) => {
       const original = proto[name];
@@ -96,13 +43,25 @@ const instrument = () => {
       if (mode === 4) stats.triangles += count / 3;
     });
     wrap('clear', () => stats.renders++);
-    wrap('createBuffer', () => stats.buffers++);
+    wrap('createBuffer', () => {
+      stats.buffers++;
+      stats.uploads++;
+    });
     wrap('deleteBuffer', () => stats.buffers--);
     wrap('createTexture', () => stats.textures++);
     wrap('deleteTexture', () => stats.textures--);
     wrap('createProgram', () => stats.programs++);
     wrap('deleteProgram', () => stats.programs--);
   }
+  // Time spent in the game's own frame callback, without the drawing itself.
+  window.__script = [];
+  const request = window.requestAnimationFrame.bind(window);
+  window.requestAnimationFrame = (f) =>
+    request((t) => {
+      const from = performance.now();
+      f(t);
+      __script.push(performance.now() - from);
+    });
   window.__longTasks = [];
   window.__violations = [];
   document.addEventListener('securitypolicyviolation', (e) => __violations.push(e.violatedDirective + ' ' + e.blockedURI));
@@ -118,17 +77,19 @@ const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM || 'chromium',
   args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--enable-precise-memory-info'],
 });
-const report = { baseline, gifts: placed.length };
-const errors = [];
 const sample = async (page, ms = 3000) => {
-  const a = await page.evaluate(() => ({ ...window.__stats }));
+  const a = await page.evaluate(() => {
+    window.__script = [];
+    return { ...window.__stats };
+  });
   await page.waitForTimeout(ms);
-  const b = await page.evaluate(() => ({ ...window.__stats }));
+  const b = await page.evaluate(() => ({ ...window.__stats, script: window.__script.sort((a, b) => a - b) }));
   const renders = Math.max(1, b.renders - a.renders);
   return {
     drawsPerFrame: Math.round((b.draws - a.draws) / renders),
     trianglesPerFrame: Math.round((b.triangles - a.triangles) / renders),
     framesPerSecond: Math.round((renders * 1000) / ms),
+    scriptMs: Math.round((b.script[b.script.length >> 1] ?? 0) * 100) / 100,
   };
 };
 const live = (page) =>
@@ -155,10 +116,8 @@ async function refresh(page) {
   await event;
 }
 // The longest main-thread task while the next poll applies a change.
-const marks = [];
 async function stall(page, change) {
   const mark = await page.evaluate(() => performance.now());
-  marks.push(Math.round(mark));
   await change();
   await refresh(page);
   // Let the page apply the snapshot, then wait for two frames so a long task
@@ -174,7 +133,7 @@ async function stall(page, change) {
 }
 // Worksheet and parent pages on a slow connection (~1.6 Mbit/s, 150 ms RTT):
 // time until the page is usable and bytes fetched.
-async function worksheets() {
+async function worksheets(origin, tokens) {
   const result = {};
   for (const [name, role, path, ready] of [
     ['child', 'beginner', '/', '.finish-button'],
@@ -206,7 +165,65 @@ async function worksheets() {
   }
   return result;
 }
-try {
+// One family at the given stage, from the first load to repeated unlocks.
+async function measure(top, report) {
+  const roles = ['beginner', 'advanced', 'parent'];
+  const tokens = Object.fromEntries(roles.map((r) => [r, randomBytes(32).toString('hex')]));
+  const keys = Object.fromEntries(roles.map((r) => [createHash('sha256').update(tokens[r]).digest('hex'), r]));
+  const db = new DatabaseSync(':memory:');
+  const server = createLocalServer(db, keys);
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const origin = 'http://127.0.0.1:' + server.address().port;
+  const api = async (role, path, body) => {
+    const res = await fetch(origin + '/api/' + path, {
+      method: body ? 'POST' : 'GET',
+      headers: { Authorization: 'Bearer ' + tokens[role], 'Content-Type': 'application/json' },
+      body: body && JSON.stringify(body),
+    });
+    const data = await res.json();
+    assert(res.ok, JSON.stringify(data));
+    return data;
+  };
+  // Raw progress through the real parent endpoint (no direct table writes).
+  async function award(student, subject, n) {
+    for (let i = 0; i < n; i++) await api('parent', 'parent/manual-progress', { student, subject });
+  }
+  await api('parent', 'parent');
+  for (const subject of ['math', 'english', 'reading']) {
+    await award('advanced', subject, top);
+    await award('beginner', subject, top - 1);
+  }
+  // Every unlocked gift source for both children, placed on free ground.
+  const placed = [];
+  for (const [creator, island] of [
+    ['advanced', 'beginner'],
+    ['beginner', 'advanced'],
+  ]) {
+    const { progress } = await api(creator, 'world?game=1');
+    assert(progress.reading >= Math.min(top - 1, 9));
+    for (const source of Object.keys(sources)) {
+      const made = await fetch(origin + '/api/game/gift', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + tokens[creator] },
+        body: JSON.stringify({ op: 'make', source }),
+      });
+      if (!made.ok) continue;
+      const gift = (await made.json()).gifts.find((g) => g.holder === creator);
+      let spot;
+      for (let x = -18; x <= 18 && !spot; x += 1.5)
+        for (let z = -9; z <= 9 && !spot; z += 1.5) if (freePoint(placed, island, x, z)) spot = { x, z };
+      const put = { op: 'put', id: gift.id, version: gift.version, island, ...spot };
+      const res = await (await fetch(origin + '/api/game/gift', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + tokens[creator] },
+        body: JSON.stringify(put),
+      })).json();
+      placed.splice(0, placed.length, ...res.gifts);
+    }
+  }
+  const errors = [];
+  report.gifts = placed.length;
   const page = await browser.newPage({ viewport: { width: 1200, height: 750 }, reducedMotion: 'reduce' });
   page.on('pageerror', (e) => errors.push(e.message));
   await page.addInitScript(instrument);
@@ -222,7 +239,7 @@ try {
   report.ownIsland = await sample(page);
   // Nap in the bed (the browser suite uses the same overview coordinates),
   // then open the bridge while asleep so both islands are in the scene.
-  await page.mouse.click(302, 275);
+  await page.mouse.click(...(top > 10 ? [303, 297] : [302, 275]));
   await page.waitForFunction(() => document.getElementById('action').textContent === 'לקום');
   await page.keyboard.press('KeyT');
   await page.waitForTimeout(2500);
@@ -240,17 +257,21 @@ try {
   report.stateBefore = before;
   report.stateAfterSibling = afterSibling;
   report.bothIslandsAfterSibling = await sample(page);
-  await page.screenshot({ path: out + '/lifecycle-sibling.png' });
+  await page.screenshot({ path: out + '/lifecycle-' + top + '.png' });
   // 2. A gift-only change.
   const gift = placed.find((g) => g.island === 'advanced' && g.creator === 'beginner');
   report.giftStallMs = await stall(page, () =>
     api('beginner', 'game/gift', { op: 'make', source: 'tall' }).catch(() => {}),
   );
   report.giftPreserved = JSON.stringify(await state(page)) === JSON.stringify(before);
-  // 3. This child's own raw total grows past the visual cap: no visual change.
-  report.rawOnlyStallMs = await stall(page, () => award('advanced', 'english', 1));
-  report.rawOnlyPreserved = JSON.stringify(await state(page)) === JSON.stringify(before);
-  // 4. Repeated sibling visual changes (stage 10 ↔ 9 in English, written
+  // 3. This child's own raw total grows by one. From stage 10 a new bed arrives
+  // while she naps; past stage 20 nothing changes to be seen.
+  const uploads = () => page.evaluate(() => __stats.uploads),
+    uploaded = await uploads();
+  report.nextOwnStallMs = await stall(page, () => award('advanced', 'english', 1));
+  report.nextOwnNewBuffers = (await uploads()) - uploaded;
+  report.nextOwnPreserved = JSON.stringify(await state(page)) === JSON.stringify(before);
+  // 4. Repeated sibling visual changes (the last stage of English, written
   // directly to the synthetic database): live GPU objects must not grow.
   const gpu = [],
     stalls = [];
@@ -265,10 +286,10 @@ try {
     gpu.push(await live(page));
   }
   report.repeatedSiblingStallsMs = stalls;
-  // 5. This child's own island and character change while she naps (English
-  // and math stage 10 → 9 → 10): the bed still exists, so the nap continues.
+  // 5. This child's own island and characters change while she naps (one step
+  // back and forth in English and math): the bed still exists, so she sleeps on.
   const own = [];
-  for (const delta of [-1, 1]) {
+  for (const delta of [-2, 2]) {
     own.push(
       await stall(page, async () =>
         db
@@ -283,28 +304,37 @@ try {
   report.gpuAfterRepeatedUpdates = gpu;
   report.errors = errors;
   report.cspViolations = await page.evaluate(() => __violations);
-  report.worksheet = await worksheets();
+  report.worksheet = await worksheets(origin, tokens);
   report.longTasks = await page.evaluate(() => __longTasks.map((t) => [Math.round(t.start), Math.round(t.duration)]));
-  report.marks = marks;
-  writeFileSync(out + '/lifecycle.json', JSON.stringify(report, null, 2));
-  console.log(JSON.stringify(report, null, 2));
+  await page.close();
+  server.closeAllConnections();
+  server.close();
+  db.close();
   assert.deepEqual(errors, []);
   assert.deepEqual(report.cspViolations, []);
   assert(gift, 'fixture has a delivered gift');
   if (!baseline) {
     assert(report.siblingPreserved, 'sibling unlock keeps the nap, position and bridge');
-    assert(report.giftPreserved && report.rawOnlyPreserved && report.preservedAfterRepeats);
+    assert(report.giftPreserved && report.nextOwnPreserved && report.preservedAfterRepeats);
     assert(report.ownPreserved, 'own unlock keeps the nap on the rebuilt bed');
-    const growth = gpu.at(-1).buffers - gpu[0].buffers;
-    assert(growth <= 0, 'no GPU buffer growth across repeated updates: ' + growth);
-    assert(gpu.at(-1).textures - gpu[0].textures <= 0, 'no texture growth');
+    if (top >= 20) assert.equal(report.nextOwnNewBuffers, 0, 'raw progress past the last stage builds nothing');
+    // The same two stages came round three times; compare each with itself.
+    for (const i of [0, 1])
+      for (const kind of ['buffers', 'textures', 'programs'])
+        assert(gpu[i + 4][kind] <= gpu[i][kind], 'no growth of GPU ' + kind + ' across repeated updates: ' + gpu.map((g) => g[kind]));
   }
+}
+const report = { baseline };
+try {
+  for (const top of (process.env.STAGES ?? '10,20').split(',')) await measure(Number(top), (report['stage' + top] = {}));
   console.log('Lifecycle measurements ' + (baseline ? 'recorded (baseline)' : 'passed'));
 } catch (error) {
   for (const page of browser.contexts().flatMap((c) => c.pages()))
     await page.screenshot({ path: out + '/lifecycle-failure.png' }).catch(() => {});
   throw error;
 } finally {
+  writeFileSync(out + '/lifecycle.json', JSON.stringify(report, null, 2));
+  console.log(JSON.stringify(report));
   await browser.close();
-  server.close();
 }
+process.exit();

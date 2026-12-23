@@ -1,0 +1,165 @@
+// A synthetic family for the browser suites of the second chapter: random
+// keys, an in-memory database and the real local server, one per scenario, and
+// a player who walks with the arrow keys and presses the real buttons.
+import assert from 'node:assert/strict';
+import '../../canvas-stub.mjs';
+import { createHash, randomBytes } from 'node:crypto';
+import { once } from 'node:events';
+import { DatabaseSync } from 'node:sqlite';
+import { createLocalServer } from '../../local.mjs';
+import * as T from '../../public/game/three.js';
+import { buildIsland } from '../../public/game/island.js';
+import { back, front, inHome } from '../../public/game/home.js';
+import { nearness, offered } from '../../public/game/routines.js';
+import { onIsland, origin, roomStep } from '../../public/game/route.js';
+import { frames, painting, photograph, sparing } from './sparing.mjs';
+
+export const all = (n) => ({ math: n, english: n, reading: n });
+
+export async function household(stages) {
+  const roles = ['beginner', 'advanced', 'parent'],
+    keys = Object.fromEntries(roles.map((r) => [r, randomBytes(32).toString('hex')])),
+    db = new DatabaseSync(':memory:'),
+    server = createLocalServer(db, Object.fromEntries(roles.map((r) => [createHash('sha256').update(keys[r]).digest('hex'), r])));
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const host = 'http://127.0.0.1:' + server.address().port;
+  // Raw totals grow only through the parent's own button.
+  async function award(student, progress) {
+    for (const [subject, n] of Object.entries(progress))
+      for (let i = 0; i < n; i++) {
+        const r = await fetch(host + '/api/parent/manual-progress', {
+          method: 'POST',
+          headers: { authorization: 'Bearer ' + keys.parent },
+          body: JSON.stringify({ student, subject }),
+        });
+        assert.equal(r.status, 200);
+      }
+  }
+  for (const [student, progress] of Object.entries(stages)) await award(student, progress);
+  // Every table except the one that keeps presents.
+  const study = () =>
+    db
+      .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name!='game_gifts' ORDER BY name")
+      .all()
+      .map(({ name }) => [name, db.prepare('SELECT * FROM "' + name + '"').all()]);
+  const gifts = () => (db.prepare("SELECT 1 FROM sqlite_master WHERE name='game_gifts'").get() ? db.prepare('SELECT * FROM game_gifts').all() : []);
+
+  // One player in the real page. `asked` collects every request to the API.
+  // With `quick` only the frames for a photo are really drawn.
+  async function play(browser, student, { view = { width: 720, height: 460 }, quick = true, ...context } = {}) {
+    const page = await browser.newPage({ viewport: view, ...context }),
+      wrong = [],
+      asked = [];
+    if (quick) await page.addInitScript(sparing);
+    page.setDefaultTimeout(30000);
+    page.on('pageerror', (e) => wrong.push(e.message));
+    page.on('request', (r) => {
+      const url = new URL(r.url());
+      if (url.origin !== host || url.searchParams.has('key')) wrong.push('unexpected destination');
+      if (url.pathname.startsWith('/api/')) asked.push(r.method() + ' ' + url.pathname + url.search);
+    });
+    await page.goto(host + '/game/#key=' + keys[student]);
+    await page.waitForSelector('canvas[data-area=' + student + ']');
+    await frames(page, 3);
+    await painting(page, !quick);
+    const photo = (path) => photograph(page, { path }, !quick);
+    // Leave whatever she is doing by walking on: long enough for a frame.
+    const step = (key = 'ArrowRight') => page.keyboard.press(key, { delay: 180 });
+    const state = () =>
+      page.evaluate(() => {
+        const text = (id) => document.getElementById(id).textContent;
+        return {
+          ...document.querySelector('canvas').dataset,
+          label: document.getElementById('action').textContent.trim(),
+          icon: document.getElementById('action').dataset.current,
+          item: document.getElementById('action').dataset.item,
+          toast: text('toast'),
+          picks: [...document.querySelectorAll('#choices:not([hidden]) button:not([hidden])')].map((b) => b.getAttribute('aria-label')),
+        };
+      });
+    // A value of the canvas, or of the main button with `item`.
+    const until = (key, value, timeout = 15000) =>
+      page
+        .waitForFunction(
+          ([k, v]) => ((k === 'item' ? document.getElementById('action') : document.querySelector('canvas')).dataset[k] ?? '') === v,
+          [key, value],
+          { timeout },
+        )
+        .catch(async () => {
+          throw Error('waiting for ' + key + ' ' + value + ', but ' + JSON.stringify(await state()));
+        });
+    async function axis(name, goal, slack) {
+      const at = +(await page.getAttribute('canvas', 'data-' + name)),
+        d = goal > at ? 1 : -1;
+      if (Math.abs(goal - at) <= slack) return;
+      const key = 'Arrow' + (name === 'x' ? (d > 0 ? 'Right' : 'Left') : d > 0 ? 'Down' : 'Up');
+      await page.keyboard.down(key);
+      try {
+        await page.waitForFunction(([n, g, d]) => +document.querySelector('canvas').dataset[n] * d >= g * d, [name, goal - d * slack * 0.5, d], { timeout: 20000 });
+      } catch {
+        throw Error('cannot walk to ' + name + ' ' + goal + ' from ' + JSON.stringify(await state()));
+      } finally {
+        await page.keyboard.up(key);
+      }
+    }
+    // First depth, then across: that way she passes a doorway at the front.
+    async function walk(x, z, slack = 0.16) {
+      for (let i = 0; i < 2; i++) {
+        if (z !== undefined) await axis('z', z, slack);
+        if (x !== undefined) await axis('x', x, slack);
+      }
+    }
+    // Ask the server again at once instead of within twenty seconds.
+    async function refresh() {
+      const answer = page.waitForResponse((r) => r.url().endsWith('/api/world?game=1'));
+      await painting(page, true);
+      await page.evaluate(() => window.dispatchEvent(new Event('online')));
+      await answer;
+      await page.waitForTimeout(250);
+      await painting(page, !quick);
+    }
+    return Object.assign(page, { state, until, walk, step, photo, refresh, wrong, asked, host });
+  }
+  function close() {
+    server.closeAllConnections();
+    server.close();
+    db.close();
+  }
+  return { award, study, gifts, play, close, keys, host };
+}
+
+// Where to stand so that the action button offers this thing and nothing else:
+// the walkable point where it wins by the largest margin.
+const islands = new Map();
+export function island(child, progress) {
+  const key = child + Object.values(progress);
+  if (!islands.has(key)) islands.set(key, buildIsland(new T.Scene(), child, progress));
+  return islands.get(key);
+}
+export function vantage(child, land, spot, step = 0.12) {
+  let best = null;
+  const rivals = land.spots.filter((s) => s !== spot && s.floor === spot.floor),
+    plan = land.house?.plan[spot.floor];
+  for (let x = spot.x - 2.4; x <= spot.x + 2.4; x += step)
+    for (let z = spot.z - 2.4; z <= spot.z + 2.4; z += step) {
+      if (spot.floor) {
+        // Not where a wall is, nor right beside one.
+        const free = [-0.14, 0, 0.14].every((d) => {
+          const at = roomStep(plan, { x: x + d, z }, { x: x + d, z }, back, front);
+          return Math.hypot(at.x - x - d, at.z - z) < 0.001;
+        });
+        if (!free) continue;
+        // On the same side of the wall as the thing itself.
+        if (plan.wall && x < plan.wall.x !== spot.x < plan.wall.x) continue;
+      } else if (!onIsland(origin[child] + x, z, child, land.shape)) continue;
+      const here = { x, z },
+        own = nearness(spot, here);
+      if (own > offered - 0.25) continue;
+      const lead = Math.min(...rivals.map((s) => nearness(s, here) - own), offered - own, 0.6);
+      // Among equals, the point nearest to the front of the thing.
+      const value = lead - 0.02 * Math.hypot(x - spot.x, z - spot.z - 0.5);
+      if (!best || value > best.value) best = { x, z, value, lead, inside: spot.floor > 0 || inHome(x, z) };
+    }
+  return best;
+}

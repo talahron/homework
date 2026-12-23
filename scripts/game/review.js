@@ -85,7 +85,7 @@ for (const key of subjects) {
     $(key).nextElementSibling.textContent = $(key).value;
   };
   $(key).onchange = () => {
-    data.islands[data.player][key] = Number($(key).value);
+    data.islands[data.player] = Object.fromEntries(subjects.map((s) => [s, Number($(s).value)]));
     redraw();
   };
 }
