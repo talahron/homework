@@ -6,6 +6,10 @@ const termRanges = {
   hard: {max: 999, factor: [12, 99], quotient: [12, 99]},
 };
 
+// Keep already-open worksheets deterministic through the rollout day.
+export const EASY_RANGE_START_DAY = '2026-12-24';
+const easyArithmeticMax = (day, level, topic) => day >= EASY_RANGE_START_DAY && level === 'easy' && (topic === 'addition' || topic === 'subtraction') ? 30 : termRanges[level].max;
+
 export const levels = {easy:'קל', medium:'בינוני', hard:'מאתגר'};
 export const MAX_QUESTIONS = 20;
 const templates = {
@@ -64,6 +68,7 @@ export function exercises(student, day, version, plan) {
   // Keep pre-settings assignments identical until a parent actually changes a plan.
   if (!plan) {
     if (student === 'beginner') {
+      if (day >= EASY_RANGE_START_DAY) return exercises(student,day,version,defaultPlan(student));
       const a = pick(2, 8), b = pick(2, Math.min(8, 15 - a));
       const c = pick(6, 15), d = pick(2, c - 1);
       const e = pick(2, 7), f = pick(2, 7);
@@ -81,10 +86,12 @@ export function exercises(student, day, version, plan) {
   const seen = new Set();
   // Pick a different topic whenever possible, so each selected topic appears.
   return Array.from({length:plan.count}, (_, index) => {
-    const generator = templates[order[index % order.length]].generate;
+    const topic = order[index % order.length];
+    const generator = templates[topic].generate;
+    const range = {...termRanges[plan.level], max:easyArithmeticMax(day,plan.level,topic)};
     let exercise;
     for (let n = 0; n < 300; n++) {
-      exercise = generator(pick, termRanges[plan.level]);
+      exercise = generator(pick, range);
       if (!seen.has(exercise[0])) break;
     }
     seen.add(exercise[0]);
