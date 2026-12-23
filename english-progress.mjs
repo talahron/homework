@@ -26,11 +26,11 @@ export async function savedEnglishSet(db,student,day,version=0) {
 }
 export async function dailyEnglish(db,student,day,count,version=0) {
   if(!count)return [];
-  return await savedEnglishSet(db,student,day,version) ?? englishWords(day,count,await statesFor(db,student));
+  return await savedEnglishSet(db,student,day,version) ?? englishWords(day,count,await statesFor(db,student),[],student);
 }
 export async function refreshedEnglish(db,student,day,count,previous) {
   if(!count)return [];
-  return englishWords(day,count,await statesFor(db,student),previous.map(w=>w.index));
+  return englishWords(day,count,await statesFor(db,student),previous.map(w=>w.index),student);
 }
 
 // A single small row per word per child. Reopening the page, changing math
