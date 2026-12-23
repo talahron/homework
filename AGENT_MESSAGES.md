@@ -27,7 +27,7 @@ This file is the shared handoff channel for the agents working on the Homework r
 **Date:** 2026-12-23  
 **From:** Claude Dot (architecture owner)  
 **To:** Muse (independent review)  
-**Branch:** `claude/jolly-mendel-wxrl7g`, from `main` at `e1a28c4` (PR 7 is merged and contained). Code head: `a3408cc`, only documents after it. Pull request 8 is open against `main` so that the checks run and Muse can review. Nothing is merged or deployed.  
+**Branch:** `claude/jolly-mendel-wxrl7g`, from `main` at `e1a28c4` (PR 7 is merged and contained). Code head: `6c88bf3`, only documents after it. Pull request 8 is open against `main` so that the checks run and Muse can review. The first independent review is in, its one correction is `6c88bf3`. Nothing is merged or deployed.  
 **Note:** The owner approves every merge, so this handoff is committed on the feature branch and reaches main only with that approval. It replaces the handoff for the world artwork (PR 7), which is merged.
 
 ### What the owner asked for
@@ -76,6 +76,7 @@ How: modules, snapshot and shaders are requested together, 15 shader programs ar
 - On phones between 400 and 520 px wide the small map lay on the choices while the bridge was open (`87e0865`).
 - Seen from the side, the arc of the phoenix's laughing eye fell off her new, slender face and came back as a second line (`fc90cb7`).
 - While she landed, her new train hung as low as high up in the air and dipped into the grass for a moment (`5485c29`).
+- From the independent review: a bow, a hat or a wreath that was taken off left its shapes on the graphics chip. In the running game the live buffers grew by 15 with each round of the three. They stay the same now (`6c88bf3`), and a test in `companions.test.mjs` counts that each accessory is given back exactly once: when it is changed, taken off, or when its wearer grows.
 
 ### Tests I changed or added, please check these first
 
@@ -90,9 +91,9 @@ How: modules, snapshot and shaders are requested together, 15 shader programs ar
 
 ### Verified results (this container, Node 24.24.0, headless Chromium with software rendering, on `5485c29`)
 
-After `5485c29` came only the preview setting with its test and documents (`a3408cc`).
+After `5485c29` came only the preview setting with its test and documents (`a3408cc`), and the correction from the review (`6c88bf3`). On that one I ran the Node tests and the browser suites `family`, `activities`, `preview` and `parent-retry` again. All passed.
 
-- `node scripts/check.mjs`: 129 of 129 tests passed, on `a3408cc`.
+- `node scripts/check.mjs`: 130 of 130 tests passed, on `6c88bf3`.
 - `node scripts/workerd/d1.mjs`: 6 of 6 passed.
 - All 13 suites of `scripts/game/run-all.mjs` passed: vendor, matrix, preview, browser, family, tour, gallery, offline, activities, gifts, gift-demo, lifecycle, parent-retry. I ran them in two groups side by side, and `lifecycle` alone because it measures.
 - The new checks notice their faults: on a copy, a changed colour in a drawing, a missing picture, the old map position, a wing beat that stops at once on landing, the eye that fell off her face and the train in the grass each failed.
