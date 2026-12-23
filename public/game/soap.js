@@ -298,10 +298,6 @@ export function soap(parent, seed = 1) {
       u.time.value = still ? 1 : t;
       u.fine.value = pixel / r;
     },
-    remove() {
-      mesh.removeFromParent();
-      mesh.material.dispose();
-    },
   };
   bubble.world(0);
   return bubble;
