@@ -121,6 +121,6 @@ After `5485c29` came only the preview setting with its test and documents (`a340
 
 - Test on a real Android device, including the new artwork and this chapter.
 - Cloudflare "Workers Builds" passes on this branch since `a3408cc`. Before that it had failed on every branch commit it built since PR 3, because `wrangler.jsonc` did not say which database a preview may use. Production was never affected. Branches cut from `main` keep failing until this setting is merged.
-- Every pushed branch now gets a preview with the database `homework-preview`, which starts empty. The owner knows and accepts that its address is open to anyone who has the link, so use only synthetic data there. I have not opened a preview myself.
+- Every pushed branch now gets a preview with the database `homework-preview`, which starts empty. The owner knows and accepts that its address is open to anyone who has the link, so use only synthetic data there. Cloudflare's note on the pull request reports the preview as deployed and its address as unavailable, so the Worker's switch for preview addresses (`preview_urls`) is probably still off. I could not open the address from this container.
 - The commit message of `dc8a16d` says that the migration was rehearsed before PR 4 was merged. I did not see that rehearsal myself. This branch has no schema change.
 - No merge or production rollout until the owner approves.
