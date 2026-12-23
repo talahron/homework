@@ -1,4 +1,4 @@
-import { arc, curve, ease, mix, span, step, track } from './lightwork.js';
+import { arc, curve, ease, figures, mix, place, slant, span, step, track } from './lightwork.js';
 import { clamp, pi, tau } from './shape.js';
 
 // The ten abilities of the dragon (see spells.js for what a row means). She is
@@ -19,6 +19,20 @@ function pace({ parts }, swing, k = 1) {
   }
 }
 
+const rainbow = ['#ff4f7b', '#ff9a2b', '#ffd93b', '#37c978', '#2fb5ff', '#9a6bff'];
+// In the air she lifts her nose when she climbs and leans into every curve.
+const glide = (way, s) => {
+  const [climb, bank] = slant(way, s);
+  return { lean: -0.6 * climb, roll: 0.5 * bank };
+};
+// Her wings, laid back along her body.
+function tuck({ parts }, k) {
+  for (const { joint, d } of parts.wings) {
+    joint.rotation.x *= 1 - k;
+    joint.rotation.y = mix(joint.rotation.y, -0.95 * d, k);
+  }
+}
+
 export const scores = {
   // Her own voice: she lifts her head, listens with a tilt, and calls.
   21: {
@@ -31,7 +45,7 @@ export const scores = {
         end = 0.95 + voice.seconds,
         lips = kit.lips(),
         arcs = [0, 1, 2].map(() => kit.stroke(curve(18, (f) => { const a = mix(-0.8, 0.8, f); return [-Math.cos(a), Math.sin(a), 0.5 * Math.cos(a)]; }), { width: 0.075, colors: (f) => (f < 0.5 ? '#ff8fc8' : '#ffc56e'), tip: 1000 })),
-        hearts = kit.spray(7, { shape: 'heart', colors: ['#ff8fc4', '#ffc2df', '#ffb36b'], size: 0.15, dir: [-1.1, 1.3, 0.4], scatter: [0.35, 0.25, 0.2], wobble: 0.08, rate: 0.42, once: true, grow: [0.6, 1.15] }),
+        hearts = kit.spray(7, { shape: 'heart', colors: ['#ff8fc4', '#ffc2df', '#ffb36b'], size: 0.15, dir: [-1.2, 1.2, 0.2], scatter: [0.35, 0.25, 0.2], wobble: 0.08, rate: 0.42, once: true, grow: [0.6, 1.15] }),
         at = kit.vec(0, 0, 0);
       return {
         act: (s) => {
@@ -61,7 +75,7 @@ export const scores = {
             mesh.scale.setScalar(0.28 + 1.15 * u);
             set(on ? k * Math.sin(u * pi) ** 0.7 * Math.min(1, 0.25 + kit.loud()) * span(s, 0.95, 1.1, end, end + 0.4) : 0);
           });
-          hearts.mesh.position.copy(at);
+          hearts.mesh.position.copy(at).x -= 0.75;
           hearts.set(s - 1.1, k * (s > 1.1 ? 0.95 : 0));
         },
         view: () => ({ x: -0.5, y: 2.05, wide: 7, high: 6.6, tilt: 0.3 }),
@@ -215,6 +229,147 @@ export const scores = {
           leaves.set(s - 3.5, k * (s > 3.5 ? 1 : 0));
         },
         view: (s) => ({ y: 2.1, wide: mix(8, 12, span(s, 3.1, 4, 6.1, 7.2)), high: mix(7.4, 10.5, step(s, 3.1, 4)), tilt: mix(0.34, 0.5, span(s, 3.1, 4, 6.1, 7.2)) }),
+      };
+    },
+  },
+
+  // She calls to the mountains, not loudly, and the mountains call back.
+  27: {
+    seconds: 9,
+    speaks: true,
+    still: 2.6,
+    room: 1.8,
+    stage(kit) {
+      const { parts, speech } = kit,
+        call = 2.05,
+        answer = 5.2,
+        lips = kit.lips(),
+        loud = (s) => speech.level(s - call),
+        // Arches of light run out over the mountains, and softer ones come home.
+        out = [0, 1, 2, 3].map((i) => kit.ring([['#ff4f9d', '#ffb347'], ['#ffb02e', '#fff0a8'], ['#ff7ac4', '#ff4f9d'], ['#fff0a8', '#ff8a4c']][i], { face: [0, 0, 1], width: 0.075, n: 80, core: 0.4, edge: 0.6 })),
+        home = [0, 1, 2].map((i) => kit.ring([['#8f7bff', '#5fd0ff'], ['#ffb0e0', '#a58bff'], ['#5fd0ff', '#d9c8ff']][i], { face: [0, 0, 1], width: 0.075, n: 80, core: 0.45, edge: 0.6 })),
+        peaks = kit.motes(Array.from({ length: 30 }, (_, i) => [mix(-6.5, 6.5, ((i * 11) % 30) / 29), 1.4 + 3.2 * ((i * 0.618) % 1), -20]), { colors: ['#ffffff', '#ffd9a0', '#ffb6e0'], size: 0.42, burst: 0.5, from: (f, p) => p.slice(0, 3) }),
+        hearts = kit.spray(9, { shape: 'heart', colors: ['#ff6fb4', '#a58bff', '#ffb347'], size: 0.2, spread: [0.5, 0.2, 0.2], dir: [-0.3, 1.5, 0.3], scatter: [0.9, 0.3, 0.3], wobble: 0.1, rate: 0.4, once: true, grow: [0.6, 1.1] });
+      let [called, answered] = [false, false];
+      const arch = (ring, u, k, x) => ring.set(u > 0 && u < 1 ? k * Math.min(1, u * 7) * (1 - u) ** 0.6 : 0, 0.35 + 7.6 * Math.max(u, 0) ** 0.85, mix(-1.6, x, u), 2.7 + 0.5 * u, 0.8 - 21 * u);
+      return {
+        tune: speech.buffer
+          ? [[6.7, 12, 1.2, 0.4], [6.95, 16, 1.4, 0.4], [7.2, 19, 1.8, 0.4]]
+          : [[call, 0, 0.8, 0.5], [call + 0.3, 4, 0.8, 0.5], [call + 0.68, 7, 1.5, 0.55], [answer, 0, 0.8, 0.2], [answer + 0.3, 4, 0.8, 0.2], [answer + 0.68, 7, 1.7, 0.24], [6.9, 12, 1.2, 0.4], [7.15, 16, 1.4, 0.4], [7.4, 19, 1.8, 0.4]],
+        during(s) {
+          if (!called && s >= call) called = kit.speak(1) || true;
+          if (!answered && s >= answer) answered = kit.speak(0.35) || true;
+        },
+        lead: (s) => ({ x: 0, y: 0.6 * arc(s, 5.35, 5.9) + 0.25 * arc(s, 6.75, 7.1) + 0.25 * arc(s, 7.2, 7.55), z: 0 }),
+        act(s) {
+          const stretch = span(s, 0.15, 0.75, 1.0, 1.5),
+            up = span(s, 1.35, 1.95, 3.5, 4.1),
+            hear = span(s, 3.85, 4.3, 5.1, 5.3),
+            wow = span(s, 5.25, 5.4, 6.1, 6.6),
+            glad = span(s, 6.3, 6.7, 8.2, 8.8);
+          return {
+            lean: 0.2 * stretch - 0.12 * up - 0.06 * loud(s) - 0.08 * wow,
+            nod: 0.2 * stretch - 0.42 * up - 0.18 * loud(s) - 0.12 * hear - 0.3 * wow,
+            spread: 0.5 * stretch + 0.55 * up + 0.9 * wow + 0.35 * glad,
+            flutter: 0.1 * loud(s) + 0.5 * arc(s, 5.3, 5.95) + 0.2 * glad,
+            tilt: 0.34 * hear - 0.12 * wow + 0.16 * Math.sin((s - 6.3) * 5) * glad,
+            look: 0.12 * up - 0.5 * hear + 0.6 * Math.sin((s - 5.4) * 6) * span(s, 5.45, 5.6, 6.2, 6.5),
+            raise: 0.5 * hear,
+            wag: 0.4 * up + 1.1 * glad,
+            squash: 0.06 * stretch + 0.1 * arc(s, 5.15, 5.4) + 0.07 * arc(s, 5.85, 6.15) + 0.06 * arc(s, 7.08, 7.22),
+            joy: stretch + span(s, 6.35, 6.5, 8.3, 8.5),
+          };
+        },
+        dress(s, k) {
+          const stretch = k * span(s, 0.15, 0.75, 1.0, 1.5);
+          lips(loud(s) * k);
+          for (const { leg, d } of parts.legs) if (d < 0) leg.rotation.z -= 0.55 * stretch;
+          parts.tail.rotation.z += 0.35 * stretch + 0.12 * k * loud(s);
+        },
+        light(s, k) {
+          out.forEach((ring, i) => arch(ring, (s - call - 0.1 - i * 0.3) / 1.9, k, [-2, 0.5, -1, 1.5][i]));
+          home.forEach((ring, i) => arch(ring, 1 - (s - 3.55 - i * 0.3) / 1.9, k * 0.8, [3, -2.5, 1][i]));
+          peaks.set(k * span(s, 3.2, 3.5, 3.9, 5.2) * (0.6 + 0.4 * Math.sin(s * 11)), 1, clamp((s - 4.4) / 0.9, 0, 1));
+          hearts.mesh.position.set(-1.7, 3.75, 0.2);
+          hearts.set(s - 6.4, s > 6.4 ? k : 0);
+          // The painted mountains light up when the call arrives.
+          kit.sky(k * arc(s, 3, 5.3), { dusk: [1.16, 1.05, 1.12] });
+        },
+        view(s) {
+          const far = span(s, 1.8, 2.8, 5.0, 6.0);
+          return { x: -0.2, y: mix(2.25, 4.2, far), wide: mix(8, 10.6, far), high: mix(7.6, 11.6, far), tilt: mix(0.32, 0.2, far) };
+        },
+      };
+    },
+  },
+
+  // Three rainbow hoops from her own breath, and a slalom through all of them.
+  // Each one falls into sparks the moment she is through.
+  29: {
+    seconds: 9.8,
+    still: 2.3,
+    room: 3.4,
+    hush: [[2.3, 1.8, 'wind'], [5.1, 1.6, 'wind']],
+    tune: [[0.5, 0, 1, 0.4], [1.05, 4, 1, 0.4], [1.6, 7, 1, 0.4], [4.05, 12, 1.2, 0.5], [5.35, 14, 1.2, 0.5], [6.8, 19, 1.4, 0.55], [8.5, 12, 1.4, 0.4], [8.6, 16, 1.6, 0.4], [8.7, 24, 1.8, 0.4]],
+    stage(kit) {
+      const { parts } = kit,
+        through = [4.0, 5.3, 6.75],
+        born = [0.45, 1.0, 1.55],
+        way = track([[2.3, 0, 0, 0], [2.8, 1.5, 0.8, 1.4], [3.35, 3.7, 1.9, 1.7], [4.0, 4.0, 2.4, -0.4], [4.6, 2.3, 3.1, -2.4], [5.3, 0, 3.5, -0.8], [5.85, -1.1, 3.0, 1.2], [6.3, -3.1, 2.6, 1.2], [6.75, -4.0, 2.4, -0.4], [7.3, -2.8, 1.8, -2.1], [7.9, -0.8, 0.8, -1.5], [8.4, 0, 0, 0]]),
+        heart = 1.45,
+        hoops = through.map((t) => {
+          const [x, y, z] = way(t),
+            [a, b] = [way(t - 0.08), way(t + 0.08)],
+            angle = Math.atan2(b[0] - a[0], b[2] - a[2]),
+            line = kit.stroke(rainbow.map((colors, k) => ({ points: place(figures.circle, 1.8 + k * 0.115, [0, 0, 0], { n: 60 }), width: 0.068, colors })), { face: [0, 0, 1], core: 0.25, edge: 0.4, taper: 0, tip: 25, soft: 0 }),
+            sparks = kit.motes(
+              Array.from({ length: 48 }, (_, k) => { const q = (k / 48) * tau, r = 1.8 + (k % 6) * 0.115; return [x + Math.cos(q) * r * Math.cos(angle), y + heart + Math.sin(q) * r, z - Math.cos(q) * r * Math.sin(angle), rainbow[k % 6]]; }),
+              { heart: [x, y + heart, z], burst: 1.5, size: 0.32, from: [-1.7, 2.75, 1.05] },
+            );
+          line.mesh.position.set(x, y + heart, z);
+          line.mesh.rotation.y = angle;
+          return { line, sparks };
+        }),
+        streak = [-1, 1].map((d) => kit.trail((u) => { const [x, y, z] = way(u + 2.5); return [x, y + 1.35 + 0.35 * d * Math.cos(u * 4), z + 0.35 * d * Math.sin(u * 4)]; }, 5.8, { width: 0.09, colors: d > 0 ? ['#ff8fd0', '#ffd93b', '#5fd0ff'] : ['#ffd93b', '#ff8fd0', '#9a6bff'], soft: 0.15 })),
+        roll = (s) => through.reduce((sum, t, i) => sum + tau * (i === 1 ? -1 : 1) * ease((s - t + 0.42) / 0.84), 0);
+      return {
+        lead(s) {
+          const [x, y, z] = way(s);
+          return { x, y, z, along: s > 2.35 && s < 8.2, fly: s > 2.4 && s < 8.3, walk: 0 };
+        },
+        act(s) {
+          const blow = born.reduce((sum, t) => sum + arc(s, t - 0.25, t + 0.4), 0),
+            air = span(s, 2.4, 2.8, 8, 8.4),
+            { lean, roll: bank } = glide(way, clamp(s, 2.45, 8.25));
+          return {
+            nod: -0.2 * blow + 0.45 * air - 0.35 * span(s, 8.6, 8.9, 9.3, 9.7),
+            look: 0.5 * span(s, 0.2, 0.4, 0.6, 0.9) - 0.5 * span(s, 1.3, 1.5, 1.8, 2.1),
+            lean: air * lean,
+            roll: air * bank,
+            squash: 0.13 * arc(s, 2.0, 2.45) + 0.13 * arc(s, 8.35, 8.7),
+            spread: 0.3 * blow + 0.9 * span(s, 8.5, 8.8, 9.3, 9.8),
+            flutter: 0.3 * arc(s, 8.6, 9.4),
+            wag: 0.6 * span(s, 8.5, 8.8, 9.3, 9.8),
+            joy: span(s, 8.5, 8.65, 9.5, 9.7),
+          };
+        },
+        dress(s, k) {
+          kit.turn('x', roll(s) % tau);
+          tuck(kit, k * 0.8 * through.reduce((most, t) => Math.max(most, span(s, t - 0.5, t - 0.25, t + 0.2, t + 0.5)), 0));
+          parts.tail.rotation.z -= 0.35 * k * span(s, 2.5, 3, 7.9, 8.3);
+        },
+        light(s, k) {
+          hoops.forEach(({ line, sparks }, i) => {
+            const [a, t] = [born[i], through[i]],
+              gone = clamp((s - t) / 1.25, 0, 1);
+            line.set(s > a + 0.2 && s < t + 0.12 ? k * (1 - step(s, t, t + 0.12)) : 0, 0, clamp((s - a - 0.2) / 0.75, 0, 1));
+            sparks.set(k * (s < t ? span(s, a, a + 0.05, a + 1, a + 1.5) : 1), clamp((s - a) / 0.75, 0, 1), gone);
+          });
+          streak.forEach((q) => q.set(k * 0.85 * span(s, 2.6, 2.9, 8.2, 8.9), s - 2.5, 0.75));
+          const last = through.findLast((t) => s >= t);
+          if (last) kit.wave(k * 0.8 * arc(s, last, last + 1.1), { x: way(last)[0], z: way(last)[2], r: 7 * step(s, last, last + 1.1), push: 0.5, color: '#fff0c8', gleam: 0.35, breadth: 1.6 });
+        },
+        view: (s) => ({ x: 0, y: mix(3.2, 2.4, step(s, 8.3, 9)), wide: mix(12.8, 9, step(s, 8.4, 9.4)), high: 11, tilt: 0.34 }),
       };
     },
   },

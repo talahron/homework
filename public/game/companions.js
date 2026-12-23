@@ -98,7 +98,7 @@ export function gap(name, a, b, inside) {
 const whims = (stage) => (stage >= 18 ? ['curious', 'hello', 'flourish'] : stage >= 16 ? ['curious', 'hello', 'hello', 'flourish'] : ['curious', 'hello']);
 // One frame of the companion who is not being led. `base` is the height of the
 // ground under her and `lead` the other one.
-export function tend(who, { t, dt, base, inside, slope = 0, lead, close, reduced }) {
+export function tend(who, { t, dt, base, inside, slope = 0, lead, close, watch, reduced }) {
   const { pet, p } = who,
     glide = (from, to, speed) => from + (to - from) * (1 - Math.exp(-dt * speed));
   let walk = 0;
@@ -123,7 +123,7 @@ export function tend(who, { t, dt, base, inside, slope = 0, lead, close, reduced
     // A friend on the side of her train: she turns to her, and the train swings
     // over to where it is free and hides nobody.
     const dx = lead.p.x - p.x,
-      near = Math.hypot(dx, lead.p.z - p.z) < (who.turned ? 6.5 : 5.5);
+      near = watch || Math.hypot(dx, lead.p.z - p.z) < (who.turned ? 6.5 : 5.5);
     // To doze off she lies down as she stands.
     if (!who.rest?.dozing) who.turned = !!pet.train && !who.rest && near && dx > (who.turned ? 0.3 : 0.8);
     who.angle = glide(who.angle, who.turned ? facing : 0.08, 5);
@@ -152,7 +152,8 @@ export function tend(who, { t, dt, base, inside, slope = 0, lead, close, reduced
     const list = whims(pet.stage ?? 14);
     who.gesture = { name: list[Math.floor(t * 3.7) % list.length], start: t, side: 1 };
   }
-  if (act === calm && close && !settled) act = { ...calm, look: clamp((lead.p.x - p.x) / 5, -1, 1) * 0.75 };
+  // During a show she looks up as well.
+  if (act === calm && (close || watch) && !settled) act = { ...calm, look: clamp((lead.p.x - p.x) / 5, -1, 1) * 0.75, nod: watch ? -0.45 * clamp(lead.p.y / 6, 0, 1) : 0 };
   const time = reduced ? 1 : t,
     float = reduced ? 0 : swim;
   pet.root.position.set(p.x + float * Math.sin(t * 2.63) * 0.266, base + raise - swim * 0.089 + float * Math.sin(t * 5.42) * 0.038, p.z);

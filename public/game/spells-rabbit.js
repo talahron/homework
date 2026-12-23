@@ -1,20 +1,22 @@
-import { arc, curve, ease, line, mix, span, step } from './lightwork.js';
+import { arc, curve, ease, figures, line, mix, place, slant, span, step, track } from './lightwork.js';
 import { clamp, pi, tau } from './shape.js';
 
 // The ten abilities of the moon rabbit (see spells.js for what a row means).
 // She is light and curious, and she does everything with her ears.
 
 // Both ears by hand. `shape(d)` answers for the left (-1) and the right (1) one:
-// how far it opens into a sail, how it droops and folds, and where it turns.
+// how far it opens into a sail, how it droops, folds and curls, where it turns,
+// and how long and wide it is.
 function ears({ parts }, k, shape) {
   if (k < 0.002) return;
   for (const { joint, d, pose } of parts.ears) {
     const [a, b, c, e, f] = pose.now,
-      { open = a, droop = b, flop = c, wave = e, back = f, turn = [0, 0, 0], long = 1 } = shape(d);
-    pose(mix(a, open, k), mix(b, droop, k), mix(c, flop, k), mix(e, wave, k), mix(f, back, k));
+      { open = a, droop = b, flop = c, wave = e, back = f, curl = 0, turn = [0, 0, 0], long = 1, wide = 1 } = shape(d);
+    pose(mix(a, open, k), mix(b, droop, k), mix(c, flop, k), mix(e, wave, k), mix(f, back, k), curl * k);
     joint.rotation.x += turn[0] * k;
     joint.rotation.y += turn[1] * d * k;
     joint.rotation.z -= turn[2] * d * k;
+    joint.scale.x *= mix(1, wide, k);
     joint.scale.y *= mix(1, long, k);
   }
 }
@@ -30,8 +32,9 @@ export const scores = {
       const { voice } = kit,
         end = 1 + voice.seconds,
         lips = kit.lips(),
-        arcs = [0, 1, 2].map(() => kit.stroke(curve(18, (f) => { const a = mix(-0.75, 0.75, f); return [-Math.sin(0.4) * Math.cos(a), Math.sin(a), Math.cos(a)]; }), { width: 0.075, colors: ['#00a9e8', '#5a6cff', '#ff5fc0'], tip: 1000 })),
-        stars = kit.spray(8, { colors: ['#ffc83a', '#ffffff', '#6fd8ff', '#ff8fd6'], size: 0.24, dir: [-0.9, 1.5, 0.5], scatter: [0.5, 0.3, 0.3], wobble: 0.1, rate: 0.4, once: true, grow: [0.6, 1.1] }),
+        // To both sides of her, because she looks at us.
+        arcs = [0, 1, 2].map(() => kit.stroke([-1, 1].map((d) => ({ points: curve(18, (f) => { const a = mix(-0.7, 0.7, f); return [d * Math.cos(a), Math.sin(a), -0.1]; }) })), { width: 0.06, colors: ['#00a9e8', '#5a6cff', '#ff5fc0'], tip: 1000 })),
+        stars = kit.spray(8, { colors: ['#ffc83a', '#ffffff', '#6fd8ff', '#ff8fd6'], size: 0.24, dir: [-0.7, 1.5, 0.3], scatter: [0.4, 0.3, 0.3], wobble: 0.1, rate: 0.4, once: true, grow: [0.6, 1.1] }),
         puff = kit.ring(['#ffffff', '#a9d8ff'], { width: 0.12 }),
         at = kit.vec(0, 0, 0);
       return {
@@ -62,11 +65,11 @@ export const scores = {
           kit.mouth(at);
           arcs.forEach(({ mesh, set }, i) => {
             const u = ((s - 1) * 1.2 + i / 3 + 1) % 1;
-            mesh.position.set(at.x - 0.06, at.y, at.z + 0.12);
-            mesh.scale.setScalar(0.28 + 1.1 * u);
+            mesh.position.set(at.x + 0.02, at.y + 0.1, at.z - 0.3);
+            mesh.scale.setScalar(0.85 + 0.95 * u);
             set(k * Math.sin(u * pi) ** 0.6 * Math.min(1, 0.25 + kit.loud()) * span(s, 1, 1.1, end, end + 0.35));
           });
-          stars.mesh.position.set(at.x - 0.2, at.y + 0.1, at.z + 0.1);
+          stars.mesh.position.set(at.x - 0.95, at.y + 0.2, at.z);
           stars.set(s - 1.05, k * (s > 1.05 ? 1 : 0));
           const u = clamp((s - end - 1.08) / 0.7, 0, 1);
           puff.set(k * 0.9 * (u > 0 ? 1 - u : 0), 0.4 + 1.3 * u);
@@ -224,6 +227,164 @@ export const scores = {
           burst.set(s > 7.9 ? k : 0, 1, clamp((s - 7.95) / 1.35, 0, 1));
         },
         view: (s) => ({ x: 0, y: mix(1.6, 1.9, step(s, 6, 6.8)), wide: mix(10.2, 8, span(s, 6, 6.8, 8.8, 9.4)), high: mix(8, 7.4, step(s, 6, 6.8)), tilt: mix(0.56, 0.42, step(s, 6, 6.8)) }),
+      };
+    },
+  },
+
+  // Her ears fold into half a heart each, and stretch into a crescent. Then her
+  // face is gone behind them, until it is not.
+  28: {
+    seconds: 9,
+    still: 2.3,
+    room: 1.5,
+    tune: [[0.55, 4, 0.8, 0.4], [1.15, 7, 0.8, 0.4], [1.75, 12, 1.5, 0.5], [1.8, 16, 1.5, 0.4], [2.95, 11, 0.8, 0.4], [3.4, 14, 1.6, 0.45], [3.45, 19, 1.6, 0.4], [4.7, 2, 0.4, 0.35], [4.95, 1, 0.5, 0.35], [5.55, 0, 0.3, 0.25], [5.8, 0, 0.3, 0.25], [6.4, 12, 0.6, 0.55], [6.48, 16, 0.7, 0.5], [6.56, 19, 0.8, 0.5], [6.64, 24, 1.6, 0.5], [7.9, 12, 1.4, 0.35]],
+    stage(kit) {
+      const lips = kit.lips(),
+        half = (s, d) => span(s, d < 0 ? 0.35 : 0.95, d < 0 ? 1.05 : 1.65, 2.55, 3.05),
+        moon = (s) => span(s, 2.75, 3.4, 4.2, 4.65),
+        hide = (s) => span(s, 4.45, 5.05, 6.2, 6.38),
+        boo = (s) => span(s, 6.26, 6.44, 7.6, 8.4),
+        look = { core: 0.4, edge: 0.4, taper: 0, soft: 0, tip: 18 },
+        love = kit.stroke([{ points: place(figures.heart, 1.42, [0, 0, 0], { n: 90 }), width: 0.075, colors: ['#ff4f9d', '#ff9fd0', '#ff4f9d'] }], look),
+        glow = kit.disc(1.9, ['#ffd0ea', '#ff7fc0'], { face: [0, 0.2, 1], core: 0, edge: 1 }),
+        sickle = kit.stroke([{ points: place(figures.crescent, 1.5, [0, 0, 0], { n: 90 }), width: 0.07, colors: ['#ffc83a', '#fff3b8', '#ffc83a'] }], look),
+        pale = kit.disc(1.9, ['#fff3c8', '#8f9bff'], { face: [0, 0.2, 1], core: 0, edge: 1 }),
+        little = kit.motes(Array.from({ length: 24 }, (_, i) => { const a = i * 2.4, r = 1.1 + 0.9 * ((i * 0.618) % 1); return [Math.cos(a) * r, 3.9 + Math.sin(a) * r, -0.2]; }), { colors: ['#ffffff', '#ffc83a', '#6fd8ff'], size: 0.26, burst: 0.7, heart: [0, 3.9, 0] }),
+        pop = kit.motes(Array.from({ length: 70 }, (_, i) => { const a = i * 2.4, r = 0.35 + 0.35 * Math.sqrt(i / 70); return [Math.cos(a) * r, 2.5 + Math.sin(a) * r, 0.5]; }), { colors: ['#ff6fc4', '#ffc83a', '#ffffff', '#3fc4ff', '#a58bff'], size: 0.4, burst: 5.5, heart: [0, 2.5, 0.5] }),
+        rings = [0, 1].map((i) => kit.ring(i ? ['#ffc83a', '#ff6fc4'] : ['#6fd8ff', '#ffffff'], { face: [0, 0, 1], width: 0.07, core: 0.5 })),
+        peep = kit.spray(5, { shape: 'heart', colors: ['#ff6fc4', '#ff9ad6'], size: 0.2, dir: [0, 1.4, 0.2], scatter: [0.9, 0.3, 0.2], wobble: 0.1, rate: 0.5, once: true, grow: [0.6, 1.1] });
+      return {
+        lead: (s) => ({ x: 0, y: 0.42 * arc(s, 6.3, 6.75) + 0.2 * arc(s, 7.0, 7.3), z: 0, air: 0.6 * arc(s, 6.3, 6.75) }),
+        act: (s) => ({
+          nod: 0.12 * arc(s, 0.1, 0.5) - 0.1 * half(s, 1) + 0.32 * hide(s) - 0.22 * boo(s),
+          tilt: -0.12 * half(s, -1) * (1 - half(s, 1)) + 0.12 * Math.sin((s - 1.7) * 4) * half(s, 1) - 0.24 * moon(s) + 0.05 * Math.sin(s * 22) * hide(s) + 0.26 * Math.sin((s - 6.4) * 4.6) * boo(s),
+          look: -0.3 * half(s, -1) * (1 - half(s, 1)) + 0.25 * moon(s),
+          both: 0.55 * hide(s) + 0.95 * boo(s),
+          squash: 0.1 * hide(s) + 0.05 * Math.sin(s * 22) * hide(s) - 0.05 * arc(s, 6.3, 6.6) + 0.12 * arc(s, 6.75, 7.0),
+          wag: 0.6 * half(s, 1) + 1.1 * boo(s),
+          shine: boo(s),
+          joy: span(s, 1.75, 1.85, 2.5, 2.6) + span(s, 3.5, 3.6, 4.1, 4.2) + span(s, 7.15, 7.25, 8.4, 8.6),
+        }),
+        dress(s, k) {
+          lips(k * span(s, 6.32, 6.4, 7.0, 7.2));
+          ears(kit, k * Math.max(half(s, -1), half(s, 1), moon(s), hide(s), boo(s)), (d) => {
+            const h = half(s, d),
+              m = moon(s),
+              c = hide(s),
+              b = boo(s),
+              rest = 1 - Math.min(1, h + m + c + b);
+            return {
+              open: 0.95 * b,
+              // Half a heart, a slim sickle, or a blind before her eyes.
+              droop: 0.1 * rest,
+              flop: 0.1 * rest,
+              curl: -3.6 * h + (d < 0 ? -1.9 : 1.5) * m,
+              wave: 0.16 * b * Math.sin(s * 11),
+              back: 0.12 * (1 - c),
+              turn: [2.5 * c - 0.05 * h, 0, 0.5 * h + (d < 0 ? 0.72 : -0.5) * m + (0.04 * Math.sin(s * 22) - 0.32) * c],
+              long: 1 + 0.28 * h + (d < 0 ? 0.24 : 0) * m - 0.4 * c,
+              wide: 1 + 1.25 * c - 0.1 * h,
+            };
+          });
+        },
+        light(s, k) {
+          const h = half(s, -1) * half(s, 1),
+            m = moon(s);
+          love.mesh.position.set(-0.13, 4.0, -0.35);
+          love.mesh.scale.setScalar(1 + 0.05 * Math.sin(s * 6));
+          love.set(k * h, 0, clamp((s - 1.35) / 0.6, 0, 1));
+          glow.mesh.position.set(-0.13, 4.0, -0.5);
+          glow.set(k * 0.65 * h);
+          sickle.mesh.position.set(-0.1, 3.8, -0.35);
+          sickle.mesh.rotation.z = 0.35;
+          sickle.set(k * m, 0, clamp((s - 3.0) / 0.6, 0, 1));
+          pale.mesh.position.set(-0.1, 3.8, -0.5);
+          pale.set(k * 0.6 * m);
+          little.set(k * (s > 3.1 ? 0.6 + 0.4 * Math.sin(s * 8) : 0), clamp((s - 3.1) / 0.5, 0, 1), clamp((s - 4.1) / 0.6, 0, 1));
+          pop.set(k * (s > 6.3 ? 1 : 0), 1, clamp((s - 6.3) / 1.5, 0, 1));
+          rings.forEach((ring, i) => {
+            const u = clamp((s - 6.32 - i * 0.14) / 0.9, 0, 1);
+            ring.set(k * (u > 0 ? 1 - u : 0), 0.4 + 2.6 * u ** 0.7, -0.15, 2.5, -0.3);
+          });
+          peep.mesh.position.set(-0.1, 4.0, 0);
+          peep.set(s - 7.2, s > 7.2 ? k : 0);
+        },
+        view: (s) => ({ x: 0.2, y: mix(2.75, 2.5, hide(s)), wide: mix(7.4, 6.6, hide(s)), high: 7.6, tilt: 0.28 }),
+      };
+    },
+  },
+
+  // Her star is lit, her ears are sails, and low over the ground she draws three
+  // great curves with the light of a comet.
+  30: {
+    seconds: 10,
+    still: 4.3,
+    room: 3.4,
+    hush: [[1.6, 2.4, 'whirl'], [3.9, 2.6, 'wind']],
+    tune: [[0.5, 12, 0.7, 0.35], [0.75, 14, 0.7, 0.35], [1.0, 16, 0.9, 0.4], [1.75, 7, 1.2, 0.45], [2.6, 11, 1.2, 0.4], [3.5, 14, 1.2, 0.4], [4.4, 16, 1.2, 0.4], [5.3, 19, 1.2, 0.4], [6.2, 23, 1.2, 0.4], [7.45, 24, 2, 0.45], [7.5, 16, 2, 0.4], [7.55, 12, 2, 0.4]],
+    stage(kit) {
+      const { parts } = kit,
+        off = 1.7,
+        way = track([[off, 0, 0, 0], [2.2, 1.5, 0.75, 1.0], [2.8, 3.25, 0.85, 0.9], [3.3, 3.75, 0.95, -0.6], [3.8, 2.4, 1.05, -1.9], [4.4, 0.1, 1.0, -2.3], [5.0, -2.3, 1.0, -1.6], [5.5, -3.5, 0.95, -0.1], [6.0, -2.6, 0.9, 1.5], [6.55, -0.4, 0.9, 1.9], [7.05, 1.2, 0.8, 0.9], [7.5, 1.0, 0.5, -0.2], [7.95, 0, 0, 0]]),
+        // Several strands behind her star. The light goes out slowly.
+        strands = [
+          [0, 0.75, 0.34, ['#0fa9ea', '#5a6cff', '#b05cff'], 0.12],
+          [0.16, 0.95, 0.16, ['#ffffff', '#8fe8ff'], 0.6],
+          [-0.22, 0.6, 0.12, ['#ff5fc4', '#ffb0e6'], 0.4],
+          [0.05, 0.5, 0.1, ['#ffc21f', '#fff0a8'], 0.5],
+        ].map(([side, high, width, colors, core], i) =>
+          kit.trail((u) => { const [x, y, z] = way(u + off), a = u * (3 + i) + i; return [x + side + 0.12 * Math.sin(a), y + high + 0.12 * Math.cos(a), z + 0.12 * Math.cos(a)]; }, 6.25, { width, colors, core, edge: i ? 0.6 : 0.9, soft: 0.28, tip: 14 }),
+        ),
+        glow = kit.disc(0.95, ['#ffffff', '#5fd0ff'], { face: [0, 0.3, 1], core: 0.3 }),
+        sparks = kit.spray(26, { colors: ['#ffffff', '#ffc83a', '#6fd8ff', '#ff8fdc'], size: 0.26, spread: [0.2, 0.2, 0.2], dir: [0, 0.5, 0], scatter: [0.9, 0.6, 0.7], fall: 0.5, rate: 1.1, grow: [1, 0.4] }),
+        // What the comet leaves in the grass: a line of small stars.
+        path = Array.from({ length: 90 }, (_, i) => { const u = i / 89, [x, , z] = way(mix(off, 7.8, u)), a = i * 2.4; return [x + 0.45 * Math.cos(a) * ((i * 0.618) % 1), 0.25 + 0.5 * ((i * 0.38) % 1), z + 0.35 * Math.sin(a)]; }),
+        stars = [0, 1, 2].map((q) => kit.motes(path.slice(q * 30, q * 30 + 30), { colors: ['#ffffff', '#ffc83a', '#ff8fdc', '#8fe8ff'], size: 0.26, burst: 0.4, from: (f, p) => p.slice(0, 3) })),
+        puff = kit.ring(['#ffffff', '#6fd8ff'], { width: 0.1 }),
+        at = kit.vec(0, 0, 0);
+      return {
+        lead(s) {
+          const [x, y, z] = way(s);
+          return { x, y, z, along: s > off + 0.05 && s < 7.7, fly: s > off && s < 7.75, walk: 0 };
+        },
+        act(s) {
+          const lit = span(s, 0.3, 0.7, 1.1, 1.5),
+            [climb, bank] = slant(way, clamp(s, off + 0.05, 7.9)),
+            air = span(s, off, 2.1, 7.4, 7.9);
+          return {
+            look: 0.9 * lit,
+            nod: 0.2 * lit - 0.2 * air - 0.2 * span(s, 8.1, 8.4, 9.0, 9.5),
+            tilt: 0.2 * lit + 0.2 * Math.sin((s - 8) * 4) * span(s, 8.1, 8.3, 9.2, 9.6),
+            wag: 1.2 * lit + 1.1 * span(s, 8.0, 8.2, 9.1, 9.6),
+            roll: -0.62 * bank * air,
+            lean: 0.32 * air - 0.4 * climb * air,
+            squash: 0.16 * arc(s, 1.35, 1.8) + 0.14 * arc(s, 7.85, 8.25),
+            shine: Math.max(lit, air),
+            both: 0.8 * span(s, 8.15, 8.4, 9.0, 9.4),
+            joy: span(s, 0.85, 0.95, 1.3, 1.4) + span(s, 8.2, 8.3, 9.4, 9.6),
+          };
+        },
+        dress(s, k) {
+          const [, bank] = slant(way, clamp(s, off + 0.05, 7.9)),
+            air = k * span(s, off + 0.2, 2.4, 7.2, 7.7);
+          // She steers with her sails: the inner one is lower and shorter.
+          ears(kit, air, (d) => ({ open: 1, wave: 0.16 * Math.sin(s * 3.4 + d) - 0.3 * bank * d, long: 1 + 0.12 * bank * d }));
+          parts.trail.scale.multiplyScalar(1 + 0.35 * k * span(s, 0.4, 0.9, 7.6, 8.4));
+        },
+        light(s, k) {
+          kit.on(parts.tail, 0.2, 0.05, 0, at);
+          const lit = k * span(s, 0.35, 0.7, 7.7, 8.4);
+          glow.mesh.position.copy(at);
+          glow.mesh.scale.setScalar(1 + 0.18 * Math.sin(s * 9));
+          glow.set(0.8 * lit);
+          sparks.mesh.position.copy(at);
+          sparks.set(s, lit);
+          strands.forEach((q, i) => q.set(k * (i ? 0.95 : 0.8) * (1 - step(s, 8.1, 9.4)), Math.min(s, 7.95) - off, 3.6 - 0.35 * i - 1.8 * step(s, 7.95, 9.4)));
+          stars.forEach((q, i) => { const t = mix(off, 7.8, (i + 0.5) / 3); q.set(s > t - 0.8 ? k * (0.65 + 0.35 * Math.sin(s * 8 + i * 2)) : 0, clamp((s - t + 0.8) / 1.5, 0, 1), clamp((s - t - 1.9) / 1.6, 0, 1)); });
+          const u = clamp((s - 7.95) / 0.8, 0, 1);
+          puff.set(k * (u > 0 ? 1 - u : 0), 0.4 + 1.6 * u);
+        },
+        view: (s) => ({ x: 0, y: mix(1.7, 2.2, step(s, 8, 9)), wide: mix(10.6, 8, step(s, 8, 9.2)), high: 9.4, tilt: mix(0.52, 0.34, step(s, 8, 9.2)) }),
       };
     },
   },

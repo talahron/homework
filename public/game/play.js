@@ -1058,7 +1058,8 @@ export function createGame(sendGift, picture = (name) => './faces/' + name + '.s
     }
     if (!shown && !other.goal) return;
     const slope = deckHere ? Math.atan((deck(q.x + 0.4) - deck(q.x - 0.4)) / 0.8) : 0;
-    tend(other, { t, dt, base, inside, slope, lead: { p }, close: together && d < 9, reduced });
+    const watch = together && activities.current(t) === 'spell';
+    tend(other, { t, dt, base, inside, slope, lead: { p: watch ? pet.root.position : p }, close: together && d < 9, watch, reduced });
     if (!together) return;
     const two = crew[1].pet.stage >= 19;
     Object.assign(meeting, { here: true, x: q.x - land.x, z: q.z, y: base, floor: q.floor, height: inside ? 1 : 2, kind: two ? 'petPlay' : 'greet', label: two ? words[pairs[(meeting.pick ?? 0) % pairs.length]] : 'שלום' });
@@ -1285,7 +1286,9 @@ export function createGame(sendGift, picture = (name) => './faces/' + name + '.s
     facing = reduced ? away : clamp(facing + away * dt * 7, -1, 1);
     const round = (1 - Math.abs(facing)) * (facing < 0 ? -1 : 1) * (pet.long ? 1.35 : 0.6);
     pet.root.scale.x = facing < 0 ? -1 : 1;
-    pet.root.rotation.set(0, angle + (pose.drift || 0) * 0.217 + round, pose.tip || 0);
+    // After a pirouette she looks the way she did before, not one turn further.
+    const way = angle + (pose.drift || 0) * 0.217 + round;
+    pet.root.rotation.set(0, way - tau * Math.round(way / tau), pose.tip || 0);
     // On the arched bridge the contact shadow leans with the boards.
     const slope = crossingNow ? Math.atan((deck(p.x + 0.4) - deck(p.x - 0.4)) / 0.8) : 0;
     pet.root.visible = !pose.lens;

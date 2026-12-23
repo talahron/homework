@@ -1,5 +1,5 @@
-import { arc, curve, ease, mix, span, step, track } from './lightwork.js';
-import { clamp, pi } from './shape.js';
+import { arc, curve, ease, mix, span, step, struck, track } from './lightwork.js';
+import { clamp, pi, tau } from './shape.js';
 
 // The ten abilities of the phoenix (see spells.js for what a row means). She is
 // graceful and proud: her magic is in her feathers, her song and her light.
@@ -18,6 +18,11 @@ function bow({ parts, turn }, angle, low = 0) {
   parts.tail.rotation.z -= 0.35 * angle;
 }
 
+// Her song of the dawn: when, which note, for how long, and which of her nine
+// plumes it wakes. The higher the note, the higher the plume.
+const song = [[1.0, 0, 1.1, 0], [1.5, 4, 0.9, 1], [1.85, 9, 0.9, 3], [2.2, 7, 1.2, 2], [2.95, 12, 0.9, 5], [3.3, 11, 0.9, 4], [3.65, 14, 1.2, 6], [4.4, 16, 0.9, 7], [4.8, 19, 1.8, 8]];
+const dawn = ['#ff3f74', '#ff5a3a', '#ff862b', '#ffb31f', '#ffd93a', '#ff8fc4', '#d77bff', '#7f9bff', '#38cfe6'];
+
 export const scores = {
   // Her own voice: she stands tall, her crest rises, and her song ends in a bow.
   22: {
@@ -29,7 +34,7 @@ export const scores = {
       const { voice, parts } = kit,
         end = 0.95 + voice.seconds,
         lips = kit.lips(),
-        arcs = [0, 1, 2].map(() => kit.stroke(curve(18, (f) => { const a = mix(-0.75, 0.75, f); return [-Math.sin(0.5) * Math.cos(a), Math.sin(a), Math.cos(a)]; }), { width: 0.075, colors: ['#ff7a3c', '#ffb02e', '#ff5f9f'], tip: 1000 })),
+        arcs = [0, 1, 2].map(() => kit.stroke(curve(18, (f) => { const a = mix(-0.4, 1.0, f); return [-Math.cos(a), Math.sin(a), 0.1]; }), { width: 0.06, colors: ['#ff7a3c', '#ffb02e', '#ff5f9f'], tip: 1000 })),
         notes = kit.spray(8, { shape: 'note', colors: ['#ff6a3c', '#ffb01f', '#e0559f'], size: 0.24, dir: [-1.0, 1.5, 0.5], scatter: [0.5, 0.3, 0.3], wobble: 0.14, rate: 0.36, once: true, grow: [0.6, 1.1] }),
         at = kit.vec(0, 0, 0);
       return {
@@ -60,11 +65,11 @@ export const scores = {
           kit.mouth(at);
           arcs.forEach(({ mesh, set }, i) => {
             const u = ((s - 0.95) * 1.15 + i / 3 + 1) % 1;
-            mesh.position.set(at.x - 0.08, at.y, at.z + 0.1);
-            mesh.scale.setScalar(0.3 + 1.2 * u);
+            mesh.position.set(at.x, at.y, at.z);
+            mesh.scale.setScalar(0.5 + 1.2 * u);
             set(k * Math.sin(u * pi) ** 0.6 * Math.min(1, 0.25 + kit.loud()) * span(s, 0.95, 1.05, end, end + 0.35));
           });
-          notes.mesh.position.set(at.x - 0.2, at.y + 0.1, at.z + 0.1);
+          notes.mesh.position.set(at.x - 0.7, at.y + 0.2, at.z + 0.1);
           notes.set(s - 1.05, k * (s > 1.05 ? 1 : 0));
         },
         view: () => ({ x: 0.1, y: 2.25, wide: 7, high: 6.9, tilt: 0.3 }),
@@ -219,6 +224,173 @@ export const scores = {
           drops.set(s - 5.3, k * (s > 5.3 ? 1 : 0));
         },
         view: () => ({ x: 0.75, y: 0.75, z: 1.5, wide: 7.6, high: 8.2, tilt: 0.74 }),
+      };
+    },
+  },
+
+  // Every note of her song wakes another plume, and at the end all nine of them
+  // play together, like the strings of one instrument.
+  28: {
+    seconds: 9.8,
+    still: 6.7,
+    room: 2.2,
+    tune: [...song.map(([at, tone, long]) => [at, tone, long, 0.5]), ...song.map(([, tone], i) => [5.85 + 0.09 * i, tone, 1.4, 0.32]), ...song.map(([, tone], i) => [6.85 + 0.08 * i, 24 - tone, 1.4, 0.26]), [7.85, 12, 1.9, 0.4], [7.9, 16, 1.9, 0.4], [7.95, 19, 2.1, 0.4]],
+    stage(kit) {
+      const { parts } = kit,
+        lips = kit.lips(),
+        times = song.map(([at]) => at),
+        sung = (s) => struck(times, s, 3.4),
+        // One string of light along every plume. It moves with her train.
+        strings = parts.plumes.map((path, i) =>
+          kit.stroke(path.map(([x, y, z]) => [x, y + 0.05, z + 0.08]), { parent: parts.tail, width: (f) => 0.07 + 0.11 * Math.sin(pi * Math.min(1, f * 1.02)), colors: ['#fff2b0', dawn[i], dawn[i], '#ffffff'], core: 0.95, edge: 0.85, taper: 0, tip: 9 }),
+        ),
+        tips = parts.plumes.map((path) => path.at(-1)),
+        notes = [0, 1, 2].map((q) => kit.spray(4, { shape: 'note', colors: [dawn[q * 3], '#ffb01f', dawn[q * 3 + 1]], size: 0.3, spread: [0.1, 0.1, 0.1], dir: [0.35, 1.5, 0.2], scatter: [0.55, 0.35, 0.2], wobble: 0.14, rate: 0.62, once: true, grow: [0.6, 1.1] })),
+        // The eye of the plume that sings lights up.
+        lamps = [0, 1, 2].map(() => kit.disc(0.95, ['#fffbe0', '#ffc23a'], { face: [0, 0.3, 1], core: 0.7 })),
+        rings = [0, 1, 2].map((i) => kit.ring([['#ffb02e', '#ff5f8f'], ['#ff8fc4', '#8f9bff'], ['#ffe27a', '#38cfe6']][i], { face: [0, 0, 1], width: 0.05, n: 80, core: 0.4, edge: 0.6 })),
+        glitter = kit.motes(Array.from({ length: 70 }, (_, i) => { const p = parts.plumes[i % 9], q = p[2 + (i % 6)]; return [1.35 + q[0] * 1.15, 1.6 + q[1] * 2.1 + 0.2 * Math.sin(i * 5), -0.2 - 0.4 * (i % 9) / 8, dawn[i % 9]]; }), { size: 0.26, burst: 1.1, heart: [2.6, 1.6, 0] }),
+        at = kit.vec(0, 0, 0);
+      const all = (s) => span(s, 5.7, 6.1, 8.0, 8.9);
+      return {
+        act(s) {
+          const ready = span(s, 0.15, 0.8, 8.2, 9.0),
+            call = sung(s),
+            full = all(s),
+            bend = arc(s, 8.5, 9.7);
+          return {
+            nod: 0.1 * arc(s, 0, 0.4) - 0.24 * ready - 0.24 * call - 0.12 * full + 0.7 * bend,
+            look: 0.2 * Math.sin(s * 1.7) * ready * (1 - full) + 0.35 * full * Math.sin((s - 5.8) * 1.6),
+            tilt: 0.13 * Math.sin(s * 2.3) * ready,
+            roll: 0.045 * Math.sin(s * 2.3) * ready,
+            spread: 0.16 * ready + 0.22 * call + 0.75 * full,
+            both: 0.35 * full,
+            flutter: 0.12 * call,
+            shine: ready,
+            joy: span(s, 7.7, 7.85, 9.4, 9.6),
+          };
+        },
+        dress(s, k) {
+          lips(Math.max(sung(s), 0.55 * all(s) * (0.5 + 0.5 * Math.sin(s * 9)) * (1 - step(s, 7.4, 7.8))) * k);
+          // The train opens upwards like a harp.
+          const open = k * span(s, 0.25, 1.1, 8.3, 9.4);
+          parts.tail.rotateZ(0.2 * open + 0.03 * Math.sin(s * 2.3) * open);
+          parts.tail.scale.y *= 1 + 0.42 * open;
+        },
+        light(s, k) {
+          const full = all(s);
+          song.forEach(([t, , , plume], j) => {
+            const line = strings[plume],
+              // A wave through all of them, from the lowest to the highest.
+              wave = 0.5 + 0.5 * Math.sin((s - 5.85) * 6.2 - plume * 0.7);
+            line.uniforms.look.value[2] = 0.12 + 0.45 * full;
+            line.set(s > t ? k * mix(0.62 + 0.38 * Math.exp((t - s) * 2.4), 0.35 + 0.65 * wave, full) * (1 - step(s, 8.3, 9.3)) : 0, 0, clamp((s - t) / 0.28, 0, 1));
+            // The note itself flies off from the end of its plume.
+            if (s >= t && !(s >= (song[j + 3]?.[0] ?? 99))) {
+              kit.on(parts.tail, ...tips[plume], at);
+              notes[j % 3].mesh.position.copy(at);
+              notes[j % 3].set(s - t, k);
+              lamps[j % 3].mesh.position.copy(at).z += 0.12;
+              lamps[j % 3].mesh.scale.setScalar(0.7 + 0.6 * step(s, t + 0.1, t + 0.5));
+              lamps[j % 3].set(k * span(s, t + 0.12, t + 0.26, t + 0.4, t + 1.3));
+            }
+          });
+          rings.forEach((ring, i) => {
+            const u = (s - 5.85 - i * 0.5) / 1.9;
+            ring.set(u > 0 && u < 1 ? k * 0.9 * Math.min(1, u * 6) * (1 - u) : 0, 0.5 + 5.2 * clamp(u, 0, 1) ** 0.8, 1.9, 1.9, -1.4);
+          });
+          glitter.set(k * (s > 6.1 ? 1 : 0), clamp((s - 6.1) / 0.8, 0, 1), clamp((s - 7.9) / 1.3, 0, 1));
+          if (full > 0) kit.wave(k * 0.9 * full, { x: 1.6, z: 0, r: 8 * ((s - 5.85) / 2.6), push: 0.35, color: '#ffc46b', gleam: 0.5, breadth: 1.8 });
+          kit.sky(k * span(s, 0.9, 5.2, 7.9, 9.5), { dusk: [1.16, 0.99, 0.97], light: [1.08, 0.98, 0.92], rim: [1.3, 1.05, 0.85] });
+        },
+        view: () => ({ x: 1.4, y: 2.25, wide: 8.3, high: 8, tilt: 0.3 }),
+      };
+    },
+  },
+
+  // Ribbons of light leave her train. She turns, they wind themselves round her,
+  // and there she stands in the cloak of the sun, until it opens in the air.
+  30: {
+    seconds: 9.8,
+    still: 4.6,
+    room: 2.6,
+    hush: [[1.4, 2.6, 'whirl'], [5.3, 1.8, 'wind']],
+    tune: [[0.4, 7, 0.9, 0.35], [1.0, 12, 0.8, 0.35], [1.5, 14, 0.8, 0.4], [1.95, 16, 0.8, 0.4], [2.4, 19, 0.8, 0.4], [2.85, 21, 0.8, 0.4], [3.6, 24, 1.8, 0.5], [3.65, 16, 1.8, 0.4], [3.7, 12, 1.8, 0.4], [5.4, 12, 0.8, 0.4], [5.7, 16, 0.8, 0.4], [6.0, 19, 0.8, 0.4], [6.3, 24, 2, 0.5], [8.0, 19, 1, 0.35], [8.4, 12, 1.8, 0.45], [8.45, 16, 1.8, 0.4]],
+    stage(kit) {
+      const { parts } = kit,
+        n = 9,
+        hem = 0.46,
+        tips = [[4.1, 0.9, 0], [4.55, 1.95, -0.95], [3.6, 2.25, -2.3]],
+        // From the end of a plume it comes round her, down to the hem, and winds
+        // up to her shoulders.
+        ribbon = (i) => {
+          const q = i / (n - 1),
+            [a, b, c] = tips,
+            tip = q < 0.5 ? a.map((v, j) => mix(v, b[j], q * 2)) : b.map((v, j) => mix(v, c[j], q * 2 - 1)),
+            start = Math.atan2(tip[0], tip[2]),
+            far = Math.hypot(tip[0], tip[2]),
+            low = pi / 2 + 0.7 + (i / n) * tau,
+            turn = (f) => (f < hem ? mix(start, low, f / hem) : low + 1.75 * ((f - hem) / (1 - hem))),
+            wide = (f) => (f < hem ? mix(far, 1.85, ease(f / hem)) : mix(1.85, 0.36, ((f - hem) / (1 - hem)) ** 0.72)),
+            high = (f) => (f < hem ? mix(tip[1], 0.14, ease(f / hem)) + 0.7 * Math.sin((f / hem) * pi) : mix(0.14, 2.32, ((f - hem) / (1 - hem)) ** 1.1));
+          return {
+            points: curve(64, (f) => [Math.sin(turn(f)) * wide(f), high(f), Math.cos(turn(f)) * wide(f)]),
+            width: (f) => (f < hem ? mix(0.1, 0.5, (f / hem) ** 1.5) : mix(0.5, 0.16, (f - hem) / (1 - hem))),
+            face: (f) => [Math.sin(turn(f)) * 0.85, 0.52, Math.cos(turn(f)) * 0.85],
+            colors: [['#ffd24a', '#ff5f8f', '#a83fc8', '#e8407c', '#ff6a3c', '#ffb02e', '#ffeaa0'], ['#ffb02e', '#ff7a3c', '#c8409a', '#ff4f6d', '#ff8a2b', '#ffc83a', '#fff3c0'], ['#ff8fc4', '#ffb02e', '#8a3fd0', '#d840a0', '#ff5a5a', '#ff9f2a', '#ffe27a']][i % 3],
+          };
+        },
+        cloak = Array.from({ length: n }, (_, i) => kit.stroke([ribbon(i)], { core: 0.12, rim: 0.75, edge: 0.16, taper: 0, soft: 0.05, tip: 26, shimmer: 0.05 })),
+        strings = parts.plumes.map((path) => kit.stroke(path.map(([x, y, z]) => [x, y + 0.04, z + 0.07]), { parent: parts.tail, width: 0.075, colors: ['#ffb02e', '#ffe27a', '#ffffff'], core: 0.5, edge: 0.6, tip: 8 })),
+        petals = kit.spray(34, { shape: 'leaf', colors: ['#ffc23a', '#ff7a4a', '#ff8fc4', '#fff0a8'], size: 0.3, spread: [2.6, 0.7, 2.2], dir: [0, -1.5, 0], scatter: [0.9, 0.5, 0.7], wobble: 0.3, rate: 0.5, once: true, grow: [0.7, 1.1] }),
+        stars = kit.motes(Array.from({ length: 48 }, (_, i) => { const a = i * 2.4, q = ((i * 17) % 48) / 48, r = mix(2.0, 0.55, q); return [Math.sin(a) * r, mix(0.3, 2.2, q), Math.cos(a) * r]; }), { colors: ['#ffffff', '#ffe27a', '#ffb0d6'], size: 0.24, from: (f, p) => p.slice(0, 3), burst: 0.6 }),
+        ground = kit.disc(3.2, ['#ffe27a', '#ff8a4a'], { core: 0.05, edge: 1 });
+      const spin = (s) => 2 * tau * ease((s - 1.45) / 2.35),
+        rise = (s) => 2.2 * span(s, 5.35, 6.3, 7.3, 8.5);
+      return {
+        lead: (s) => ({ x: 0, y: rise(s), z: 0, heading: 0.08 + spin(s) + tau * ease((s - 5.6) / 2.2), free: s > 1.3 && s < 8.2, fly: s > 5.35 && s < 8.3, level: 0 }),
+        act(s) {
+          const robe = span(s, 3.6, 4.1, 5.0, 5.3);
+          return {
+            spread: span(s, 0.15, 0.7, 1.2, 1.6) + 0.35 * span(s, 1.6, 2.0, 3.0, 3.6) + 0.7 * span(s, 8.3, 8.6, 9.1, 9.7),
+            both: 0.45 * span(s, 0.2, 0.75, 1.1, 1.5),
+            nod: -0.3 * span(s, 0.2, 0.7, 1.1, 1.5) - 0.24 * robe + 0.4 * arc(s, 8.5, 9.6),
+            look: robe * 0.55 * Math.sin((s - 3.7) * 3.6),
+            tilt: 0.1 * robe,
+            squash: 0.1 * arc(s, 5.05, 5.4) + 0.08 * arc(s, 8.35, 8.7),
+            wag: 0.7 * span(s, 0.6, 0.8, 1.2, 1.6),
+            shine: span(s, 0.4, 1.0, 8.6, 9.4),
+            joy: span(s, 4.35, 4.5, 5.0, 5.15) + span(s, 8.7, 8.85, 9.4, 9.6),
+          };
+        },
+        dress(s, k) {
+          // Her train is gathered while she whirls.
+          const slim = k * (span(s, 1.4, 1.9, 3.2, 3.9) + 0.6 * span(s, 5.6, 6.0, 7.6, 8.2));
+          parts.tail.scale.x *= 1 - 0.32 * slim;
+          parts.tail.scale.y *= 1 - 0.45 * slim;
+        },
+        light(s, k) {
+          strings.forEach((line, i) => line.set(k * span(s, 0.5 + i * 0.04, 0.8 + i * 0.04, 1.5, 2.1), 0, clamp((s - 0.5 - i * 0.05) / 0.5, 0, 1)));
+          const open = ease((s - 5.35) / 1.2),
+            gone = step(s, 7.0, 8.4);
+          cloak.forEach((line, i) => {
+            const late = 0.05 * i;
+            line.mesh.scale.set(1 + 1.35 * open + 0.7 * gone, 1 - 0.5 * open, 1 + 1.35 * open + 0.7 * gone);
+            line.mesh.position.y = rise(s) + 0.75 * open;
+            line.mesh.rotation.y = 0.1 * Math.sin(s * 1.6) + 1.9 * ease((s - 5.35) / 3);
+            line.set(k * 0.92 * step(s, 1.1 + late, 1.3 + late) * (1 - step(s, 7.5, 8.5)), mix(0.9 * hem * ease((s - 2.7 - late) / 1.1), 1, ease((s - 7.0) / 1.5)), clamp((s - 1.1 - late) / 2.5, 0, 1));
+          });
+          stars.mesh.position.y = rise(s);
+          stars.set(k * (s > 3.5 ? 0.6 + 0.4 * Math.sin(s * 9) : 0), clamp((s - 3.5) / 0.5, 0, 1), clamp((s - 5.3) / 1.0, 0, 1));
+          ground.mesh.position.y = 0.05;
+          ground.set(k * (0.5 * span(s, 3.3, 3.9, 5.0, 5.6) + 0.35 * span(s, 5.6, 6.2, 7.6, 8.4)));
+          petals.mesh.position.set(0, 3.3, 0);
+          petals.set(s - 7.1, s > 7.1 ? k : 0);
+        },
+        view(s) {
+          const up = span(s, 5.2, 6.2, 8.0, 9.2);
+          return { x: mix(1.0, 0.3, step(s, 1.8, 3.2)), y: mix(2.1, 3.0, up), wide: mix(8, 9.6, up), high: mix(7.8, 10.4, up), tilt: mix(0.34, 0.42, up) };
+        },
       };
     },
   },

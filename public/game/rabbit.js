@@ -181,8 +181,8 @@ function ear(parent, d, { long, wide, glow = 0, crown = 0, tones }) {
     cy = new Float32Array(rows * 2 + 1),
     turn = new Float32Array(rows * 2 + 1);
   let was = '';
-  const pose = (open, droop, flop, wave, back) => {
-    pose.now = [open, droop, flop, wave, back];
+  const pose = (open, droop, flop, wave, back, curl = 0) => {
+    pose.now = [open, droop, flop, wave, back, curl];
     const key = pose.now.map((v) => v.toFixed(3)).join();
     if (key === was) return;
     was = key;
@@ -194,8 +194,9 @@ function ear(parent, d, { long, wide, glow = 0, crown = 0, tones }) {
     for (let i = 0; i <= steps; i++) {
       const v = i * s,
         hang = clamp((v - 0.1) / 0.32, 0, 1),
-        tip = clamp((v - 0.5) / 0.22, 0, 1);
-      const rest = 0.1 + 0.16 * v + droop * (0.5 + 2.1 * hang * hang * (3 - 2 * hang)) + flop * 2.2 * tip * tip * (3 - 2 * tip),
+        tip = clamp((v - 0.5) / 0.22, 0, 1),
+        hook = clamp((v - 0.3) / 0.7, 0, 1);
+      const rest = 0.1 + 0.16 * v + droop * (0.5 + 2.1 * hang * hang * (3 - 2 * hang)) + flop * 2.2 * tip * tip * (3 - 2 * tip) + curl * hook * hook * (3 - 2 * hook),
         sail = 0.72 + 0.62 * v + wave * (0.25 + 0.75 * v);
       const a = rest + (sail - rest) * open;
       turn[i] = a;

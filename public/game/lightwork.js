@@ -53,6 +53,16 @@ export function track(keys) {
     });
   };
 }
+// How steeply somebody climbs who flies along `way`, and how far she leans into
+// the curve, from -1 to 1.
+export function slant(way, s, d = 0.1) {
+  const [a, b, c] = [way(s - d), way(s), way(s + d)],
+    [u, v, x, z] = [b[0] - a[0], b[2] - a[2], c[0] - b[0], c[2] - b[2]];
+  return [Math.atan2(c[1] - a[1], Math.max(Math.hypot(c[0] - a[0], c[2] - a[2]), 0.12)), clamp(((u * z - v * x) / (d * d)) * 0.03, -1, 1)];
+}
+// How loud a tune is that was struck at these seconds: up at once, and slowly
+// down again.
+export const struck = (times, s, fade = 4) => times.reduce((most, t) => (s < t ? most : Math.max(most, Math.min(1, (s - t) * 14) * Math.exp((t - s) * fade))), 0);
 // The channels of a pose (`calm` in anatomy.js), each as a line of its own.
 export function moves(tracks) {
   const lines = Object.entries(tracks).map(([name, keys]) => [name, typeof keys === 'function' ? keys : line(keys)]);

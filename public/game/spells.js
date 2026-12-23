@@ -13,6 +13,7 @@ import { singer } from './voices.js';
 // An ability is a row of numbers and one function (spells-dragon.js, …):
 //   seconds  how long it lasts, or
 //   voice    she lets her own voice be heard, with `before` and `after` around it
+//   speaks   her voice is a part of it: kit.speak(loud), kit.speech.level(t)
 //   still    the moment that is shown to whoever prefers reduced motion
 //   room     how much free ground it needs around her
 //   from     [x, z] where she begins, from the middle of the show
@@ -127,11 +128,13 @@ export function compose(score, stage, sing) {
     // Where her friend `q` may watch from: beside the show, a step further back,
     // and on the side that she is on already, if there is a place.
     audience(q, wide) {
-      const away = Math.max(still ? 1.4 : (score.room ?? 1.4), 2.2) + 3.9;
+      const away = Math.max(still ? 1.4 : (score.room ?? 1.4), 2.2) + 3.9,
+        // The long train of a phoenix lies on this side of her.
+        train = pet.kind === 'phoenix' ? 2.6 : 0;
       if (Math.hypot(q.x - home.x, q.z - home.z) > away) return null;
       const seats = [-1, 1].map((d) => {
-        const at = clearing(place.x + d * (away + (wide && d < 0 ? 1.4 : 0)), place.z - 1.6, land, 1.2);
-        return { x: land.x + at.x, z: at.z, speed: 4.4, free: Math.min(Math.abs(at.x - place.x), 5) - 0.05 * Math.abs(land.x + at.x - q.x) };
+        const at = clearing(place.x + d * (away + (d < 0 ? (wide ? 1.4 : 0) : train)), place.z - 1.6, land, 1.2);
+        return { x: land.x + at.x, z: at.z, speed: 4.4, free: Math.min(Math.abs(at.x - place.x) - (d > 0 ? train : 0), 5) - 0.05 * Math.abs(land.x + at.x - q.x) };
       });
       return seats[Number(seats[1].free > seats[0].free)];
     },
@@ -151,6 +154,8 @@ export function compose(score, stage, sing) {
         hand,
         voice,
         toward,
+        speech: voice ?? sing.voice(pet.kind),
+        speak: (loud) => sing.sing(pet.kind, loud),
         // How loud she is right now.
         loud: () => voice?.level(now - score.before) ?? 0,
       });
@@ -267,7 +272,7 @@ export function createSpells(stage, learned) {
     let score;
     try {
       score = (await open(pet.kind))[n];
-      if (score.voice) await sing.load(pet.kind);
+      if (score.voice || score.speaks) await sing.load(pet.kind);
     } catch {
       if (mine()) stage.say('אין חיבור כרגע. אפשר לנסות שוב');
       return;
