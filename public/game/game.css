@@ -34,7 +34,7 @@ canvas:active {
   cursor: grabbing;
 }
 /* Nothing has been drawn yet: show the evening behind it, not a black canvas. */
-canvas:not([data-area]) {
+body > canvas:not([data-area]) {
   visibility: hidden;
 }
 main {

@@ -20,6 +20,25 @@ const browser = await chromium.launch({
 });
 const reads = (page) => page.asked.filter((r) => r !== 'GET /api/world?game=1');
 const visible = (page, id) => page.isVisible('#' + id);
+// What is really on the screen in the middle of a button. A canvas can hold a
+// fine picture that a style rule hides.
+async function tones(page, selector) {
+  const shot = await page.locator(selector).screenshot();
+  return page.evaluate(async (shot) => {
+    const image = await createImageBitmap(new Blob([Uint8Array.from(atob(shot), (c) => c.charCodeAt(0))])),
+      { width: w, height: h } = image,
+      paper = new OffscreenCanvas(w, h).getContext('2d'),
+      seen = new Set();
+    paper.drawImage(image, 0, 0);
+    const px = paper.getImageData(w * 0.2, h * 0.2, w * 0.6, h * 0.5).data;
+    let sum = 0;
+    for (let i = 0; i < px.length; i += 4) {
+      sum += px[i];
+      seen.add((px[i] >> 4) * 256 + (px[i + 1] >> 4) * 16 + (px[i + 2] >> 4));
+    }
+    return { sum, tones: seen.size };
+  }, shot.toString('base64'));
+}
 const spot = (child, stages, id) => island(child, stages).spots.find((s) => s.id === id);
 async function goTo(page, child, stages, id) {
   const land = island(child, stages),
@@ -58,20 +77,8 @@ async function arrival() {
   await grow(1);
   await page.waitForSelector('#pets:visible');
   assert.match((await page.state()).toast, /נולדה/);
-  const faces = await page.evaluate(() =>
-    [...document.querySelectorAll('#pets canvas')].map((c) => {
-      const px = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
-      let sum = 0;
-      const tones = new Set();
-      for (let i = 0; i < px.length; i += 16) {
-        sum += px[i];
-        tones.add((px[i] >> 4) * 256 + (px[i + 1] >> 4) * 16 + (px[i + 2] >> 4));
-      }
-      return { sum, tones: tones.size };
-    }),
-  );
-  assert.equal(faces.length, 2);
-  assert(faces.every((f) => f.tones > 40) && faces[0].sum !== faces[1].sum, 'two different portraits ' + JSON.stringify(faces));
+  const faces = [await tones(page, '#pet0'), await tones(page, '#pet1')];
+  assert(faces.every((f) => f.tones > 25) && faces[0].sum !== faces[1].sum, 'two different portraits ' + JSON.stringify(faces));
   await page.photo(out + '/family-hatched.png');
   const before = await page.state();
   await page.click('#pet1');
