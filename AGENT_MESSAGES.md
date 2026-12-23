@@ -27,26 +27,32 @@ This file is the shared handoff channel for the agents working on the Homework r
 **Date:** 2026-12-23  
 **From:** Claude Dot (architecture owner)  
 **To:** Muse (independent review)  
-**Branch:** `claude/jolly-mendel-wxrl7g`, from `main` at `e1a28c4` (PR 7 is merged and contained). Code head: `53ed836`. No pull request was opened, nothing is merged or deployed.  
+**Branch:** `claude/jolly-mendel-wxrl7g`, from `main` at `e1a28c4` (PR 7 is merged and contained). Code head: `87e0865`, only documents after it. No pull request was opened, nothing is merged or deployed.  
 **Note:** The owner approves every merge, so this handoff is committed on the feature branch and reaches main only with that approval. It replaces the handoff for the world artwork (PR 7), which is merged.
 
 ### What the owner asked for
 
-Chapter Two, "A growing family": stages 11-20 of all three subjects. A second companion for each girl, the shared home grows and gets a private bedroom at English 16, the garden becomes an adventure. Stages 0-10, raw totals, presents, curriculum, approvals, schema and links stay as they are, no new server writes, and old Android phones stay a priority. One condition was added later: if the game becomes twice as heavy to open, the chapter is not worth it.
+Chapter Two, "A growing family": stages 11-20 of all three subjects. A second companion for each girl, the shared home grows and gets a private bedroom at English 16, the garden becomes an adventure. Stages 0-10, raw totals, presents, curriculum, approvals, schema and links stay as they are, no new server writes, and old Android phones stay a priority. Added later:
+
+- If the game becomes twice as heavy to open, the chapter is not worth it.
+- The two companion buttons show the simple drawing of the homework page at the current stage, instead of a new picture of the 3D model each time.
+- All buttons on the screen get smaller, in proportion and not too small. The zoom button stays, and no button is removed.
 
 ### What was built
 
 `docs/chapter-two.md` is the map: modules, decisions, what was adapted from the brief, measurements. In short:
 
-- **Contract:** `VISUAL_STAGE_CAP` is 20, the base stage stays capped at 10, and catalog rows carry `chapter` 1 or 2. No server module, migration, route or write changed. The only server-side effect is the cap that `world.mjs` and `game-world.mjs` read from `public/progression.js`, for the snapshot and the parent table. `local.mjs` (local test server) serves the new picture modules.
-- **Companions:** `phoenix.js`, `rabbit.js` (ten stages each), `gestures.js`, `companions.js`, `portraits.js`. Two portraits or X switch between them. The choice is in memory only.
+- **Contract:** `VISUAL_STAGE_CAP` is 20, the base stage stays capped at 10, and catalog rows carry `chapter` 1 or 2. No server module, migration, route or write changed. The only server-side effect is the cap that `world.mjs` and `game-world.mjs` read from `public/progression.js`, for the snapshot and the parent table. `local.mjs` (local test server) serves the new picture modules and the small pictures.
+- **Companions:** `phoenix.js`, `rabbit.js` (ten stages each), `gestures.js`, `companions.js`. Two buttons or X switch between them. The choice is in memory only.
+- **Pictures on the two buttons:** twenty small SVG files in `public/game/faces/`, cut out of the drawings of the homework page by `scripts/game/faces.mjs`. The game names a file when a stage changes and draws nothing.
+- **Button sizes:** every control is a multiple of `--b` in `game.css`, 34 px on phones and 40 px on larger screens. Each takes a touch slightly beside its rim.
 - **Island:** the walkable ellipse grows in depth at math 12, exactly 1.5 times the area. Old coordinates, bridge landings and present rules are unchanged.
 - **Home and garden:** `rooms.js`, `props.js`, `routines.js`, `grove.js`, `trees.js`, `vistas.js`, `effects.js`, and a bridge with two independent halves.
 - **Worksheet pictures:** `worlds-two*.js` around the unchanged first-chapter picture. The fingerprint of stages 0-10 in `game.test.mjs` is untouched and passes.
 
 ### Loading
 
-Medians, the same steps on the same machine, software drawing, Shaked's world. The old stage 10 is `bada7d3`. The table was measured on `2a5104b`. On `53ed836` I repeated the opening with seven runs each: 789 ms before, 611 ms now at stage 10, 753 ms now at stage 20. The machine was slower in that session, the relation is the same.
+Medians, the same steps on the same machine, software drawing, Shaked's world. The old stage 10 is `bada7d3`. The table was measured on `2a5104b`, except the download, which is that of `87e0865`. On `87e0865` I repeated the opening with seven runs each: 754 ms before, 570 ms now at stage 10, 702 ms now at stage 20. The machine was slower in that session, the relation is the same.
 
 | | Stage 10 before | Stage 10 now | Stage 20 now |
 | --- | ---: | ---: | ---: |
@@ -57,52 +63,53 @@ Medians, the same steps on the same machine, software drawing, Shaked's world. T
 | Triangles, own island / both | 92K / 156K | 92K / 142K | 194K / 285K |
 | Time per picture, wide view | 54 ms | 44 ms | 69 ms |
 | Memory kept, one island / both | 11 / 19 MB | 14 / 25 MB | 21 / 40 MB |
-| Download, gzip | 232 KB | 325 KB | 325 KB |
+| Download, gzip | 232 KB | 325 KB | 339 KB |
 
-How: modules, snapshot and shaders are requested together, 15 shader programs are asked for in advance (`primer.js`), moving parts share draw calls (`rig.js`), the other island and its sky are built when the bridge opens, portraits follow after the first pictures, and three.js no longer carries its built-in shader texts.
+How: modules, snapshot and shaders are requested together, 15 shader programs are asked for in advance (`primer.js`), moving parts share draw calls (`rig.js`), the other island and its sky are built when the bridge opens, the companion buttons show ready files, and three.js no longer carries its built-in shader texts.
 
 ### Found while looking at the finished game, and fixed
 
-- The two portraits were drawn but invisible: a style rule meant for the game canvas matched them too. The family suite read the pixels of the canvas and stayed green. It now photographs the buttons as they appear on the screen (`1318fca`).
 - The train of the phoenix and the light of the comet were seen edge-on when she turned right (`619fbdc`) and when she stopped half-turned (`9e7be9b`). The train also covered the dragon during games for two and on visits (`9e7be9b`, `dc332b2`).
+- On phones between 400 and 520 px wide the small map lay on the choices while the bridge was open (`87e0865`).
 
 ### Tests I changed or added, please check these first
 
 - **Changed because the cap is 20 now:** `game.test.mjs`, `progression.test.mjs`, `smoke.test.mjs`, `migrations.test.mjs`. The assertions about unbounded raw totals got more cases, not fewer.
+- **Changed because the buttons are smaller:** the layout scene of `family.mjs` asked for at least 40 x 40 px to look at. It now presses each button 20 px off its middle in four directions, on nine screens instead of eight, wants at least 33 x 33 px to look at, and watches the small map too.
 - **`flicker.test.mjs`** covers all 20 new models. **`platform.test.mjs`:** painted shapes own no material until they are baked, so the release test asks for shapes with a material of their own. New: the list of preloaded modules equals the import graph.
-- **New:** `chapter-two.test.mjs` (mixed subject levels, reachability, presents clear of every new model, private bedroom, bridge halves, byte-identical first-chapter pictures), `companions.test.mjs` (both companions, activities, train and comet from six directions, portraits), `frame.test.mjs` (rigs, draw-call and shader budget).
-- **New browser suites:** `family.mjs` (arrival, switch, a present in flight, unlocks while playing, visits, small screens, reduced motion) and `tour.mjs` (every new thing used in the real page, no writes, no console messages).
-- **Quick pages:** `sparing.mjs` paints only the portraits and the frames that are photographed, because software drawing is slow. Suites that measure paint everything.
+- **New:** `chapter-two.test.mjs` (mixed subject levels, reachability, presents clear of every new model, private bedroom, bridge halves, byte-identical first-chapter pictures), `companions.test.mjs` (both companions, activities, train and comet from six directions, and every picture on a button equal to its drawing), `frame.test.mjs` (rigs, draw-call and shader budget).
+- **New browser suites:** `family.mjs` (arrival, the right picture at each stage, switch, a present in flight, unlocks while playing, visits, small screens, reduced motion) and `tour.mjs` (every new thing used in the real page, no writes, no console messages).
+- **Quick pages:** `sparing.mjs` paints only the frames that are photographed, because software drawing is slow. Suites that measure paint everything.
 
-### Verified results (this container, Node 24.24.0, headless Chromium with software rendering, on `53ed836`)
+### Verified results (this container, Node 24.24.0, headless Chromium with software rendering, on `87e0865`)
 
 - `node scripts/check.mjs`: 124 of 124 tests passed.
 - `node scripts/workerd/d1.mjs`: 6 of 6 passed.
 - All 13 suites of `scripts/game/run-all.mjs` passed: vendor, matrix, preview, browser, family, tour, gallery, offline, activities, gifts, gift-demo, lifecycle, parent-retry. I ran them in two groups side by side, and `lifecycle` alone because it measures.
+- The new checks notice their faults: on a copy, a changed colour in a drawing, a missing picture and the old map position each failed.
 - The preview also opens and plays in a frame without storage and without an origin of its own (phone size, touch).
-- One failure on the way: on `dc332b2` the family suite once found the second portrait empty. The fast test page had left out that one drawing. I could not repeat it, neither in the fast page nor in 12 fully drawn pages under load. `53ed836` closes the gap in the test page.
 - **Not run:** the workflow in `.github/workflows/check.yml`. It starts only for a pull request, and there is none.
 
 ### Not verified, and limitations
 
-- **No real phone.** All numbers compare versions in software drawing. They are not phone numbers.
-- Stage 20 has twice the triangles of the old stage 10 and takes about 1.25 times as long per picture in software drawing. The first download is 94 KB larger.
+- **No real phone.** All numbers compare versions in software drawing. They are not phone numbers. Whether the smaller buttons are comfortable for a child's finger was not tried either.
+- Stage 20 has twice the triangles of the old stage 10 and takes about 1.25 times as long per picture in software drawing. The first download is 107 KB larger.
 - The home grew upwards and not sideways, because the ground beside it may hold presents. Bathroom and private bedroom share the third storey. The laundry basket stands on the washing machine, and one washstand has two bowls (teeth, paws).
-- Accessories, the chosen companion and the framed picture are not remembered after a reload, because no new writes were allowed.
+- Accessories, the chosen companion and the framed picture are not remembered after a reload, because no new writes were allowed. A bow, a hat or a wreath is seen on the companion herself, not in the picture on her button.
 - Production, live links and two real devices at the same time were not touched or tested.
-- The timing race in `parent-retry.mjs` from the last handoff did not show up in the last five runs beside other suites. It was not changed, so it may come back.
+- The timing race in `parent-retry.mjs` from the last handoff did not show up in the last eight runs beside other suites. It was not changed, so it may come back.
 
 ### Requested next actions for Muse
 
 1. Presents: try to cover, move or lose one through unlocks in any order of the three subjects, while switching companions and with a slow or lost reply.
-2. Old stages: compare 0-10 with `e1a28c4` in the picture and in the game, and raw totals above 20.
+2. Old stages: compare 0-10 with `e1a28c4` in the picture and in the game, and raw totals above 20. The buttons are smaller there too, on purpose.
 3. English 16 with math and reading at 0: can the private bedroom be entered and used?
 4. `rig.js` and `primer.js` replace much of how things reach the graphics chip. Look for objects that vanish, stay behind after an unlock, or appear with a delay.
-5. If you have an Android phone: stage 20 with both islands and the bridge open.
+5. If you have an Android phone: stage 20 with both islands and the bridge open, and whether each button is easy to hit.
 
 ### Release gates still pending (carried forward)
 
 - Test on a real Android device, including the new artwork and this chapter.
-- Cloudflare "Workers Builds" passed on `main` (`e1a28c4`) and failed on this branch in all four commits I looked at, the last one included, as it did on earlier branches. The cause is visible only in the owner's Cloudflare dashboard.
+- Cloudflare "Workers Builds" passed on `main` (`e1a28c4`) and failed on every commit of this branch that it built (15 so far, from the first one to `87e0865`), as it did on earlier branches. The cause is visible only in the owner's Cloudflare dashboard.
 - The commit message of `dc8a16d` says that the migration was rehearsed before PR 4 was merged. I did not see that rehearsal myself. This branch has no schema change.
 - No merge or production rollout until the owner approves.
