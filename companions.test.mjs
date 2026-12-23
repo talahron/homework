@@ -12,6 +12,7 @@ import { aside, companion, createSecond, facing, gap, pairs, tend } from './publ
 import { activities } from './public/game/activities.js';
 import { routines } from './public/game/routines.js';
 import { gesture, lasts, signature } from './public/game/gestures.js';
+import { motion, wake } from './public/game/effects.js';
 import { face, names } from './scripts/game/faces.mjs';
 
 const girls = ['advanced', 'beginner'];
@@ -145,6 +146,118 @@ test('her train and her comet are shown to the viewer whichever way she goes, an
         assert(Math.min(...all.map((v) => v.low)) > 0, 'above the ground: ' + note);
       }
     }
+});
+
+test('she takes off, turns round, stops and lands in one movement, without a jump', () => {
+  for (const child of girls)
+    for (const n of [17, 18, 19, 20]) {
+      const pet = createSecond(group(), child, n),
+        point = new T.Vector3();
+      let t = 1,
+        way = 0.08,
+        high = 0,
+        before = null;
+      // Every 40th corner of her, apart from where the game itself moves her.
+      const corners = () => {
+        const all = [],
+          home = new T.Matrix4().makeRotationY(-way).multiply(new T.Matrix4().makeTranslation(0, -high, 0));
+        pet.root.updateMatrixWorld(true);
+        pet.root.traverse((m) => {
+          const at = m.userData.baked && m.geometry.attributes.position;
+          for (let i = 0; at && i < at.count; i += 40) all.push(point.fromBufferAttribute(at, i).applyMatrix4(m.matrixWorld).applyMatrix4(home).toArray());
+        });
+        return all;
+      };
+      for (const [name, goal, pose] of [
+        ['takes off', 0.08, { fly: true }],
+        ['flies right', 0.965, { fly: true, walk: 1 }],
+        ['flies left', -0.965, { fly: true, walk: 1 }],
+        ['stops', -0.4, { fly: true }],
+        ['lands', 0.08, {}],
+        ['takes off again', 0.08, { fly: true }],
+        ['lands on her way', 0.965, { walk: 1 }],
+      ])
+        for (let i = 0; i < 80; i++) {
+          t += 1 / 60;
+          way += (goal - way) * (1 - Math.exp(-9 / 60));
+          high += ((pose.fly ? 1.986 : 0) - high) * (1 - Math.exp(-6.2 / 60));
+          pet.root.rotation.y = way;
+          pet.update(t, { ...pose, altitude: high });
+          const now = corners(),
+            step = before ? Math.max(...now.map((p, k) => Math.hypot(...p.map((v, j) => v - before[k][j])))) : 0;
+          before = now;
+          assert(step < 0.45 * pet.height, [child, n, name, 'after', (i / 60).toFixed(2), 's moves', step.toFixed(2), 'in one frame'].join(' '));
+        }
+    }
+});
+
+test('ribbons of light follow both wing tips and her train without a gap, and fade before they are used again', () => {
+  const camera = new T.OrthographicCamera(-6, 6, 4, -4, 0.1, 400),
+    fly = (seconds, active = true) => {
+      const trail = wake(new T.Scene(), ['#ffc94f', '#ff94b4'], 216, true),
+        places = [0, 1, 2].map(() => new T.Vector3());
+      let born = 0;
+      for (let i = 1; i <= seconds * 60; i++) {
+        const t = 5 + i / 60;
+        places.forEach((p, k) => p.set(4 * Math.sin(t * 2 + k), 2 + Math.cos(t * 7 + k), k - Math.cos(t * 2)));
+        const { array } = trail.mesh.geometry.attributes.born,
+          old = Float32Array.from(array);
+        trail.update(t, () => places, active, 0.14, camera);
+        // Whatever is replaced has been out for as long as it glows.
+        array.forEach((b, j) => {
+          if (b === old[j]) return;
+          born++;
+          assert(old[j] < 0 || t - old[j] > 1.3, 'cut off after ' + (t - old[j]).toFixed(2));
+        });
+      }
+      return { trail, born };
+    };
+  const { trail } = fly(4),
+    { at, position } = trail.mesh.geometry.attributes,
+    row = (a, i) => [a.getX(i), a.getY(i), a.getZ(i)].map((v) => +v.toFixed(4)).join(),
+    starts = new Set(),
+    ends = [];
+  for (let q = 0; q < at.count; q += 4) {
+    if (row(at, q) === row(at, q + 1)) continue;
+    // From where she was to where she is, and broad across the way.
+    assert.equal(row(at, q), row(at, q + 3));
+    assert.equal(row(at, q + 1), row(at, q + 2));
+    const dx = at.getX(q + 1) - at.getX(q),
+      dy = at.getY(q + 1) - at.getY(q),
+      [u, v] = [position.getX(q + 2), position.getY(q + 2)];
+    assert(Math.abs(Math.hypot(u, v) - 1) < 1e-4 && Math.abs(dx * u + dy * v) < 1e-4, 'as broad as it should be');
+    starts.add(row(at, q));
+    ends.push(row(at, q + 1));
+  }
+  assert(ends.length > 120, 'enough of it to be seen: ' + ends.length);
+  assert.equal(ends.filter((e) => !starts.has(e)).length, 3, 'three ribbons, each in one piece');
+  assert.equal(fly(1, false).born, 0, 'none while she stands');
+  // A ring of sparks where she takes off and lands, for a moment only.
+  const calm = wake(new T.Scene(), ['#ffc94f'], 216, true),
+    count = () => calm.mesh.geometry.attributes.born.array.filter((b) => b > 0).length;
+  calm.ring(9, 0, 0.5, 0);
+  for (let t = 9; t < 11; t += 1 / 60) calm.update(t, () => [], false, 0.14, camera);
+  assert(count() > 100 && count() < 4 * 70, 'a ring: ' + count());
+  motion.reduced = true;
+  assert.equal(fly(1).born, 0, 'and none at all with reduced motion');
+  motion.reduced = false;
+});
+
+test('the phoenix sleeps with closed eyes at every age, and opens them again', () => {
+  for (let n = 12; n <= 20; n++) {
+    const pet = createSecond(group(), 'advanced', n),
+      eyes = (pose) => {
+        pet.update(10, pose);
+        const seen = [];
+        pet.head.traverseVisible((m) => m.userData.baked && seen.push(m.uuid));
+        return seen.sort().join();
+      },
+      awake = eyes({}),
+      asleep = eyes({ rest: 'sleep', weight: 1 });
+    assert.notEqual(asleep, awake, 'closed at ' + n);
+    assert.equal(eyes({ rest: 'sit', weight: 1 }), awake, 'open while she sits');
+    assert.equal(eyes({}), awake, 'and open again');
+  }
 });
 
 test('each stage of the newcomers has a signature, and a grown one celebrates again and again', () => {

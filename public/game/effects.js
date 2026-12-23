@@ -436,40 +436,102 @@ void main() {
   p.xy += position.xy * trait.y * (0.55 + 0.45 * (1.0 - u));
   gl_Position = projectionMatrix * p;
 }`;
-// Light left behind in the air by whoever flies or leaps past.
-export function wake(parent, colors, n = 30) {
-  const points = Array.from({ length: n }, (_, i) => ({ c: colors[i % colors.length], row: [(i * 0.618) % 1, 0.2 + 0.16 * ((i * 0.37) % 1), 0, 0] })),
-    geo = quads(points, (p) => p.row),
+// Light left behind in the air by whoever flies or leaps past: sparks, and with
+// `ribbons` also one band of light behind every place she names. A band is made
+// of the same squares as the sparks, only that each one reaches from the place
+// where she was to the place where she is.
+export function wake(parent, colors, n = 30, ribbons = false) {
+  const geo = quads(Array.from({ length: n }, () => ({})), () => [0, 0, 0, 0]),
     born = new T.BufferAttribute(new Float32Array(n * 4).fill(-99), 1),
-    at = geo.attributes.at,
+    { position, at, trait, tone } = geo.attributes,
+    gold = [rgb('#ffdc6e'), rgb('#ffdc6e'), rgb('#ffb978')],
+    paints = colors.map((c) => rgb(c)),
     uniforms = { now: { value: 0 } };
   geo.setAttribute('born', born);
   const mesh = new T.Mesh(
     geo,
-    new T.ShaderMaterial({ uniforms, vertexShader: wakeVertex, fragmentShader: cometFragment, transparent: true, depthWrite: false }),
+    // A band turns over in a curve, so both of its faces are drawn (side 2).
+    new T.ShaderMaterial({ uniforms, vertexShader: wakeVertex, fragmentShader: cometFragment, transparent: true, depthWrite: false, side: 2 }),
   );
   mesh.frustumCulled = false;
   mesh.renderOrder = 3;
   parent.add(mesh);
   let next = 0,
-    last = -9;
+    count = 0,
+    last = -9,
+    spark = -9,
+    wave = null;
+  const before = [],
+    corner = (k, x, y, z, u, v, t, seed, size, c) => {
+      const i = next * 4 + k;
+      tone.setXYZ(i, ...c);
+      position.setXY(i, u, v);
+      at.setXYZ(i, x, y, z);
+      trait.setXY(i, seed, size);
+      born.setX(i, t);
+    },
+    turn = () => {
+      next = (next + 1) % n;
+    };
+  function drop(t, x, y, z, size = 1) {
+    const seed = (count * 0.618) % 1,
+      s = (0.2 + 0.16 * ((count * 0.37) % 1)) * size,
+      c = paints[count % paints.length];
+    corner(0, x, y, z, -1, -1, t, seed, s, c);
+    corner(1, x, y, z, 1, -1, t, seed, s, c);
+    corner(2, x, y, z, 1, 1, t, seed, s, c);
+    corner(3, x, y, z, -1, 1, t, seed, s, c);
+    count++;
+    turn();
+  }
+  // From where she was to where she is, always broad on the screen.
+  function band(t, k, { x, y, z }, camera, size) {
+    const was = before[k],
+      e = camera.matrixWorld.elements,
+      here = { x, y, z, u: 0, v: 0, t };
+    before[k] = here;
+    if (!was || t - was.t > 0.2) return;
+    const [dx, dy, dz] = [x - was.x, y - was.y, z - was.z],
+      a = e[0] * dx + e[1] * dy + e[2] * dz,
+      b = e[4] * dx + e[5] * dy + e[6] * dz,
+      long = Math.hypot(a, b);
+    if (long < 0.001) Object.assign(here, { u: was.u, v: was.v });
+    else Object.assign(here, { u: -b / long, v: a / long });
+    if (here.u * was.u + here.v * was.v < 0) Object.assign(here, { u: -here.u, v: -here.v });
+    corner(0, was.x, was.y, was.z, -was.u, -was.v, was.t, 0.2 * k, size, gold[k]);
+    corner(1, x, y, z, -here.u, -here.v, t, 0.2 * k, size, gold[k]);
+    corner(2, x, y, z, here.u, here.v, t, 0.2 * k, size, gold[k]);
+    corner(3, was.x, was.y, was.z, was.u, was.v, was.t, 0.2 * k, size, gold[k]);
+    turn();
+  }
   return {
     mesh,
-    update(t, x, y, z, active) {
+    // A ring of light that runs over the grass.
+    ring(t, x, y, z) {
+      wave = { t, x, y, z };
+    },
+    // `places` tells where light is left behind, and `loose` how far around.
+    update(t, places, active, loose = 0.4, camera) {
       uniforms.now.value = t;
       mesh.visible = t - last < 1.6;
-      if (!active || motion.reduced || t - last < 0.05) return;
+      const age = wave ? t - wave.t : 9;
+      if (motion.reduced || t - last < (ribbons ? 0.03 : 0.05) || !(active || age < 0.4)) return;
       last = t;
-      for (let k = 0; k < 4; k++) {
-        const j = (next * 4 + k) * 3,
-          a = next * 2.4;
-        at.array[j] = x + 0.4 * Math.cos(a);
-        at.array[j + 1] = y + 0.35 * Math.sin(a * 1.7);
-        at.array[j + 2] = z - 0.3 + 0.2 * Math.sin(a);
-        born.array[next * 4 + k] = t;
-      }
-      at.needsUpdate = born.needsUpdate = true;
-      next = (next + 1) % n;
+      const sparks = !ribbons || t - spark > 0.09;
+      if (sparks) spark = t;
+      if (active)
+        places().forEach((p, k) => {
+          if (ribbons) band(t, k, p, camera, k < 2 ? 0.24 : 0.4);
+          if (!sparks) return;
+          const a = count * 2.4;
+          drop(t, p.x + loose * Math.cos(a), p.y + 0.875 * loose * Math.sin(a * 1.7), p.z - 0.75 * loose + 0.5 * loose * Math.sin(a), ribbons ? 0.8 : 1);
+        });
+      if (age < 0.4 && sparks)
+        for (let i = 0, r = 0.5 + 5 * age; i < 11; i++) {
+          const a = i * 0.571 + age * 9;
+          drop(t, wave.x + r * Math.cos(a), wave.y + 0.12 * Math.sin(a * 3), wave.z + 0.75 * r * Math.sin(a), 0.85);
+        }
+      position.needsUpdate = at.needsUpdate = trait.needsUpdate = tone.needsUpdate = born.needsUpdate = true;
     },
   };
 }

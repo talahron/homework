@@ -90,6 +90,7 @@ export function createGame(sendGift, picture = (name) => './faces/' + name + '.s
     load = null,
     carry,
     trail,
+    winged = false,
     facing = 1,
     // How many frames were shown.
     shown = 0,
@@ -233,6 +234,7 @@ export function createGame(sendGift, picture = (name) => './faces/' + name + '.s
     crew = [companion(pet, 0, 0)];
     lead = 0;
     load = trail = used = null;
+    winged = false;
     facing = 1;
     carry = tray(scene, data.player === 'beginner');
     meet(data.islands[data.player].math);
@@ -1087,8 +1089,13 @@ export function createGame(sendGift, picture = (name) => './faces/' + name + '.s
     activities.render(pose, { inside });
     carry(load, pet, (inside ? 1 : 1 / 0.536) * pet.reach, reduced ? 0 : Math.sin(t * 5) * mag);
     // Those with their own light leave some of it behind in the air.
-    if (pet.leap && !pet.egg && pet.stage >= 13 && (fly || altitude > 0.2 || hop > 0.2)) trail ??= wake(scene, pet.kind === 'phoenix' ? ['#ffc94f', '#ff9f6a', '#ffe58a', '#ff94b4'] : ['#cfe6ff', '#b9a6ff', '#fff3c4', '#ffb8ec']);
-    trail?.update(t, p.x, y + altitude + hop + pet.height * 0.4, p.z, pet.leap && !inside && (altitude > 0.5 ? mag > 0.1 || fly : hop > 0.25));
+    if (pet.leap && !pet.egg && pet.stage >= 13 && (fly || altitude > 0.2 || hop > 0.2)) trail ??= wake(scene, pet.kind === 'phoenix' ? ['#ffc94f', '#ff9f6a', '#ffe58a', '#ff94b4'] : ['#cfe6ff', '#b9a6ff', '#fff3c4', '#ffb8ec'], pet.lights ? 216 : 30, !!pet.lights);
+    // Light runs over the grass where the phoenix takes off and where she lands.
+    if (pet.lights && winged !== (fly || altitude > 0.3)) {
+      winged = !winged;
+      trail?.ring(t, p.x, y + 0.5, p.z);
+    }
+    trail?.update(t, pet.lights ?? (() => [{ x: p.x, y: y + altitude + hop + pet.height * 0.4, z: p.z }]), pet.leap && !inside && (altitude > 0.5 ? mag > 0.1 || fly : hop > 0.25), pet.lights ? 0.14 : 0.4, camera);
     accompany(dt);
     for (const guest of residents) {
       const spot = guest.spot,

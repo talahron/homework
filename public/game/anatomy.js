@@ -1,5 +1,5 @@
 import * as T from './three.js';
-import { blend, clamp, group, lathe, leaf, lit, solid, sweep, tau, vec } from './shape.js';
+import { blend, clamp, group, lathe, lit, rgb, solid, sweep, tau, vec } from './shape.js';
 
 // What every companion's face and coat are made with, whatever its species.
 export const sides = [-1, 1],
@@ -157,12 +157,28 @@ export function smiles(head, find, { x, y, w, h, turn = 0.5, lash }) {
   g.visible = false;
   return g;
 }
+// Closed in sleep: two soft arcs, with lashes that lie on the cheeks.
+export function dreams(head, find, { x, y, w, h, turn = 0.5, tilt = 0, line = 1, lash }) {
+  const g = group(head, 0, 0, 0, true);
+  for (const d of sides) {
+    const low = (u) => 0.02 - 0.46 * (1 - u * u),
+      on = (u, v, lift = 0.012) => {
+        const { point, normal } = find([d * (x + u * w * Math.cos(turn)), y + h * v + u * w * tilt * 0.4, 1.4], [0, 0, -1]) ?? { point: [d * x, y, 0.3], normal: vec(0, 0, 1) };
+        return [point[0] + normal.x * lift, point[1] + normal.y * lift, point[2] + normal.z * lift];
+      };
+    sweep(g, lit(lash, 0.9), [-1, -0.55, 0, 0.55, 1].map((u) => on(u, low(u))), [0.003, 0.014, 0.02, 0.018, 0.005].map((r) => r * line), 6, 4);
+    for (const u of [0.24, 0.6, 0.94]) sweep(g, lit(lash, 0.9), [on(u, low(u)), on(u + 0.2, low(u) - 0.4, 0.03)], [0.013 * line, 0.001], 5, 2);
+  }
+  g.visible = false;
+  return g;
+}
 // A long soft plume: a ribbon that follows a curve, with a raised quill and
 // a width of its own at every step. Seen from both sides.
-export function plume(g, c, points, width, { face = [0, 0, 1], steps = 14, cup = 0.16 } = {}) {
+export function plume(g, c, points, width, { face = [0, 0, 1], steps = 14, cup = 0.16, single = false } = {}) {
   const path = new T.CatmullRomCurve3(points.map((q) => vec(...q))).getPoints(steps),
     count = (steps + 1) * 3,
-    pos = new Float32Array(count * 6),
+    faces = single ? 1 : 2,
+    pos = new Float32Array(count * 3 * faces),
     index = [],
     f = vec(...face),
     t = vec(0, 0, 0),
@@ -175,41 +191,80 @@ export function plume(g, c, points, width, { face = [0, 0, 1], steps = 14, cup =
     const w = width(i / steps);
     for (let k = 0; k < 3; k++) {
       const rib = k === 1 ? cup * w : 0;
-      for (const back of [0, count * 3]) {
-        const at = back + (i * 3 + k) * 3;
+      for (let back = 0; back < faces; back++) {
+        const at = (back * count + i * 3 + k) * 3;
         pos[at] = path[i].x + s.x * (k - 1) * w + n.x * rib;
         pos[at + 1] = path[i].y + s.y * (k - 1) * w + n.y * rib;
         pos[at + 2] = path[i].z + s.z * (k - 1) * w + n.z * rib;
       }
     }
     if (i < steps)
-      for (let k = i * 3; k < i * 3 + 2; k++)
-        index.push(k, k + 1, k + 3, k + 1, k + 4, k + 3, count + k, count + k + 3, count + k + 1, count + k + 1, count + k + 3, count + k + 4);
+      for (let k = i * 3; k < i * 3 + 2; k++) {
+        index.push(k, k + 1, k + 3, k + 1, k + 4, k + 3);
+        if (!single) index.push(count + k, count + k + 3, count + k + 1, count + k + 1, count + k + 3, count + k + 4);
+      }
   }
   const geo = new T.BufferGeometry();
   geo.setAttribute('position', new T.BufferAttribute(pos, 3));
   geo.setIndex(index);
   geo.computeVertexNormals();
-  geo.userData.along = Array.from({ length: count * 2 }, (_, i) => Math.floor((i % count) / 3) / steps);
+  geo.userData.along = Array.from({ length: count * faces }, (_, i) => Math.floor((i % count) / 3) / steps);
   return solid(g, geo, c);
 }
-// A hand of feathers that really opens. Every quill keeps its own leaf, lies
-// between a folded place and a spread one, and turns about its own root.
-// `quills` are { l, w, c, z, open: [x, y, angle], fold: [x, y, angle], late }.
+// One broad feather with a rounded end, painted point by point: deep where the
+// next row covers it, pale along the rim, and curved back like a sickle. It lies
+// in the plane of its wing, with its root at the origin and its tip along +x.
+// `dye` gives the colour along the quill, `rim` the colour of the edge. The
+// feather is tilted like a roof tile, so that its neighbours never cut into it.
+const outline = {
+  long: [[0, 0.3], [0.16, 0.62], [0.38, 0.9], [0.6, 1], [0.78, 0.94], [0.9, 0.7], [0.97, 0.4], [1, 0.05]],
+  short: [[0, 0.42], [0.3, 0.9], [0.62, 1], [0.86, 0.74], [1, 0.12]],
+  round: [[0, 0.12], [0.1, 0.55], [0.32, 0.92], [0.6, 1], [0.86, 0.72], [1, 0.12]],
+};
+function vane(g, { l, w, z, c, bow = 0.035, faces = [1, -1], round }, d) {
+  const rows = outline[round ? 'round' : l > 0.65 ? 'long' : 'short'],
+    pos = [],
+    tones = [],
+    index = [],
+    along = [];
+  for (const face of faces) {
+    const at = pos.length / 3,
+      out = faces.length > 1 ? 1 : face;
+    rows.forEach(([f, half], i) => {
+      const y = l * bow * 4 * f * (1 - f),
+        deep = rgb(c.dye(f)),
+        rim = blend(deep, c.rim, (c.edge ?? 0.45) * (0.3 + 0.7 * f));
+      for (const e of [-1, 0, 1]) {
+        // The vane behind the quill is the wider one.
+        pos.push(l * f, y + w * half * (e < 0 ? -1.12 : e * 0.88), d * (z + out * w * half * (e ? -0.13 * e : 0.05)));
+        tones.push(...(e ? rim : deep));
+        along.push(f);
+      }
+      if (i)
+        for (const k of [0, 1]) {
+          const a = at + (i - 1) * 3 + k;
+          index.push(...(face * d > 0 ? [a, a + 3, a + 1, a + 1, a + 3, a + 4] : [a, a + 1, a + 3, a + 1, a + 4, a + 3]));
+        }
+    });
+  }
+  const geo = new T.BufferGeometry();
+  geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
+  geo.setIndex(index);
+  geo.computeVertexNormals();
+  Object.assign(geo.userData, { tones, along });
+  return solid(g, geo, { c: '#ffffff', plain: true, glow: c.glow ?? 0, shine: c.shine ?? 0 });
+}
+// A hand of feathers that really opens. Every quill lies between a folded place
+// and a spread one and turns about its own root.
+// `quills` are { l, w, c, z, open: [x, y, angle], fold: [x, y, angle, z], late }.
 export function fan(parent, quills, d) {
   const g = group(parent, 0, 0, 0, true);
   // Its points move nearly all the time, so it is always drawn by itself.
   g.userData.loose = true;
-  for (const q of quills) {
-    const made = leaf(g, q.c, [0, 0, q.z * d], [q.l, q.l * (q.lift ?? 0.05), q.z * d], q.w, {
-      steps: q.steps ?? 5,
-      shape: q.shape ?? 1.7,
-      cup: 0.12,
-      bow: [0, q.l * (q.bow ?? 0.035), 0],
-    });
-    q.count = made.geometry.attributes.position.count;
-  }
-  // Call once after baking; returns pose(open 0–1, curl, sweep).
+  for (const q of quills) q.count = vane(g, q, d).geometry.attributes.position.count;
+  // Call once after baking; returns pose(open 0–1, curl, sweep, flex). `curl`
+  // bends the tips to the front and `flex` upwards, so that they can trail
+  // behind the beat of the wing.
   return () => {
     const { position, normal } = g.children.find((m) => m.userData.baked).geometry.attributes,
       from = position.array.slice(),
@@ -217,8 +272,8 @@ export function fan(parent, quills, d) {
       p = position.array,
       n = normal.array;
     let was = '';
-    return (open, curl = 0, back = 0) => {
-      const key = [open, curl, back].map((v) => v.toFixed(3)).join();
+    return (open, curl = 0, back = 0, flex = 0) => {
+      const key = [open, curl, back, flex].map((v) => v.toFixed(3)).join();
       if (key === was) return;
       was = key;
       let i = 0;
@@ -228,17 +283,24 @@ export function fan(parent, quills, d) {
           a = q.fold[2] + (q.open[2] - q.fold[2]) * k - back * k,
           bx = q.fold[0] + (q.open[0] - q.fold[0]) * k,
           by = q.fold[1] + (q.open[1] - q.fold[1]) * k,
+          mid = d * q.z,
+          bz = mid + d * ((q.fold[3] ?? q.z) - q.z) * (1 - k),
           c = Math.cos(a),
           s = Math.sin(a);
         for (const end = i + q.count; i < end; i++) {
           const x0 = from[i * 3],
             y0 = from[i * 3 + 1],
-            px = bx + x0 * c - y0 * s;
+            px = bx + x0 * c - y0 * s,
+            nx = turn[i * 4],
+            ny = turn[i * 4 + 1],
+            nz = turn[i * 4 + 2];
           p[i * 3] = px;
-          p[i * 3 + 1] = by + x0 * s + y0 * c;
-          p[i * 3 + 2] = from[i * 3 + 2] + d * curl * px * px;
-          n[i * 4] = turn[i * 4] * c - turn[i * 4 + 1] * s;
-          n[i * 4 + 1] = turn[i * 4] * s + turn[i * 4 + 1] * c;
+          p[i * 3 + 1] = by + x0 * s + y0 * c + flex * px * px;
+          // Folded, the feathers lie flat on each other, one layer above the next.
+          p[i * 3 + 2] = bz + (from[i * 3 + 2] - mid) * k + d * curl * px * px;
+          n[i * 4] = 0.8 * (nx * c - ny * s - 2 * d * curl * px * nz);
+          n[i * 4 + 1] = 0.8 * (nx * s + ny * c);
+          n[i * 4 + 2] = 0.8 * nz;
         }
       }
       position.needsUpdate = normal.needsUpdate = true;
@@ -249,12 +311,15 @@ export function fan(parent, quills, d) {
 // anatomy: `spread` opens wings, feathers or long ears, `raise` lifts a paw or
 // a wing tip (`hand` says which: 1 right, -1 left), `joy` closes the eyes.
 export const calm = { hand: 1, nod: 0, look: 0, tilt: 0, lean: 0, roll: 0, turn: 0, spread: 0, flutter: 0, raise: 0, both: 0, squash: 0, lift: 0, wag: 0, joy: 0, shine: 0 };
-// The lids: a quick blink now and then, closed in sleep, smiling in joy.
-export function lids(blink, happy, t, sleep, joy, offset = 1.31) {
-  const smile = joy > 0.5 && sleep < 0.5;
+// The lids: a quick blink now and then, closed in sleep, smiling in joy. With
+// `dream` the sleeping eyes have a drawing of their own.
+export function lids(blink, happy, t, sleep, joy, offset = 1.31, dream) {
+  const smile = joy > 0.5 && sleep < 0.5,
+    away = !!dream && sleep > 0.6;
   if (happy) happy.visible = smile;
+  if (dream) dream.visible = away;
   for (const e of blink) {
-    e.visible = !smile;
+    e.visible = !smile && !away;
     e.scale.y = (t + offset) % 4.1 < 0.098 ? 0.09 : 1 - 0.942 * sleep;
   }
 }
