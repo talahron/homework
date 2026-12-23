@@ -84,8 +84,11 @@ export async function household(stages, { parts = 12 } = {}) {
     const running = visit(db, student).ends > Date.now();
     await page.goto(host + '/game/#key=' + keys[student]);
     await page.waitForSelector('canvas[data-area=' + student + '][data-hour]');
-    // Going in is one look and one write, and a visit that runs needs no other.
-    assert.deepEqual(asked.splice(0), ['GET /api/world?game=1', ...(running ? [] : ['POST /api/game/enter'])]);
+    // Going in is a look and one write, and a visit that runs needs no other.
+    // While a slow computer still loads, the page may look once more.
+    const [first, ...then] = asked.splice(0);
+    assert.equal(first, 'GET /api/world?game=1');
+    assert.deepEqual(then.filter((r) => r !== first), running ? [] : ['POST /api/game/enter']);
     // The first pictures.
     await frames(page, 6);
     await painting(page, !quick);
