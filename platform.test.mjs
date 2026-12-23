@@ -52,6 +52,16 @@ test('static assets carry a restrictive policy; the local server mirrors product
   assert.equal(query.status, 401);
 });
 
+test('a preview of a branch gets its own database, never the one with the real homework', () => {
+  const config = JSON.parse(readFileSync('./wrangler.jsonc', 'utf8')),
+    [real, ...others] = config.d1_databases,
+    previews = config.previews.d1_databases;
+  assert.deepEqual([others.length, real.binding, real.database_name], [0, 'DB', 'homework-demo']);
+  assert.deepEqual(previews.map((d) => [d.binding, d.database_name]), [['DB', 'homework-preview']]);
+  assert.match(previews[0].database_id, /^[0-9a-f-]{36}$/);
+  assert.notEqual(previews[0].database_id, real.database_id);
+});
+
 test('no public asset contains a link digest; pages load no inline or external script', () => {
   const digests = Object.keys(access);
   const walk = (dir) =>

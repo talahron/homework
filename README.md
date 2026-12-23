@@ -49,6 +49,10 @@ Before merging a schema change, rehearse it on a local export:
 `node scripts/rehearse-migration.mjs backup.sql` (see
 [rollout](docs/architecture-improvements.md#rollout-and-rollback)). Old demo rows are not read by the production dashboard.
 
+Every other branch gets a preview (`npx wrangler preview`) with a database of its
+own, `homework-preview`, which starts empty. Anyone with the address can open a
+preview, so only synthetic data belongs there.
+
 ## Daily practice settings
 In the parent dashboard, open the settings for either track. Choose 1–20
 exercises, one level, and at least one topic. The count cannot be lower than
