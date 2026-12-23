@@ -7,7 +7,7 @@ import * as T from './public/game/three.js';
 import { group, release } from './public/game/shape.js';
 import { buildIsland } from './public/game/island.js';
 import { createCreature } from './public/game/creature.js';
-import { aside, companion, createSecond, gap, pairs, tend } from './public/game/companions.js';
+import { aside, companion, createSecond, facing, gap, pairs, tend } from './public/game/companions.js';
 import { activities } from './public/game/activities.js';
 import { routines } from './public/game/routines.js';
 import { gesture, lasts, signature } from './public/game/gestures.js';
@@ -70,9 +70,11 @@ test('the phoenix opens her wings to fly, and the ears of the rabbit come down t
     let wide = 0,
       high = 0;
     const v = new T.Vector3();
-    // Her long ears grow on her head; the wide comet tail is not a wing.
+    // Her long ears grow on her head; a wide train or comet is not a wing.
+    const behind = new Set();
+    pet.train.traverse((m) => behind.add(m));
     (pet.kind === 'rabbit' ? pet.head : pet.root).traverse((m) => {
-      if (!m.userData.baked) return;
+      if (!m.userData.baked || behind.has(m)) return;
       const at = m.geometry.attributes.position;
       for (let i = 0; i < at.count; i++) {
         v.fromBufferAttribute(at, i).applyMatrix4(m.matrixWorld);
@@ -132,11 +134,13 @@ test('her train and her comet are shown to the viewer whichever way she goes, an
       const pet = createSecond(group(), child, n);
       for (const [name, pose] of Object.entries({ stands: {}, walks: { walk: 1 }, flies: n < 17 ? null : { fly: true, altitude: 2 } })) {
         if (!pose) continue;
-        const [left, right] = [-0.965, 0.965].map((way) => view(pet, way, pose)),
-          note = [child, n, name, JSON.stringify([left, right])].join(' ');
-        assert(Math.min(left.seen, right.seen) > 0.7 * Math.max(left.seen, right.seen), 'as fine from both sides: ' + note);
-        assert(left.side > 0 && right.side < 0, 'it follows behind her: ' + note);
-        assert(Math.min(left.low, right.low) > 0, 'above the ground: ' + note);
+        // From one side to the other, and also halfway, where she stands after
+        // a walk that was not straight to the side.
+        const all = [-0.965, -0.5, 0, 0.4, 0.7, 0.965].map((way) => view(pet, way, pose)),
+          note = [child, n, name, JSON.stringify(all)].join(' ');
+        assert(Math.min(...all.map((v) => v.seen)) > 0.65 * Math.max(...all.map((v) => v.seen)), 'as fine from every side: ' + note);
+        assert(all[0].side > 0 && all.at(-1).side < 0, 'it follows behind her: ' + note);
+        assert(Math.min(...all.map((v) => v.low)) > 0, 'above the ground: ' + note);
       }
     }
 });
@@ -275,4 +279,37 @@ test('the friend who is not led lands, rests, makes room and never drifts away',
       const other = companion(createSecond(group(), child, 20), 0, 0);
       for (const name of pairs) for (const inside of [true, false]) assert(gap(name, who, other, inside) > (inside ? 0.9 : 1.8));
     }
+});
+
+test('she turns to a friend on the side of her train, and the train goes to the free side', () => {
+  for (const child of girls)
+    for (const pet of [createSecond(group(), child, 20), createCreature(group(), child, all(20))]) {
+      const who = companion(pet, 0, 0),
+        looks = (x, z = 0) => {
+          for (let t = 0; t < 3; t += 0.05) tend(who, { t, dt: 0.05, base: 0, inside: false, lead: { p: { x, z } }, close: false, reduced: false });
+          return +who.angle.toFixed(2);
+        };
+      assert.deepEqual([looks(4), looks(-4), looks(3, 2), looks(9)], pet.train ? [facing, 0.08, facing, 0.08] : [0.08, 0.08, 0.08, 0.08], child + ' ' + pet.kind);
+      who.rest = { kind: 'sleep', spot: {}, raise: 0 };
+      assert.equal(looks(4), 0.08, 'nobody turns over in bed for it');
+    }
+});
+
+test('a portrait is taken with open eyes, and nothing of it stays behind', () => {
+  const pose = (pet) => {
+    const all = [];
+    pet.root.traverse((o) => all.push([o.visible, o.scale.y]));
+    return all;
+  };
+  for (const child of girls)
+    for (const pet of [createCreature(group(), child, all(20)), ...[11, 12, 20].map((n) => createSecond(group(), child, n))])
+      for (const [name, state] of Object.entries({ asleep: { rest: 'sleep' }, laughing: { act: gesture('celebrate', 0.5) } })) {
+        for (let t = 1; t < 3; t += 0.05) pet.update(t, state);
+        const before = pose(pet),
+          back = pet.wake(),
+          woken = pose(pet);
+        assert(woken.filter(([seen, y], i) => seen && y === 1 && (!before[i][0] || before[i][1] < 0.5)).length === (pet.egg ? 0 : 2), [child, pet.kind, name].join(' '));
+        back();
+        assert.deepEqual(pose(pet), before);
+      }
 });

@@ -15,11 +15,11 @@ adapted. What appears at each stage, with its action, is listed in the generated
 
 - `phoenix.js` and `rabbit.js` each build ten stages: egg (11), hatchling (12–14), juvenile (15–16), young adult (17–19) and mature (20). Proportions change between these groups, and every stage also adds feathers, fur, markings or light of its own. Both expose the interface of `creature.js`.
 - The rabbit has no wings. Her two ears are the wings: soft ears on the ground, and see-through sails with visible ribs when she glides.
-- `companions.js` runs the two friends of one girl. The two portraits (from math 12), or X on a keyboard, hand the controls and the camera to the other one. Whoever is left behind lands, rests, looks around and joins in when asked. The choice lives in memory only.
+- `companions.js` runs the two friends of one girl. The two portraits (from math 12), or X on a keyboard, hand the controls and the camera to the other one. Whoever is left behind lands, rests, looks around and joins in when asked. The choice lives in memory only. `portraits.js` takes the pictures from the real models, with eyes open and in a calm moment, and again after she has grown or dressed up.
 - A present belongs to the girl and not to a companion. Switching never sends, cancels or repeats a request.
 - The egg cannot be played. It stands on ground that was always reserved, glows, and rocks when somebody comes near or touches it.
 - `gestures.js` describes every performance once, in body-neutral channels (head, lean, lift, turn, reach, squash). Each companion maps them to her own anatomy (`calm` in `anatomy.js`), eggs included.
-- Her tail feathers and the light of the comet are flat, so `balance` in `anatomy.js` lets them swing across behind her when she turns round. Both faces are drawn, and `companions.test.mjs` measures that the camera sees as much of them whichever way she goes and that they never sink into the grass.
+- Her tail feathers and the light of the comet are flat, so `balance` and `trailing` in `anatomy.js` let them swing across behind her when she turns round, and keep them open to the viewer in between. Both faces are drawn, and `companions.test.mjs` measures from six directions how much of them the camera sees and that they never sink into the grass. Beside a friend on that side she turns to her, so her train hides nobody.
 
 ## Island
 

@@ -1,5 +1,5 @@
 import * as T from './three.js';
-import { almond, balance, calm, coat, gold, lids, other, ovum, plume, sides, skin, smiles } from './anatomy.js';
+import { almond, awake, balance, calm, coat, gold, lids, ovum, plume, sides, skin, smiles, trailing } from './anatomy.js';
 import { rig } from './rig.js';
 import { batch, blend, clamp, diamond, group, halo, leaf, lit, oval, paint, pi, relief, ring, sculpt, shadow, spark, sweep, tau, thin, vec } from './shape.js';
 
@@ -598,9 +598,10 @@ export function createRabbit(parent, stage) {
       head.rotation.set((isKit ? -0.2 : -0.16) + 0.035 * Math.sin(t * 1.4) + sleep * 0.3 + act.nod * (neck ? 0.7 : 1) + sip * 0.3 - (neck ? 0.14 * now.air : 0), facing * (1 - sleep) + 0.1 * Math.sin(t * 0.57) * (1 - walk) + act.look * 0.65, 0.05 * Math.sin(t * 0.83) + act.tilt + sleep * 0.12);
       // The star wags; its light streams away from the way she moves.
       for (const [g, x] of aside) g.position.x = x * (1 - 2 * now.across);
-      tail.rotation.set(0, other((isKit ? 0.3 : 0.75) - now.yaw * 0.2, now.across), 0.1 * Math.sin(t * 2.1) + act.wag * 0.5 * Math.sin(t * 9));
+      const way = root.rotation.y * root.scale.x + now.yaw;
+      tail.rotation.set(0, trailing((isKit ? 0.3 : 0.75) - now.yaw * 0.2, way, now.across), 0.1 * Math.sin(t * 2.1) + act.wag * 0.5 * Math.sin(t * 9));
       // While she rocks from bound to bound, the light behind her stays level.
-      trail.rotation.set(0.67 * now.across, other(isKit ? 0.4 : 0.62 - now.yaw * 0.3 + 0.35 * now.air, now.across), wear.trail * (0.024 + 0.024 * walk) * (1 - now.air) + 0.05 * Math.sin(t * 1.4) - 0.28 * now.air + 0.13 * push);
+      trail.rotation.set(0.67 * now.across, trailing(isKit ? 0.4 : 0.62 - now.yaw * 0.3 + 0.35 * now.air, way, now.across), wear.trail * (0.024 + 0.024 * walk) * (1 - now.air) + 0.05 * Math.sin(t * 1.4) - 0.28 * now.air + 0.13 * push);
       trail.scale.setScalar((inside ? 0.7 : 1) * (1 + 0.25 * now.air + 0.12 * walk + 0.2 * act.shine) * (1 - 0.35 * sleep));
       for (const { leg, d } of legs) leg.rotation.x = (isKit ? 0.5 : 0.75) * Math.max(0, push) + 0.95 * now.air + 0.55 * lift + d * 0.05 * now.air * beat;
       for (const { arm, d } of arms) {
@@ -631,6 +632,7 @@ export function createRabbit(parent, stage) {
   return {
     root,
     update,
+    wake: () => awake(blink, happy),
     mouth,
     head: head ?? body,
     train: trail,

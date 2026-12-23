@@ -4,7 +4,7 @@ import { children, other } from './catalog.js';
 import { buildIsland, buildSky } from './island.js';
 import { buildBridge } from './bridge.js';
 import { activities as createActivities, choice, samePlace } from './activities.js';
-import { aside, callNames, companion, createSecond, eggSpot, friendSpot, gap, hatched, hostess, pairs, tend, visitors, waiting, wear } from './companions.js';
+import { aside, callNames, companion, createSecond, eggSpot, facing, friendSpot, gap, hatched, hostess, pairs, tend, visitors, waiting, wear } from './companions.js';
 import { motion, wake } from './effects.js';
 import { ease as smooth, signature } from './gestures.js';
 import { portraits } from './portraits.js';
@@ -343,6 +343,15 @@ export function createGame(sendGift) {
     }
     picture(crew[i].pet, face, data.player === 'beginner' ? '#4a3f96' : '#5f86c4');
   }
+  // One picture in a frame. Somebody who is just turning round or waving is
+  // taken once she has finished, unless her button is still empty.
+  function snapshot() {
+    const busy = (i) => !!crew[i].gesture,
+      i = unseen.find((i) => !busy(i) || !$('pet' + i).firstElementChild);
+    if (i === undefined) return;
+    portrait(i);
+    if (!busy(i)) unseen = unseen.filter((k) => k !== i);
+  }
   const playable = () => crew.length > 1 && !crew[1].pet.egg;
   const shapes = {};
   function grounds() {
@@ -569,6 +578,7 @@ export function createGame(sendGift) {
       },
     });
     other.gesture = { name, start: t + (two || reduced ? 0 : 0.3), side: -d };
+    meeting.show = activities.running;
     engaged = area;
   }
   // Her own small show, on a tap on her portrait or on herself.
@@ -1077,7 +1087,8 @@ export function createGame(sendGift) {
     const y = level(p, land, inside, crossingNow) + elevation;
     pose = activities.pose(t);
     const active = activities.current(t);
-    if (active) angle = mix(angle, 0.08, 1 - Math.exp(-dt * 8));
+    // The newer friend is on the left of a pair, and turns to the other one.
+    if (active) angle = mix(angle, lead && activities.running === meeting.show ? facing : 0.08, 1 - Math.exp(-dt * 8));
     // On a swing, in a tub or in a boat she is where the seat is.
     const seat = pose.seat,
       k = seat?.k ?? 0;
@@ -1221,7 +1232,7 @@ export function createGame(sendGift) {
     update(dt);
     if (faded && !activities.current(t)) faces();
     // Not in the very first frames, and never in the middle of an activity.
-    if (++shown > 2 && unseen.length && !activities.current(t)) portrait(unseen.shift());
+    if (++shown > 2 && !activities.current(t)) snapshot();
     // Quiet moments to get ready for what may come.
     if (shown === 30) prime('family');
     if (shown === 45) prime('play');

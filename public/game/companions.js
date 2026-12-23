@@ -47,6 +47,9 @@ export function wear(who, kind, space) {
   return true;
 }
 
+// How far a newer friend turns towards the first one beside her.
+export const facing = 0.5;
+
 // The places on an island where somebody can be met: the second egg at home,
 // and both companions of the sister.
 export function eggSpot() {
@@ -115,7 +118,14 @@ export function tend(who, { t, dt, base, inside, slope = 0, lead, close, reduced
       walk = who.goal.quiet ? 0.35 : 1;
       if (!who.goal.quiet) who.angle = glide(who.angle, clamp(dx / d, -1, 1) * 0.965, 9);
     }
-  } else who.angle = glide(who.angle, 0.08, 5);
+  } else {
+    // A friend on the side of her train: she turns to her, and the train swings
+    // over to where it is free and hides nobody.
+    const dx = lead.p.x - p.x,
+      near = Math.hypot(dx, lead.p.z - p.z) < (who.turned ? 6.5 : 5.5);
+    who.turned = !!pet.train && !who.rest && near && dx > (who.turned ? 0.3 : 0.8);
+    who.angle = glide(who.angle, who.turned ? facing : 0.08, 5);
+  }
   if (who.rest) who.was = who.rest;
   who.settled = reduced ? Number(!!who.rest) : glide(who.settled, who.rest ? 1 : 0, 6);
   if (who.settled < 0.004) who.settled = 0;

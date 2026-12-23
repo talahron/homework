@@ -203,7 +203,7 @@ svg.icon {
   border-radius: 50%;
   border: 2px solid #f7eaff66;
   background: #4a3f96;
-  filter: saturate(0.72) brightness(0.86);
+  filter: saturate(0.82) brightness(0.9);
 }
 #pets canvas {
   position: static;
@@ -220,15 +220,15 @@ svg.icon {
     0 0 15px #ffd98a8c;
   filter: none;
 }
-/* A small star says that there is something more in her. */
+/* A small star says that there is something more in her. It sits on the rim,
+   where it covers nobody's face. */
 #pets button[aria-pressed='true']::after {
   content: '✦';
   position: absolute;
-  bottom: -6px;
-  left: 50%;
+  bottom: -5px;
+  left: -5px;
   width: 19px;
   height: 19px;
-  margin-left: -9.5px;
   border-radius: 50%;
   background: linear-gradient(140deg, #fff1bd, #f7bc82);
   color: #7a3d63;

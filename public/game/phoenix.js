@@ -1,4 +1,4 @@
-import { almond, balance, calm, coat, fan, gold, lids, other, ovum, plume, sides, skin, smiles } from './anatomy.js';
+import { almond, awake, balance, calm, coat, fan, gold, lids, ovum, plume, sides, skin, smiles, trailing } from './anatomy.js';
 import { rig } from './rig.js';
 import { batch, blend, clamp, diamond, group, halo, leaf, lit, oval, pi, sculpt, shadow, spark, sweep, tau, vec } from './shape.js';
 
@@ -528,7 +528,7 @@ export function createPhoenix(parent, stage) {
       tuft.rotation.set(0.05 * breath - 0.12 * act.shine - 0.25 * now.air - 0.2 * lift - 0.75 * sleep, 0, 0.04 * Math.sin(t * 1.9) + 0.05 * step);
       tuft.scale.setScalar(1 + 0.12 * act.shine);
       // The fan leans back a little, and on her other side it rolls over, so that it is open to the viewer again.
-      tail.rotation.set(0.7 * now.across, (isChick && !wear.tail ? 0 : other(1.08, now.across)) + 0.1 * Math.sin(t * 1.25) + act.wag * 0.35 * Math.sin(t * 7) - 0.1 * step, 0.04 * Math.sin(t * 1.6) + 0.12 * (wear.train ?? 0.5) * now.across - 0.3 * now.air + crouch * 0.3);
+      tail.rotation.set(0.7 * now.across, (isChick && !wear.tail ? 0 : trailing(1.08, root.rotation.y * root.scale.x + now.yaw, now.across)) + 0.1 * Math.sin(t * 1.25) + act.wag * 0.35 * Math.sin(t * 7) - 0.1 * step, 0.04 * Math.sin(t * 1.6) + 0.12 * (wear.train ?? 0.5) * now.across - 0.3 * now.air + crouch * 0.3);
       if (!isChick) tail.scale.set(1, 1, inside ? 0.74 : 1);
       for (const { leg, d } of legs) {
         leg.rotation.x = (d * step * (isChick ? 0.75 : 0.55) + 0.95 * now.air + 0.35 * lift) * (1 - sit) - 1.25 * sit;
@@ -563,6 +563,7 @@ export function createPhoenix(parent, stage) {
   return {
     root,
     update,
+    wake: () => awake(blink, happy),
     mouth,
     head: head ?? body,
     train: tail,

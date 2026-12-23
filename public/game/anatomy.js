@@ -258,6 +258,18 @@ export function lids(blink, happy, t, sleep, joy, offset = 1.31) {
     e.scale.y = (t + offset) % 4.1 < 0.098 ? 0.09 : 1 - 0.942 * sleep;
   }
 }
+// Nobody has her picture taken with her eyes closed. The answer puts them back
+// to where they were.
+export function awake(blink, happy) {
+  const was = [...blink, ...(happy ? [happy] : [])].map((e) => [e, e.visible, e.scale.y]);
+  lids(blink, happy, 1, 0, 0);
+  return () => {
+    for (const [e, visible, y] of was) {
+      e.visible = visible;
+      e.scale.y = y;
+    }
+  };
+}
 // A train of feathers and the light of a comet are flat: seen along the edge
 // they would be a few thin lines. A companion carries hers on the side that
 // shows it, and when she turns round it swings across behind her. `now.across`
@@ -269,8 +281,13 @@ export function balance(root, now, ease) {
   now.across = ease(now.across, now.side, 5);
   return 1 - clamp((Math.abs(way) - 0.15) / 0.6, 0, 1);
 }
-// The same turn of a tail on whichever side she carries it.
-export const other = (turn, across) => turn + across * (Math.PI - 2 * turn);
+// The turn of a tail that hangs `back` behind her, on whichever side she carries
+// it, for a body that faces `way`. However she stands, it opens to the viewer.
+export function trailing(back, way, across) {
+  const left = Math.min(back, 0.6 - way),
+    right = Math.PI - Math.min(back, 0.3 + way);
+  return left + across * (right - left);
+}
 // A plain egg, and the points on its shell: on(angle, height, lift).
 export function ovum(g, c) {
   const profile = [];

@@ -1,5 +1,5 @@
 import { OrthographicCamera, Scene } from './three.js';
-import { vec } from './shape.js';
+import { clamp, vec } from './shape.js';
 
 // Small pictures of the companions for the switch. They are taken from the real
 // models, so a portrait is always up to date with her stage and her hat, and no
@@ -18,6 +18,7 @@ export function portraits(renderer) {
       home = root.parent,
       was = { position: root.position.clone(), rotation: root.rotation.clone(), scale: root.scale.clone(), visible: root.visible };
     if (renderer.domElement.width < n || renderer.domElement.height < n) return false;
+    const back = pet.wake();
     stage.add(root);
     root.position.set(0, 0, 0);
     root.rotation.set(0, 0.08, 0);
@@ -25,12 +26,16 @@ export function portraits(renderer) {
     root.visible = true;
     root.updateMatrixWorld(true);
     head.localToWorld(at.set(crown[0], crown[1], crown[2]));
+    // The face fills the circle. A second friend's crest or ears need more and
+    // more room above it as she grows.
     const e = head.matrixWorld.elements,
-      r = crown[3] * Math.hypot(e[0], e[1], e[2]) * (pet.egg ? 2.6 : pet.long ? 2.5 : 2.15);
+      tall = clamp(((pet.stage ?? 12) - 11) / 5, 0, 1),
+      r = crown[3] * Math.hypot(e[0], e[1], e[2]) * (pet.long ? 2 : 1.75 + 0.4 * tall),
+      up = r * (pet.long ? -0.12 : 0.04 + 0.26 * tall);
     camera.left = camera.bottom = -r;
     camera.right = camera.top = r;
-    camera.position.set(at.x, at.y + r * (pet.egg ? 0 : 0.3) + 3, at.z + 20);
-    camera.lookAt(at.x, at.y + r * (pet.egg ? 0 : 0.3), at.z);
+    camera.position.set(at.x, at.y + up + 3, at.z + 20);
+    camera.lookAt(at.x, at.y + up, at.z);
     camera.updateProjectionMatrix();
     const size = n / ratio;
     renderer.setClearColor(colour, 1);
@@ -46,6 +51,7 @@ export function portraits(renderer) {
     root.rotation.copy(was.rotation);
     root.scale.copy(was.scale);
     root.visible = was.visible;
+    back();
     return true;
   };
 }
