@@ -16,6 +16,16 @@
 - לכי אל הגשר בעזרת החצים או הג׳ויסטיק, או הקישי על לוח בגשר. אפשר לעצור באמצע, להסתובב ולחזור באותו גשר. לחיצה נוספת על ״גשר פתוח״ מראה שוב את הדרך.
 - אפשר לחצות גם עם הביצה. השבילים הבהירים נפתחים באנגלית 4 וקשת הפרחים בשפה 8.
 
+## הפרק השני: משפחה שגדלה (שלבים 11–20)
+
+- בחשבון 11 מגיעה ביצה חדשה. היא זוהרת, ומתנדנדת כשמתקרבים או נוגעים בה. בשלב 12 בוקעת ממנה חברה שנייה: עוף החול אצל שקד וארנבת הירח אצל יובל. באותו שלב גם האי גדל, לאחור ולפנים.
+- משלב 12 יש שני דיוקנאות בצד המסך. נגיעה בדיוקן או X במקלדת עוברת לחברה השנייה. נגיעה נוספת בדיוקן של מי שמשחקים איתה, או M, מפעילה את התנועה המיוחדת שלה: שלום, קסם (16), ריקוד (18) וחגיגה (20). החברה שנשארת מאחור נחה, מסתכלת סביב ומצטרפת כשמזמינים אותה.
+- משלב 17 גם החברה השנייה עפה, עם כפתור הכנף או F. האוזניים של הארנבת נפתחות לשתי מפרשיות שקופות. משלב 19 מתקרבים אל החברה ומשחקים יחד: כיף, חיבוק או ריקוד קצר לשתיים.
+- כשלחפץ יש כמה אפשרויות, מופיעות תמונות קטנות מעל הכפתור: פנקייק או מרק, ארבעה חטיפים, סרט, כובע או זר, ותמונה למסגרת. בוחרים בנגיעה או במקשים 1–4. הבחירות אינן נשמרות אחרי יציאה.
+- בבית, לפי שלבי האנגלית: מיטה שנייה (11), מטבחון עם ברז וכוס (12), כיריים (13), מקרר (14), חדר אמבטיה עם צחצוח שיניים ושטיפת כפות (15), **חדר שינה פרטי לחברה השנייה** (16), פינת טיפוח (17), אמבטיה (18), אסלה ומכונת כביסה (19), ולבסוף גלריה, כלי נגינה, צמחים ותאורה (20). בבית של שלוש קומות יש בקומה האמצעית שני כפתורים, לעלות ולרדת. במקלדת Q ו־R.
+- בגינה, לפי שלבי השפה: אורות בשביל (11), ערוגה מוגבהת (12), עץ פלא ועצי עונות (13), בריכה גדולה ורפסודה (14), נקרה עם סמל נסתר (15), כניסה מוארת לגשר (16), נדנדה (17), מצפה עם שלושה מראות (18), גן גחליליות (19), וביתן עם מזרקה (20).
+- מהרפסודה יוצאים בקפיצה למים, מהנדנדה ומהמצפה בלחיצה נוספת או בהליכה. כל צד של הגשר משתדרג לפי השפה של בעלת האי, והמעבר נשאר אותו מעבר.
+
 ## פרח במתנה
 
 1. התקרבי לפרח או לפטריות בגינה שלך ולחצי ״לקחת״ (E או רווח). הכפתור הקטן (G) מאפשר לנגן, לקטוף זר זמני, להשקות או לקפוץ על הפטריות. ״כבר יש״ מגלה איפה המתנה. לגביש, נגני בו ואז בחרי ״לקחת״.
@@ -41,11 +51,13 @@
 | מהירות בחוץ ביחידות לשנייה | 3.987 | 3.987 |
 | זמן תאורטי לחציית רוחב אי במישור בשניות | 4.53 | 10.58 |
 
-שטח ההליכה גדל פי 5.77. המרחק בין מרכזי האיים הוא 60 יחידות. לאורך הגשר יש 19 יחידות הליכה, כ־4.8 שניות בקצב רגיל. הדמויות, גודל הבית, הריהוט והצמחים נשארו בקנה המידה הקודם. המיקום של הבית ושל קבוצות הצמחים השתנה כדי לפנות מקום לתנועה.
+מחשבון 12 עומק ההליכה הוא 35.7 ושטח ההליכה 1,183.23: פי 1.5 בדיוק, באותו רוחב ועם אותו גשר. השטח נוסף מאחור ומלפנים בלבד, ושום מקום ישן לא זז.
+
+בגרסת הגשר שטח ההליכה גדל פי 5.77. המרחק בין מרכזי האיים הוא 60 יחידות. לאורך הגשר יש 19 יחידות הליכה, כ־4.8 שניות בקצב רגיל. הדמויות, גודל הבית, הריהוט והצמחים נשארו בקנה המידה הקודם. המיקום של הבית ושל קבוצות הצמחים השתנה כדי לפנות מקום לתנועה.
 
 ## הדגמה ובדיקת שלבים
 
-פתחו את קובץ ה־HTML העצמאי בדפדפן תומך WebGL. הוא מכיל נתוני דמה בלבד. כפתור ״הדגמה · שלבים״ מאפשר לבחור ילדה, לכוון כל מקצוע בנפרד מ־0 עד 10 ולהציג את האיור המקורי. הסדר בקיצור 2 / 7 / 0 הוא חשבון, אנגלית, שפה. סגרו את הלוח ב־× או ב־Escape. אין צורך בקישור אישי בהדגמה. כדי לנסות מסירה בחרי ביובל, קחי פרח והניחי אותו באי של שקד. בחרי בשקד באותו קובץ. מתנות הדמה נשמרות בדפדפן כשאחסון מקומי זמין. הן אינן משותפות בין מכשירים. במשחק האישי שתי הילדות מקבלות את המתנות מאותו מסד נתונים.
+פתחו את קובץ ה־HTML העצמאי בדפדפן תומך WebGL. הוא מכיל נתוני דמה בלבד. כפתור ״הדגמה · שלבים״ מאפשר לבחור ילדה, לכוון כל מקצוע בנפרד מ־0 עד 20 ולהציג את האיור המקורי. הסדר בקיצור 2 / 7 / 0 הוא חשבון, אנגלית, שפה. סגרו את הלוח ב־× או ב־Escape. אין צורך בקישור אישי בהדגמה. כדי לנסות מסירה בחרי ביובל, קחי פרח והניחי אותו באי של שקד. בחרי בשקד באותו קובץ. מתנות הדמה נשמרות בדפדפן כשאחסון מקומי זמין. הן אינן משותפות בין מכשירים. במשחק האישי שתי הילדות מקבלות את המתנות מאותו מסד נתונים.
 
 [מטריצת הפריטים והמעברים](matrix.md) נגזרת מקטלוג המשחק. המודל התלת־ממדי מפרש את צורות המקור בעומק. אפשר לסובב את המצלמה כדי לראות חפצים שמסתירים זה את זה. בחדר המצלמה מתקרבת, הגג או הקומה שמעל השחקנית מוסתרים זמנית והדמות מותאמת לגודל הרהיטים.
 
@@ -55,7 +67,7 @@
 
 ### Progress and privacy
 
-The game reads its snapshot via a same-origin authenticated GET to `/api/world?game=1`. The existing Bearer validator chooses the student. Parent and missing credentials are rejected. The ordinary worksheet response keeps its active day, version, review status and counts. The opt-in game view returns the player's identity, untouched counts, three capped visual levels for the other island and a bounded gift snapshot. The other child's homework, detailed counts beyond ten, history and token stay out of this response.
+The game reads its snapshot via a same-origin authenticated GET to `/api/world?game=1`. The existing Bearer validator chooses the student. Parent and missing credentials are rejected. The ordinary worksheet response keeps its active day, version, review status and counts. The opt-in game view returns the player's identity, untouched counts, three capped visual levels for the other island and a bounded gift snapshot. The other child's homework, detailed counts beyond the last picture (20), history and token stay out of this response.
 
 The read path bypasses worksheet setup, migration and pruning. On a migrated database it reads the trigger-maintained counters through `allProgress` in `world.mjs`; before the first migration it computes the same totals from the ledgers. Both include legacy daily credits, credited per-set approvals and manual parent awards. Different approved versions on one Israel day can each advance a subject. Approving one version twice or extending a partial submission does not earn a duplicate credit. Before initialization the reader recognizes an empty database or a legacy-only table. A failed query is an error. The client keeps the last good scene in memory on a transient error, retries when visible, online or on demand, and polls every 20 seconds while visible. Only the audio preference uses browser storage in the live game. The synthetic demo can also remember mock gifts on the same browser. No new progress or asset table is created by the game.
 
@@ -80,6 +92,8 @@ node scripts/game/vendor.mjs
 node scripts/game/matrix.mjs
 node scripts/game/preview.mjs game-preview.html
 CHROMIUM=/path/to/chromium node scripts/game/browser.mjs review
+CHROMIUM=/path/to/chromium node scripts/game/family.mjs review
+CHROMIUM=/path/to/chromium node scripts/game/tour.mjs review
 CHROMIUM=/path/to/chromium node scripts/game/gallery.mjs game-preview.html review
 CHROMIUM=/path/to/chromium node scripts/game/offline.mjs game-preview.html review
 CHROMIUM=/path/to/chromium node scripts/game/activities.mjs game-preview.html review
@@ -95,28 +109,31 @@ The browser harness listens only on loopback and uses a new in-memory SQLite dat
 | Check | What it measures |
 | --- | --- |
 | All 2,662 subject combinations | Exact SVG output fingerprint, observed SVG helper calls, gated motifs and palette checks against the catalog for both children |
-| 66 isolated 3D stages | Geometry size and extent, finite vertices, movement gates, floor placement and garden actions in a browser |
-| 34 comparison pairs | Stages 0–10 together plus six asymmetric cases per child, using the same standalone controls |
+| 126 isolated 3D stages | All 21 stages of the three subjects for both children: geometry size and extent, finite vertices, movement gates, floor placement and garden actions in a browser |
+| Shaders | Every program compiles and links without a message, nothing is drawn with a program that was not asked for in advance, and none is linked while playing |
+| 66 comparison pairs | Stages 0–20 together plus twelve asymmetric cases per child, using the same standalone controls |
+| Every new thing | The tour walks to each object of stages 11–20 in the real page, uses it with the action button, sees it work and end, and leaves half-way; no writes, no messages in the console |
+| Two companions | Arrival, hatching, switching by portrait and key, playing together, celebration, a present in flight while switching, unlocks while playing, the egg, visits, the buttons on eight screens and reduced motion |
 | Movement and bridge | Walkable area, unchanged outdoor speed, edge probes, both seams, no movement on open, pause, rail limits, keyboard and touch round trips, taps on the offline file |
 | Contextual actions | Stage gates, stale targets, repeated use, effect sizes, keyboard and touch cancellation, drink, read, sit, nap, pick, water, swim and opening the bridge while asleep |
 | Gifts | Token and stage checks, conditional races, loss of a write reply, delivery with the other profile closed, pickup, reload, relocation, stale snapshots, bridge continuity and standalone crystal transfer |
 | Music | Actual PCM envelope and loop seam, gesture start, track change on arrival and return, active source count, mute persistence and simulated background pause |
 | Entry and regressions | Authentication, individual and duplicate approvals, partial sets, visits, failure and retry, reload, keyboard, mobile touch, original student and parent screens |
-| Lifecycle | Load time, draw calls and triangles with both islands and many gifts, main-thread stalls and preserved nap, bridge and position when either island changes, flat GPU object counts over repeated updates, no CSP violations, worksheet and parent pages on a slow connection |
+| Lifecycle | For stage 10 and stage 20 with the same steps: load time, draw calls and triangles with both islands and many gifts, main-thread stalls and preserved nap, bridge and position when either island changes, flat GPU object counts over repeated updates, no CSP violations, worksheet and parent pages on a slow connection |
 
 These checks do not assert pixel equality across a 2D illustration and a moving 3D scene. Portrait and desktop checks use Chromium emulation. Physical-device performance, production links and live simultaneous visits remain untested.
 
 ### Art direction
 
-One storybook look covers the worksheet picture and the game: an alpine dawn for שקד and a violet nebula for יובל. Colours are written in display space, so a hex value in a 3D builder is the colour on the screen and matches the same value in the SVG. Both draw the same castle and saucer, the same flower kinds (daisy, rose, bell, star, tulip) and the same faces from hatching to stage 10. Sizes, positions, routes, touch areas and every unlock range are unchanged by the artwork.
+One storybook look covers the worksheet picture and the game: an alpine dawn for שקד and a violet nebula for יובל. Colours are written in display space, so a hex value in a 3D builder is the colour on the screen and matches the same value in the SVG. Both draw the same castle and saucer, the same flower kinds (daisy, rose, bell, star, tulip) and the same faces at every stage. Sizes, positions, routes, touch areas and every unlock range are unchanged by the artwork.
 
-Performance budget for a mature island, measured by `lifecycle.mjs` and by eye: fewer draw calls than before the redesign and about the same number of triangles. Grass, petals and leaves that the camera never sees from behind have one side only. Nothing animates on the CPU except the character, the butterfly and the waterfall drops: wind, water, clouds and lights move in the shaders, and stand still with reduced motion.
+Performance budget for a fully grown island, measured by `lifecycle.mjs`: it opens about as fast as stage 10 did before the second chapter, in at most 40 draw calls (`frame.test.mjs`) and with 15 shader programs in the whole game. Grass, petals and leaves that the camera never sees from behind have one side only. Only what a companion or a visitor sets in motion is animated on the processor: wind, water, clouds, drops and lights move in the shaders, and stand still with reduced motion. How this is done and what it costs is described in [Chapter Two](chapter-two.md#loading-and-drawing).
 
 ### Extension points
 
-- `catalog.js` selects stable IDs and item capabilities (gift kinds). `../progression.js` defines raw, base (0–10) and extension stages; the catalog, the SVG and every current builder receive only the base stage. The picture in `public/worlds.js` stays an import-free module and is used directly for offline comparisons. Update both maps and the reference tests when a drawing rule changes. See the [Chapter Two contract](architecture-improvements.md#chapter-two-contract).
-- `shape.js` is the modelling kit. `batch()` bakes a model's parts into one mesh with per-vertex colour, glow, wind and shine, plus one mesh for contact shadows and one for soft lights. All of them use a few small shaders of our own: there are no light objects, shadow maps or image files. `release()` disposes one model's own geometry, materials and textures, never the shared caches. `sculpt()` blends the masses of a character into one smooth surface when it is built.
-- `scenery.js` paints the skies, planets, mountain and dune ranges and clouds once per page into small canvases. The second island is built when the bridge opens. A progress change rebuilds only the island that changed (`play.js` `apply()`), keeping position, bridge, flight and an ongoing activity. Both shores share one coordinate system and camera. The renderer culls distant terrain, caps resolution, lowers it on slow frames and stops rendering in the background. `creature.js`, `home.js`, `garden.js` and `island.js` construct local models from primitives and curved profiles.
-- `route.js` defines the two walkable ellipses, the bridge corridor and walking routes. `bridge.js` builds its 24 planks along the same height curve. Crossing never reloads the scene. The bridge stays open across progress updates in the same session.
-- `activities.js` checks the current island's unlocked objects and reuses temporary models for drinks, books, bouquets, watering, sleep and swimming. Actions run locally, finish or fade on movement, and never change progress. Only the existing stage-nine butterfly responds to watering.
+- `catalog.js` selects stable IDs and item capabilities (gift kinds). Rows of the first chapter follow the base stage (0–10) and rows of the second the visual stage (0–20), both from `../progression.js`. The picture of the first chapter in `public/worlds.js` stays an import-free module; `public/worlds-two*.js` compose the second one around it. Update both maps and the reference tests when a drawing rule changes. The modules of the second chapter are listed in [its own page](chapter-two.md).
+- `shape.js` is the modelling kit. `batch()` bakes a model's parts into one mesh with per-vertex colour, glow, wind and shine, plus one mesh for contact shadows and one for soft lights. All of them use a few small shaders of our own: there are no light objects, shadow maps or image files. `release()` disposes one model's own geometry, materials and textures, never the shared caches. `sculpt()` blends the masses of a character into one smooth surface when it is built. `rig.js` lets many moving parts share one draw call, and `primer.js` lists every shader program the game may need: a new material uses one of them or is added there.
+- `scenery.js` paints the skies, planets, mountain and dune ranges and clouds into small canvases, for each world when it first comes into view. The second island is built when the bridge opens. A progress change rebuilds only the island that changed (`play.js` `apply()`), keeping position, bridge, flight and an ongoing activity. Both shores share one coordinate system and camera. The renderer culls distant terrain, caps resolution, lowers it on slow frames and stops rendering in the background. `creature.js`, `home.js`, `garden.js` and `island.js` construct local models from primitives and curved profiles.
+- `route.js` defines the walkable ellipses before and after math 12, the bridge corridor and walking routes. `bridge.js` builds its 24 planks along the same height curve. Crossing never reloads the scene. The bridge stays open across progress updates in the same session.
+- `activities.js` checks the current island's unlocked objects and reuses temporary models for drinks, books, bouquets, watering, sleep and swimming. `routines.js` is the table of the activities of the second chapter; a new one is a new row. Actions run locally, finish or fade on movement, and never change progress. Only the existing stage-nine butterfly responds to watering.
 - `play.js` separates the controlled actor and visiting-island resident. A future family-only presence transport could feed the resident position, heading and action through an authenticated Worker connection. Keep all rewards and access checks on the existing server and discard movement on disconnect. No live transport is active in this branch.

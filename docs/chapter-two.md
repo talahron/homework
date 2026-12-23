@@ -1,47 +1,96 @@
 # Chapter Two: a growing family (stages 11–20)
 
-Implementation plan and decisions. The art direction and the unlock list come
-from the approved Chapter Two brief. This page records how they fit the
-existing code, and what had to be adapted.
+How the second chapter is built, where everything stands, and what had to be
+adapted. What appears at each stage, with its action, is listed in the generated
+[matrix](matrix.md). How to play is in [game.md](game.md).
 
 ## Progression
 
-- `public/progression.js`: `VISUAL_STAGE_CAP` becomes 20. The base stage stays capped at 10.
-- `public/game/catalog.js`: new rows use absolute stages 11–20. Chapter One rows are still judged by the base stage, Chapter Two rows by the visual stage, so nothing unlocked at 10 can disappear. The matrix document is generated from the same rows.
-- The snapshot decoder, the visiting-island view, the parent table, the worksheet picture and the 3D builders all read the visual stages. No schema change, no backfill, no new write.
+- `public/progression.js`: `VISUAL_STAGE_CAP` is 20, the base stage stays capped at 10. Raw totals are never capped, so somebody who already had 14 sees stage 14 at once, without a backfill or a new write.
+- `public/game/catalog.js`: every row belongs to chapter 1 or 2. Rows of the first chapter are still judged by the base stage and rows of the second by the visual stage, so nothing that was unlocked at 10 can disappear.
+- The snapshot decoder, the visiting island, the parent table, the worksheet picture and the 3D builders all read the visual stages. The three subjects never wait for each other.
+- No schema change, no migration, no new endpoint. The only write of the game is still the gift.
 
 ## Two companions
 
-- `phoenix.js` and `rabbit.js` each build ten stages: egg, hatchling (12–14), juvenile (15–16), young adult (17–19), mature (20). Proportions change between the groups; every stage also adds its own feathers, fur, markings or light. They expose the same interface as `creature.js`.
-- The first pet and the second pet of one girl each keep a position. The two-portrait switch (from math 12) moves the camera and the controls to the other pet. The pet that is left behind rests, or keeps sleeping if it was put to bed. The choice lives in memory only.
-- Custody of a gift belongs to the girl, not to a pet. Switching never sends, cancels or repeats a request.
-- The egg at stage 11 is not controlled. It rests on ground that was always reserved, glows and rocks when approached or touched.
+- `phoenix.js` and `rabbit.js` each build ten stages: egg (11), hatchling (12–14), juvenile (15–16), young adult (17–19) and mature (20). Proportions change between these groups, and every stage also adds feathers, fur, markings or light of its own. Both expose the interface of `creature.js`.
+- The rabbit has no wings. Her two ears are the wings: soft ears on the ground, and see-through sails with visible ribs when she glides.
+- `companions.js` runs the two friends of one girl. The two portraits (from math 12), or X on a keyboard, hand the controls and the camera to the other one. Whoever is left behind lands, rests, looks around and joins in when asked. The choice lives in memory only.
+- A present belongs to the girl and not to a companion. Switching never sends, cancels or repeats a request.
+- The egg cannot be played. It stands on ground that was always reserved, glows, and rocks when somebody comes near or touches it.
+- `gestures.js` describes every performance once, in body-neutral channels (head, lean, lift, turn, reach, squash). Each companion maps them to her own anatomy (`calm` in `anatomy.js`), eggs included.
 
 ## Island
 
-- The walkable ellipse grows in depth only: 21.1 × 11.9 becomes 21.1 × 17.85, exactly 1.5 times the area. Both bridge landings, every old coordinate and the gift rules stay as they are.
-- New features stand only outside the ellipse where gifts may lie, or on ground that was always reserved. A gift that was placed in Chapter One is never under or behind a new model, and stays reachable.
-- When reading runs ahead of math, each new garden feature sits on its own small floating terrace joined to the rim, at the same coordinates it keeps after the island grows.
+- The walkable ellipse grows in depth only, from 21.1 × 11.9 to 21.1 × 17.85: exactly 1.5 times the area. Both landings of the bridge, every old coordinate and the rules for presents stay as they were (`route.js`).
+- New features stand only outside the ellipse where presents may lie, or on ground that was always reserved (`groveSites` in `places.js`). A present from the first chapter is never under or behind a new model.
+- When reading runs ahead of math, each garden feature sits on a small floating terrace that touches the rim, at the coordinates it keeps after the island has grown.
 
 ## Home
 
-- The house grows upwards inside its reserved footprint, in every combination of levels. The kitchenette fills the free back wall of the ground floor. A third storey holds the bathroom (15) and the private bedroom (16), divided by a wall with a doorway.
-- Nothing from Chapter One moves. The second bed stands on the shared bedroom floor from 11 to 15 and moves to its own room at 16.
+- The house grows upwards inside its old footprint in every combination of levels. The kitchenette fills the free back wall of the ground floor (12–14). The third storey holds the bathroom (15), and from 16 also the private bedroom behind its own wall and doorway.
+- Nothing from the first chapter moves. The second bed stands in the shared bedroom at 11–15 and moves to its own room at 16. The gallery, the instrument and the plants of the shared living corner (20) stand on the middle floor, next to the first bed, the dresser and the library.
+- `rooms.js` models the rooms, `props.js` the things that companions hold, eat and wear.
+
+## Garden and bridge
+
+- `grove.js` and `trees.js` model the garden, `vistas.js` the three views of the lookout, `effects.js` everything that glows, drips or flies.
+- The bridge has two halves. Each side shows the rails, the lanterns and the entrance of its own reading level, and crossing works the same at every combination.
 
 ## Activities
 
-- `activities-two.js` adds timed activities to the existing engine: one table of kinds with duration, approach, pose channels and reusable props. Poses are described in body-neutral channels (head, lean, lift, turn, squash) that each creature maps to its own anatomy, eggs included.
-- One action button as before. When an object has two uses, they alternate, as on the existing table.
+- `routines.js` is one table of all new activities: duration, where she stands, pose, props, particles and notes. `activities.js` runs it with the engine of the first chapter: approach, one action button, a visible result, and walking away ends it.
+- When an object has several uses, up to four pictures appear above the button (snack, dish, hat, framed picture). Nothing that is chosen there is stored.
 
 ## Pictures
 
-- `public/worlds.js` keeps drawing stages 0–10 byte for byte. `public/worlds-two.js` composes the grown picture around it through one optional hook, with a wider view box.
+- `public/worlds.js` draws stages 0–10 exactly as before. `worlds-two.js` with `worlds-two-friends.js`, `worlds-two-garden.js` and `worlds-two-home.js` compose the grown picture around it in a wider view box. The worksheet page loads them only for a world above stage 10.
 
-## Order of work
+## Loading and drawing
 
-1. Progression, catalog, decoding and parent table.
-2. Both creatures, reviewed stage by stage in a small render harness.
-3. Two-pet play, switch, idle, interaction and celebration.
-4. Island, home, garden and their activities.
-5. The worksheet picture.
-6. Tests, measurements, comparisons, creature gallery and playable preview.
+A phone has to do less for each new thing than it did before, or the second chapter would open twice as slowly as the first. Measurements are in [the last section](#measurements).
+
+- **Opening.** `index.html` names every module (`modulepreload`), so they arrive together and not one after another. `main.js` asks for the snapshot at the same moment. The shaders are requested before the snapshot is there (`primer.js`), and the driver compiles them while the models are built. The two portraits are drawn after the first pictures, one at a time. The sky and the landscape of a world are painted when it first comes into view, and the other island is built when the bridge opens.
+- **Few programs.** The whole game links 15 shader programs, 9 of them for the first picture. One program draws every painted surface, one draws all pictures and plain colours, one all water. Solid and see-through things share a program. A new material must use one of them or be added to `primer.js`: `browser.mjs` fails when something needs a program that was not asked for, and all page suites fail when one is linked while playing.
+- **Few draw calls.** `batch()` bakes everything that stands still into one mesh, as before. `rig()` (`rig.js`) does the same for what moves: up to 40 parts share one draw call, and their places are handed to the shader right before. Groups are moved, turned, scaled and hidden as if each of them were still on its own. Parts whose points change draw themselves. On the few chips without room for 40 places, everything draws itself.
+- **Little work per frame.** An object's place is worked out again only after it moved. Groups that became empty when they were baked leave the scene. The page is written to only when something changed.
+- **A smaller engine.** `scripts/game/vendor.mjs` leaves the texts of the built-in shaders out of three.js, because the game draws with its own.
+
+## Adapted from the brief
+
+- The home did not get wider but higher: the ground beside it may hold presents.
+- Bathroom and private bedroom share the third storey. Its floor is as deep as the house and slightly wider than the storeys below, so the furniture up there is a little smaller than downstairs.
+- The laundry basket stands on top of the washing machine, and there is one washstand with two bowls: teeth on the left, paws on the right.
+- Accessories, the switch and the framed picture are not remembered after a reload, as no new writes were allowed.
+
+## Tests
+
+- `chapter-two.test.mjs`, `frame.test.mjs`, `platform.test.mjs` and `flicker.test.mjs` run on the real models without a browser: unlocks in mixed combinations, reachability of every action, presents clear of every new model, the bridge, both companions at all stages, and the budget of draw calls and shaders.
+- `scripts/game/browser.mjs` builds all 126 stages in a browser and asks every shader whether it compiled. `tour.mjs` uses every new thing in the real page, `family.mjs` plays with both companions (arrival, switch, a present in flight, unlocks while playing, visits, small screens, reduced motion), and `lifecycle.mjs` measures stages 10 and 20 with the same steps.
+
+## Measurements
+
+Headless Chromium with software drawing, the same steps and the same machine, with nothing
+beside it. Medians; Shaked's world. These numbers compare versions. They are not phone numbers.
+
+| | Stage 10 before this chapter | Stage 10 now | Stage 20 now |
+| --- | ---: | ---: | ---: |
+| Opening the game | 711 ms | 546 ms | 688 ms |
+| … with a processor four times slower | 2.47 s | 2.01 s | 2.49 s |
+| … and a slow connection (150 ms, 5.4 Mbit/s, not compressed) | 4.17 s | 3.64 s | 4.36 s |
+| Draw calls per picture, own island / both | 90 / 190 | 22 / 34 | 37 / 58 |
+| Triangles, own island / both | 92K / 156K | 92K / 142K | 194K / 285K |
+| Shader programs in the whole game | 11 | 15 | 15 |
+| Buffers on the graphics chip, both islands | 992 | 151 | 250 |
+| Time per picture, wide view / on the way to the bridge | 54 / 44 ms | 44 / 40 ms | 69 / 54 ms |
+| … of it in our own code | 1.1 / 1.5 ms | 0.9 / 1.1 ms | 1.4 / 2.2 ms |
+| Pause when the sister's island grows | 109 ms | 76 ms | 116 ms |
+| Memory kept by the page, one island / both | 11 / 19 MB | 14 / 25 MB | 21 / 40 MB |
+| Download, gzip | 232 KB | 325 KB | 325 KB |
+
+Before the work on loading, stage 20 opened in 949 ms and needed 175 draw calls for one island.
+
+What stays heavier at stage 20: twice the triangles, because there is twice as much to see, and
+94 KB more to download the first time. Software drawing charges far more for triangles than a
+graphics chip does. The resolution is limited (1.35 on phones) and drops by itself when pictures
+take too long. A real older Android phone has not been tested.

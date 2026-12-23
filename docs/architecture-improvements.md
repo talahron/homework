@@ -212,6 +212,10 @@ Not measured: real phone frame times, memory on Android, production D1 latency, 
 
 ## 7. Chapter Two contract
 
+*Chapter Two has been built by these rules. What stands where, and where it differs from this plan
+(a `chapter` field instead of `band`, the visual stage instead of `extensionStage` in the new rows),
+is described in [chapter-two.md](chapter-two.md).*
+
 The next chapter extends each track to 20 stages, adds a second character/egg and home, enlarges
 the world and lets each child switch characters. Follow these rules so nothing earned disappears.
 

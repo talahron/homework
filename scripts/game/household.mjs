@@ -79,7 +79,8 @@ export async function household(stages) {
     });
     await page.goto(host + '/game/#key=' + keys[student]);
     await page.waitForSelector('canvas[data-area=' + student + ']');
-    await frames(page, 3);
+    // The first pictures and, one frame after another, the two portraits.
+    await frames(page, 6);
     await painting(page, !quick);
     const photo = (path) => photograph(page, { path }, !quick);
     // Leave whatever she is doing by walking on: long enough for a frame.
