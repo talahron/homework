@@ -7,8 +7,10 @@ const termRanges = {
 };
 
 // Keep already-open worksheets deterministic through the rollout day.
-export const EASY_RANGE_START_DAY = '2026-12-24';
-const easyArithmeticMax = (day, level, topic) => day >= EASY_RANGE_START_DAY && level === 'easy' && (topic === 'addition' || topic === 'subtraction') ? 30 : termRanges[level].max;
+export const ARITHMETIC_RANGE_START_DAY = '2026-12-24';
+const expandedArithmeticMax = {easy:30, medium:1000};
+const arithmeticMax = (day, level, topic) => day >= ARITHMETIC_RANGE_START_DAY && (topic === 'addition' || topic === 'subtraction')
+  ? expandedArithmeticMax[level] ?? termRanges[level].max : termRanges[level].max;
 
 export const levels = {easy:'קל', medium:'בינוני', hard:'מאתגר'};
 export const MAX_QUESTIONS = 20;
@@ -68,14 +70,15 @@ export function exercises(student, day, version, plan) {
   // Keep pre-settings assignments identical until a parent actually changes a plan.
   if (!plan) {
     if (student === 'beginner') {
-      if (day >= EASY_RANGE_START_DAY) return exercises(student,day,version,defaultPlan(student));
+      if (day >= ARITHMETIC_RANGE_START_DAY) return exercises(student,day,version,defaultPlan(student));
       const a = pick(2, 8), b = pick(2, Math.min(8, 15 - a));
       const c = pick(6, 15), d = pick(2, c - 1);
       const e = pick(2, 7), f = pick(2, 7);
       return [[a + ' + ' + b, a + b], [c + ' − ' + d, c - d], ['□ + ' + e + ' = ' + (e + f), f]];
     }
-    const a = pick(3, 10), b = pick(3, 10), c = pick(2, 10), d = pick(2, 10);
-    const e = pick(105, 499), f = pick(105, 499), g = pick(401, 999), h = pick(101, 399);
+    const grown = day >= ARITHMETIC_RANGE_START_DAY;
+    const a = pick(grown ? 1 : 3, grown ? 100 : 10), b = pick(grown ? 1 : 3, grown ? 100 : 10), c = pick(2, 10), d = pick(2, 10);
+    const e = pick(105, grown ? 500 : 499), f = pick(105, grown ? 500 : 499), g = pick(401, grown ? 1000 : 999), h = pick(101, 399);
     return [[a + ' × ' + b, a * b], [(c * d) + ' ÷ ' + d, c], [e + ' + ' + f, e + f], [g + ' − ' + h, g - h]];
   }
   const order = [...plan.topics];
@@ -88,7 +91,11 @@ export function exercises(student, day, version, plan) {
   return Array.from({length:plan.count}, (_, index) => {
     const topic = order[index % order.length];
     const generator = templates[topic].generate;
-    const range = {...termRanges[plan.level], max:easyArithmeticMax(day,plan.level,topic)};
+    const range = {...termRanges[plan.level], max:arithmeticMax(day,plan.level,topic)};
+    if (day >= ARITHMETIC_RANGE_START_DAY && topic === 'multiplication') {
+      if (plan.level === 'easy') range.factor = [1,12];
+      if (plan.level === 'medium') range.factor = [1,100];
+    }
     let exercise;
     for (let n = 0; n < 300; n++) {
       exercise = generator(pick, range);
