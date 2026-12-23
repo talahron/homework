@@ -3,12 +3,18 @@ import { children, levels, other, subjects } from './catalog.js';
 
 // Cache only in memory. The server chooses the player and returns only the
 // visual levels for the other island. The homework endpoint stays unchanged.
+// Without game time left there is no world in the answer, only the time.
 export function decode(data) {
-  const valid = (p) => subjects.every((s) => Number.isSafeInteger(p?.[s]) && p[s] >= 0);
-  if (!Object.hasOwn(children, data?.student) || !valid(data.progress) || !valid(data.visit))
+  const valid = (p) => subjects.every((s) => Number.isSafeInteger(p?.[s]) && p[s] >= 0),
+    { left, running, sun } = data?.time ?? {},
+    time = { left, running, sun };
+  if (!Object.hasOwn(children, data?.student) || !(Number.isFinite(left) && left >= 0) || typeof running !== 'boolean' || !(sun >= 0 && sun <= 1))
     throw Error('invalid world');
+  if (!left) return { player: data.student, time };
+  if (!valid(data.progress) || !valid(data.visit)) throw Error('invalid world');
   return {
     player: data.student,
+    time,
     gifts: validateGifts(data.gifts === undefined ? [] : data.gifts),
     islands: {
       [data.student]: levels(data.progress),
@@ -16,10 +22,12 @@ export function decode(data) {
     },
   };
 }
-export async function readWorld(key, signal, request = fetch) {
+// Looking is free. With `enter` her time begins to run, and the answer is the
+// same snapshot; while it runs already, that changes nothing.
+export async function readWorld(key, signal, request = fetch, enter = false) {
   if (!/^[a-f0-9]{64}$/.test(key)) throw Error('link');
-  const response = await request('/api/world?game=1', {
-    method: 'GET',
+  const response = await request(enter ? '/api/game/enter' : '/api/world?game=1', {
+    method: enter ? 'POST' : 'GET',
     headers: { Authorization: 'Bearer ' + key },
     cache: 'no-store',
     mode: 'same-origin',
@@ -49,6 +57,11 @@ export async function sendGift(command, refresh) {
       referrerPolicy: 'no-referrer',
     });
     const result = await response.json();
+    // Her time was over when it arrived. Nothing has moved.
+    if (result.error === 'asleep') {
+      refresh({ reconcile: true });
+      return { error: 'asleep' };
+    }
     validateGifts(result.gifts);
     if (!response.ok && !result.error) throw Error('retry');
     return result;
@@ -56,6 +69,8 @@ export async function sendGift(command, refresh) {
     const snapshot = await refresh({ reconcile: true });
     if (!snapshot) throw error;
     const { player, gifts } = snapshot;
+    // Whether it has moved she will see on her next visit.
+    if (!gifts) return { error: 'asleep' };
     const id = command.op === 'make' ? giftId(player, command.source) : command.id;
     const found = gifts.find((row) => row.id === id);
     const applied =
@@ -69,31 +84,33 @@ export async function sendGift(command, refresh) {
     clearTimeout(timer);
   }
 }
-export function watchWorld(onWorld, onError) {
+export function watchWorld(onWorld, onError, clock = () => 0) {
   const key = new URLSearchParams(location.hash.slice(1)).get('key');
   let inFlight,
     previous,
     stopped = false;
-  function refresh({ reconcile = false } = {}) {
-    if (stopped || (document.hidden && !reconcile)) return;
+  function refresh({ reconcile = false, enter = false } = {}) {
+    if (stopped || (document.hidden && !reconcile && !enter)) return;
     // A poll already in progress may predate the write. Queue one read
     // behind it even in a hidden tab. Ordinary events share the latest read.
-    if (inFlight && !reconcile) return inFlight;
-    const next = inFlight ? inFlight.then(() => stopped ? undefined : read()) : read();
+    if (inFlight && !reconcile && !enter) return inFlight;
+    const next = inFlight ? inFlight.then(() => stopped ? undefined : read(enter)) : read(enter);
     const current = next.finally(() => {
       if (inFlight === current) inFlight = undefined;
     });
     inFlight = current;
     return current;
   }
-  async function read() {
+  async function read(enter) {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 12000);
     try {
-      const data = await readWorld(key, ctrl.signal);
+      // How much time is left counts from the question, not from the answer.
+      const asked = clock();
+      const data = await readWorld(key, ctrl.signal, undefined, enter);
       // An item movement must never remount the world, even halfway across.
-      const value = JSON.stringify([data.player, data.islands]);
-      onWorld(data, value !== previous);
+      const value = data.islands ? JSON.stringify([data.player, data.islands]) : previous;
+      onWorld(data, value !== previous, asked);
       previous = value;
       return data;
     } catch (error) {

@@ -1,3 +1,7 @@
+/* It is always noon here, so the sun has no way to go. */
+#sun {
+  display: none;
+}
 #review {
   position: absolute;
   top: max(var(--pad), env(safe-area-inset-top));

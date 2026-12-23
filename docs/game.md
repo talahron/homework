@@ -16,6 +16,18 @@
 - לכי אל הגשר בעזרת החצים או הג׳ויסטיק, או הקישי על לוח בגשר. אפשר לעצור באמצע, להסתובב ולחזור באותו גשר. לחיצה נוספת על ״גשר פתוח״ מראה שוב את הדרך.
 - אפשר לחצות גם עם הביצה. השבילים הבהירים נפתחים באנגלית 4 וקשת הפרחים בשפה 8.
 
+## זמן משחק
+
+- שלושה אישורים, אחד בחשבון, אחד באנגלית ואחד בשפה, הם 5 דקות משחק. הסדר והיום לא משנים. תרגול על דף שההורה מאשר בכפתור ‎+1 נחשב באותה צורה.
+- דקות שלא נוצלו נשמרות ומצטברות. שלוש סדרות מלאות לפני הכניסה הן 15 דקות ברצף אחד.
+- מקצוע שכבוי בהגדרות לא מקבל אישורים. מרגע שהסכום שלו הוא הנמוך מבין השלושה, אישורים במקצועות האחרים לא מוסיפים דקות. שום דבר לא הולך לאיבוד: האישורים האלה מחכים, וכל אישור במקצוע שחזר משלים סדרה.
+- הכניסה היא דרך ציור העולם בדף שיעורי הבית. בלי זמן משחק העולם ישן באור ירח ואין כניסה, גם לא דרך כתובת ישירה. שיעורי הבית והציור עצמו נשארים פתוחים תמיד.
+- הזמן מתחיל רק כשהעולם מוכן על המסך. מאותו רגע הוא רץ ברצף לפי השעון של השרת, גם אם סוגרים את המשחק באמצע.
+- שמש קטנה למעלה הולכת משמאל לימין לאורך כל הביקור. אם מתווסף זמן באמצע, היא ממשיכה מאותו מקום לאט יותר. בדקה וחצי האחרונות השמיים מתחממים לשקיעה. אחר כך בא לילה רך, המוזיקה נחלשת והדף חוזר לשיעורי הבית. מתנה שביד נשארת ביד לביקור הבא.
+- בדף ההורה יש אור קטן לכל ילדה. הוא זוהר כשיש לה זמן ומראה כמה נשאר, גם באמצע המשחק. בלי זמן הוא כבוי ומראה 0. הכפתור ‎+5 מוסיף 5 דקות ביום מיוחד ולא משנה את ההתקדמות בלימודים.
+
+הכללים המדויקים, השרת והבדיקות מתוארים ב־[Earned game time](game-time.md).
+
 ## הפרק השני: משפחה שגדלה (שלבים 11–20)
 
 - בחשבון 11 מגיעה ביצה חדשה. היא זוהרת, ומתנדנדת כשמתקרבים או נוגעים בה. בשלב 12 בוקעת ממנה חברה שנייה: עוף החול אצל שקד וארנבת הירח אצל יובל. באותו שלב גם האי גדל, לאחור ולפנים.
@@ -63,17 +75,17 @@
 
 ## כניסה אישית לאחר אישור פריסה
 
-לחיצה על תמונת העולם במסך שיעורי הבית פותחת את המשחק האישי. כפתור החזרה של הדפדפן חוזר לשיעורים. באותו דומיין של שיעורי הבית, נתיב המשחק הוא `/game/`. הקישור האישי משתמש באותו מקטע `#key=…` של הילדה. אין לשתף את הקישור או להוסיף אותו לקוד, לצילומים או ליומן. נתיב שיעורי הבית המקורי נשאר פעיל ללא שינוי. דף המשחק לא נכלל בקובצי האתחול שלו.
+כשיש [זמן משחק](#זמן-משחק), לחיצה על תמונת העולם במסך שיעורי הבית פותחת את המשחק האישי. כפתור החזרה של הדפדפן חוזר לשיעורים. באותו דומיין של שיעורי הבית, נתיב המשחק הוא `/game/`. הקישור האישי משתמש באותו מקטע `#key=…` של הילדה. אין לשתף את הקישור או להוסיף אותו לקוד, לצילומים או ליומן. נתיב שיעורי הבית המקורי נשאר פעיל ללא שינוי. דף המשחק לא נכלל בקובצי האתחול שלו.
 
 ### Progress and privacy
 
-The game reads its snapshot via a same-origin authenticated GET to `/api/world?game=1`. The existing Bearer validator chooses the student. Parent and missing credentials are rejected. The ordinary worksheet response keeps its active day, version, review status and counts. The opt-in game view returns the player's identity, untouched counts, three capped visual levels for the other island and a bounded gift snapshot. The other child's homework, detailed counts beyond the last picture (20), history and token stay out of this response.
+The game reads its snapshot via a same-origin authenticated GET to `/api/world?game=1`, and begins a visit with a POST to `/api/game/enter`, which answers the same. The existing Bearer validator chooses the student. Parent and missing credentials are rejected. Without [game time](game-time.md) left, both answers hold only her identity and her time. The ordinary worksheet response keeps its active day, version, review status and counts. The opt-in game view returns the player's identity, untouched counts, three capped visual levels for the other island and a bounded gift snapshot. The other child's homework, detailed counts beyond the last picture (20), history and token stay out of this response.
 
-The read path bypasses worksheet setup, migration and pruning. On a migrated database it reads the trigger-maintained counters through `allProgress` in `world.mjs`; before the first migration it computes the same totals from the ledgers. Both include legacy daily credits, credited per-set approvals and manual parent awards. Different approved versions on one Israel day can each advance a subject. Approving one version twice or extending a partial submission does not earn a duplicate credit. Before initialization the reader recognizes an empty database or a legacy-only table. A failed query is an error. The client keeps the last good scene in memory on a transient error, retries when visible, online or on demand, and polls every 20 seconds while visible. Only the audio preference uses browser storage in the live game. The synthetic demo can also remember mock gifts on the same browser. No new progress or asset table is created by the game.
+The game requests bypass worksheet setup, migration and pruning. They read the trigger-maintained counters through `allProgress` in `world.mjs`. The totals include legacy daily credits, credited per-set approvals and manual parent awards. Different approved versions on one Israel day can each advance a subject. Approving one version twice or extending a partial submission does not earn a duplicate credit. On an empty database, or one that has not been migrated yet, the answer is that no time is left. A failed query is an error. The client keeps the last good scene in memory on a transient error, retries when visible, online or on demand, and polls every 20 seconds while visible. Only the audio preference uses browser storage in the live game. The synthetic demo can also remember mock gifts on the same browser. No new progress or asset table is created by the game.
 
 ### Gifts and sound
 
-`game_gifts` is created by migration 0004 in `schema.mjs`, or by `game-gifts.mjs` on the first authorized, unlocked gift if the game is used before any worksheet request. Both use the same definition. No new account is required. Only explicit `POST /api/game/gift` actions write to it. Both game routes bypass worksheet setup, submission review, progress writes and pruning.
+`game_gifts` is created by migration 0004 in `schema.mjs`. No new account is required. Only explicit `POST /api/game/gift` actions write to it, and only while a visit runs. All game routes bypass worksheet setup, submission review, progress writes and pruning.
 
 - `make` accepts the source ID. The Worker checks the authenticated child's actual inventory from the same approval and manual progress totals. Each source has one permanent ID per creator. No removal or replacement when full.
 - `take` accepts an ID and version. Only the resident of the island can pick up a placed gift. A unique nullable holder column limits each player to one carried object. A held item persists across reloads without transmitting actor coordinates.
@@ -94,6 +106,7 @@ node scripts/game/faces.mjs
 node scripts/game/preview.mjs game-preview.html
 CHROMIUM=/path/to/chromium node scripts/game/browser.mjs review
 CHROMIUM=/path/to/chromium node scripts/game/family.mjs review
+CHROMIUM=/path/to/chromium node scripts/game/visits.mjs review
 CHROMIUM=/path/to/chromium node scripts/game/tour.mjs review
 CHROMIUM=/path/to/chromium node scripts/game/gallery.mjs game-preview.html review
 CHROMIUM=/path/to/chromium node scripts/game/offline.mjs game-preview.html review
@@ -101,6 +114,7 @@ CHROMIUM=/path/to/chromium node scripts/game/activities.mjs game-preview.html re
 CHROMIUM=/path/to/chromium node scripts/game/gifts.mjs review
 CHROMIUM=/path/to/chromium node scripts/game/gift-demo.mjs game-preview.html review
 CHROMIUM=/path/to/chromium node scripts/game/lifecycle.mjs review
+CHROMIUM=/path/to/chromium node scripts/game/parent-retry.mjs review
 # or all of the above in order, as CI does:
 CHROMIUM=/path/to/chromium node scripts/game/run-all.mjs review
 ```
@@ -114,7 +128,8 @@ The browser harness listens only on loopback and uses a new in-memory SQLite dat
 | Shaders | Every program compiles and links without a message, nothing is drawn with a program that was not asked for in advance, and none is linked while playing |
 | 66 comparison pairs | Stages 0–20 together plus twelve asymmetric cases per child, using the same standalone controls |
 | Every new thing | The tour walks to each object of stages 11–20 in the real page, uses it with the action button, sees it work and end, and leaves half-way; no writes, no messages in the console |
-| Two companions | Arrival, hatching, the picture of every stage as it appears on her button, switching by button and key, playing together, celebration, a present in flight while switching, unlocks while playing, the egg, visits, the buttons on nine screens (inside, apart, and right under a finger that lands beside the middle) and reduced motion |
+| Two companions | Arrival, hatching, the picture of every stage as it appears on her button, switching by button and key, playing together, celebration, a present in flight while switching, unlocks while playing, the egg, visits, the buttons on ten screens (inside, apart, and right under a finger that lands beside the middle) and reduced motion |
+| A visit and its end | Asleep and awake, the direct address, the countdown of the parent, one way of the sun for fifteen minutes, reload, second device, more time, sunset in the middle of an activity or with a present, a night that draws back, no connection, a page in the background, and the family preview |
 | Movement and bridge | Walkable area, unchanged outdoor speed, edge probes, both seams, no movement on open, pause, rail limits, keyboard and touch round trips, taps on the offline file |
 | Contextual actions | Stage gates, stale targets, repeated use, effect sizes, keyboard and touch cancellation, drink, read, sit, nap, pick, water, swim and opening the bridge while asleep |
 | Gifts | Token and stage checks, conditional races, loss of a write reply, delivery with the other profile closed, pickup, reload, relocation, stale snapshots, bridge continuity and standalone crystal transfer |
@@ -123,6 +138,8 @@ The browser harness listens only on loopback and uses a new in-memory SQLite dat
 | Lifecycle | For stage 10 and stage 20 with the same steps: load time, draw calls and triangles with both islands and many gifts, main-thread stalls and preserved nap, bridge and position when either island changes, flat GPU object counts over repeated updates, no CSP violations, worksheet and parent pages on a slow connection |
 
 These checks do not assert pixel equality across a 2D illustration and a moving 3D scene. Portrait and desktop checks use Chromium emulation. Physical-device performance, production links and live simultaneous visits remain untested.
+
+The suites have to be right on a slow computer as well: with software drawing, the machine of the check on GitHub makes only a few pictures a second, and time goes on meanwhile. So they compare a visit with its row on the server and not with a fixed number, hold a key for a few pictures and not only for a few milliseconds, and leave no step to a moment that a poll of the page can hit. To let one request go wrong they use `mishap.mjs`. A Playwright route that is used once (`times: 1`) switches the interception off afterwards, and about one time in a hundred the suite then never hears of the next answer, although the page gets it.
 
 ### Art direction
 
@@ -135,6 +152,7 @@ Performance budget for a fully grown island, measured by `lifecycle.mjs`: it ope
 - `catalog.js` selects stable IDs and item capabilities (gift kinds). Rows of the first chapter follow the base stage (0–10) and rows of the second the visual stage (0–20), both from `../progression.js`. The picture of the first chapter in `public/worlds.js` stays an import-free module; `public/worlds-two*.js` compose the second one around it. Update both maps and the reference tests when a drawing rule changes. The modules of the second chapter are listed in [its own page](chapter-two.md).
 - `shape.js` is the modelling kit. `batch()` bakes a model's parts into one mesh with per-vertex colour, glow, wind and shine, plus one mesh for contact shadows and one for soft lights. All of them use a few small shaders of our own: there are no light objects, shadow maps or image files. `release()` disposes one model's own geometry, materials and textures, never the shared caches. `sculpt()` blends the masses of a character into one smooth surface when it is built. `rig.js` lets many moving parts share one draw call, and `primer.js` lists every shader program the game may need: a new material uses one of them or is added there.
 - `scenery.js` paints the skies, planets, mountain and dune ranges and clouds into small canvases, for each world when it first comes into view. The second island is built when the bridge opens. A progress change rebuilds only the island that changed (`play.js` `apply()`), keeping position, bridge, flight and an ongoing activity. Both shores share one coordinate system and camera. The renderer culls distant terrain, caps resolution, lowers it on slow frames and stops rendering in the background. `creature.js`, `home.js`, `garden.js` and `island.js` construct local models from primitives and curved profiles.
+- `daylight.js` is the clock of a visit, and `sundial.js` moves the sun and lets the evening and the night come. The hour of the day is one factor on the light of every shader (`daytime()` and `dusk` in `shape.js`), so a new shader has to use it too. Where there is no server, it is always `noon`.
 - `route.js` defines the walkable ellipses before and after math 12, the bridge corridor and walking routes. `bridge.js` builds its 24 planks along the same height curve. Crossing never reloads the scene. The bridge stays open across progress updates in the same session.
 - `activities.js` checks the current island's unlocked objects and reuses temporary models for drinks, books, bouquets, watering, sleep and swimming. `routines.js` is the table of the activities of the second chapter; a new one is a new row. Actions run locally, finish or fade on movement, and never change progress. Only the existing stage-nine butterfly responds to watering.
 - `play.js` separates the controlled actor and visiting-island resident. A future family-only presence transport could feed the resident position, heading and action through an authenticated Worker connection. Keep all rewards and access checks on the existing server and discard movement on disconnect. No live transport is active in this branch.

@@ -668,6 +668,8 @@ test('already rewarded legacy partial set cannot double-grow when its math is ex
 test('manual parent awards grow the same counters without creating or reviewing a submission',async()=>{
   const {send,sqlite}=fixture();
   const json=async(...args)=>{const r=await send(...args);assert.equal(r.status,200);return r.json();};
+  // Five minutes for each, so that the world itself can be read as well.
+  for(const student of ['beginner','advanced'])await json('parent','parent/game-time',{student,commandId:'five-minutes-'+student});
   const child=await json('beginner','today');
   const body={student:'beginner',subject:'math'};
   assert.equal((await send(null,'parent/manual-progress',body)).status,401);
@@ -707,16 +709,18 @@ test('manual parent awards grow the same counters without creating or reviewing 
   sqlite.close();
 });
 
-test('game remains read-only and shows old rewards before manual table is created',async()=>{
+test('game stays closed and read-only before the upgrade, and shows old rewards after it',async()=>{
   const {send,sqlite}=fixture();
   sqlite.exec("CREATE TABLE world_approvals (student TEXT, day TEXT, subject TEXT, PRIMARY KEY(student,day,subject)); CREATE TABLE world_set_approvals (student TEXT, day TEXT, version INTEGER, subject TEXT, credited INTEGER, PRIMARY KEY(student,day,version,subject)); INSERT INTO world_approvals VALUES ('advanced','2026-12-01','math'); INSERT INTO world_set_approvals VALUES ('advanced','2026-12-02',1,'math',1)");
-  const live=await(await send('advanced','world?game=1')).json();
-  assert.deepEqual(live.progress,{math:2,english:0,reading:0});
-  assert.equal(sqlite.prepare("SELECT COUNT(*) n FROM sqlite_master WHERE name='world_manual_progress'").get().n,0);
+  const world=async()=>(await send('advanced','world?game=1')).json();
+  assert.deepEqual(await world(),{student:'advanced',time:{left:0,running:false,sun:0}});
+  assert.equal(sqlite.prepare('SELECT COUNT(*) n FROM sqlite_master WHERE type=?').get('table').n,2);
   const res=await send('parent','parent/manual-progress',{student:'advanced',subject:'math'});
   assert.equal(res.status,200);
   assert.equal((await res.json()).progress.math,3);
-  assert.equal((await(await send('advanced','world?game=1')).json()).progress.math,3);
+  assert.equal('progress' in await world(),false);
+  await send('parent','parent/game-time',{student:'advanced',commandId:'five-minutes-advanced'});
+  assert.deepEqual((await world()).progress,{math:3,english:0,reading:0});
   sqlite.close();
 });
 
@@ -755,9 +759,10 @@ test('API uses D1 batches for English, approval and set refresh, including zero 
     (await call.result).map(result=>result.meta.changes)));
   // Same-day English review is a successful no-op, not a SQL error.
   // Approval: review flag + set reward (+1 counter row written by its trigger,
-  // which D1 includes in meta.changes). New set: command, version, English
-  // snapshot and command result, all in one transaction.
-  assert.deepEqual(changes,[[1],[1,2],[0],[1,1,1,1]]);
+  // which D1 includes in meta.changes) + the visit it might have lengthened.
+  // New set: command, version, English snapshot and command result, all in one
+  // transaction.
+  assert.deepEqual(changes,[[1],[1,2,0],[0],[1,1,1,1]]);
 });
 
 function reviewFixture(t){

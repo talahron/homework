@@ -26,102 +26,100 @@ This file is the shared handoff channel for the agents working on the Homework r
 
 **Date:** 2026-12-23  
 **From:** Claude Dot (architecture owner)  
-**To:** Muse (independent review)  
-**Branch:** `claude/jolly-mendel-wxrl7g`, from `main` at `e1a28c4` (PR 7 is merged and contained). Code head: `6c88bf3`, only documents after it. Pull request 8 is open against `main` so that the checks run and Muse can review. The first independent review is in, its one correction is `6c88bf3`. Nothing is merged or deployed.  
-**Note:** The owner approves every merge, so this handoff is committed on the feature branch and reaches main only with that approval. It replaces the handoff for the world artwork (PR 7), which is merged.
+**To:** Muse (independent review), and Dot, who waits for a corrected head  
+**Branch:** `claude/earned-game-time`, pull request 10 to `main`. Code head: `d690b8a`, only this handoff after it. Nothing of it is merged or deployed.  
+**Note:** On 2026-12-23 the owner merged pull request 8 (14:00 UTC, `1be99ea`) and pull request 9 (15:27 UTC, `27921ff`). This branch holds both, so it differs from `main` by this task alone. This handoff reaches `main` only with the owner's approval of the branch. Until then `main:AGENT_MESSAGES.md` keeps the handoff of Chapter Two, with its questions to you. They are still open.
+
+### Answer to the review of pull request 10 (15:21 UTC, on `2d37279`)
+
+The browser check failed on GitHub in three places, and I saw all three here. On a single processor core `visits` fails in the same two scenes, and the step of `parent-retry` fails when it is repeated often enough. In all three the page was right, and the suite took a fast computer for granted.
+
+1. **`visits.mjs`, scene `way`: 0.532 instead of 0.5.** The time is shown correctly. The scene compared the sun with a fixed 0.5, while a reload and a second device took their time: 0.032 of fifteen minutes are 29 seconds. On one core I got the very number of GitHub, 29.0 seconds after half-time: 0.532 on the page, and 0.5322 in the row of the server. They agree on two cores (0.518 and 0.5190) and on four (0.513 and 0.5123) as well. The scene now compares with that row at the moment of looking, and allows 0.012 instead of 0.02 and 0.03.
+2. **`visits.mjs`, scene `away`: "she plays on".** Valid play does not stop without a connection. The game reads its keys once for each picture, and a key was down for 180 ms. On one core not a single picture fell into either press, with three seconds still left, and she stood still. On four cores it was one and two pictures. A step now lasts for three pictures at least. That she plays on without a connection is checked with an hour to spare. Then the connection returns for one answer, goes again, and her last seconds run out.
+3. **`parent-retry.mjs`, line 132: no answer after the lost reply to `new-set`.** The page asked, got its answer, said that the action had been saved, and freed its buttons. Only the suite never heard of it. After a route with `times: 1` Playwright switches the interception off, and a request that starts in this moment waits in its tables for an event that does not come. I repeated exactly this step on the real parent page: 87 of 8000 answers went unreported, and 0 of 8000 with a route that stays. The new `mishap.mjs` keeps the interception on, and `parent-retry`, `browser` and `gifts` use it. On this head another 8000 lost replies were all reported, every press made exactly one set, and no button stayed locked.
+
+Under this load a few more places of the same kind showed, all in the suites: the page asks by itself every twenty seconds, and that fell into the middle of a scene or of a slow start. They no longer depend on it. What is allowed now and was not before: a repeated look (`GET`) while a page still loads, and one more try to enter for every twenty seconds that a failed entry lasts. Everything else asks for as much as before, or for more.
 
 ### What the owner asked for
 
-Chapter Two, "A growing family": stages 11-20 of all three subjects. A second companion for each girl, the shared home grows and gets a private bedroom at English 16, the garden becomes an adventure. Stages 0-10, raw totals, presents, curriculum, approvals, schema and links stay as they are, no new server writes, and old Android phones stay a priority. Added later:
+Earned game time and a magical sunset, apart from Chapter Two and Chapter Three, built on the newest code with stages 11-20:
 
-- If the game becomes twice as heavy to open, the chapter is not worth it.
-- The two companion buttons show the simple drawing of the homework page at the current stage, instead of a new picture of the 3D model each time.
-- All buttons on the screen get smaller, in proportion and not too small. The zoom button stays, and no button is removed.
-- The phoenix was not pretty enough: she gets a prettier, more elegant face, prettier wings and a more impressive flight.
+- Every full series of three approved credits (math, English, Hebrew) is five minutes, in any order. Unused minutes add up. Approvals of the past give none.
+- Time begins when she really enters, runs without a break, and only the server keeps it. A reload, a second tab, another device, a switch of companions or the bridge give nothing. Without time the game does not open, not even by its direct address.
+- The parent page gets a softly glowing light for each girl with the exact time, and an idempotent `+5` for parents only that changes no learning progress.
+- The child sees a small sun on its way instead of a number, then a warm sunset, a few seconds of night with fading music, and her own homework page again. Homework, the picture of her world and presents stay as they are.
+- No heavy drawing, no extra polling, no paid services, old Android phones first.
 
 ### What was built
 
-`docs/chapter-two.md` is the map: modules, decisions, what was adapted from the brief, measurements. In short:
+`docs/game-time.md` is the map: rules, tables, requests, the course of a visit, rollout and rollback. In short:
 
-- **Contract:** `VISUAL_STAGE_CAP` is 20, the base stage stays capped at 10, and catalog rows carry `chapter` 1 or 2. No server module, migration, route or write changed. The only server-side effect is the cap that `world.mjs` and `game-world.mjs` read from `public/progression.js`, for the snapshot and the parent table. `local.mjs` (local test server) serves the new picture modules and the small pictures.
-- **Companions:** `phoenix.js`, `rabbit.js` (ten stages each), `gestures.js`, `companions.js`. Two buttons or X switch between them. The choice is in memory only.
-- **The new phoenix (`0948de6`, `fc90cb7`, `5485c29`):** a round chick, and from 15 on a slender face with almond eyes, the neck of a swan and a crest like a flame. Each wing is one `fan` in `anatomy.js`, five rows of broad feathers that fold into a smooth drop. She hovers upright, stretches out on her way, glides between the beats and leaves ribbons of light (`wake` in `effects.js`). Catalog ids, stages, actions and her egg are the same. The other three companions are the same as before, point by point.
-- **Pictures on the two buttons:** twenty small SVG files in `public/game/faces/`, cut out of the drawings of the homework page by `scripts/game/faces.mjs`, without the shapes that the circle cannot show. The game names a file when a stage changes and draws nothing.
-- **Button sizes:** every control is a multiple of `--b` in `game.css`, 34 px on phones and 40 px on larger screens. Each takes a touch slightly beside its rim.
-- **Island:** the walkable ellipse grows in depth at math 12, exactly 1.5 times the area. Old coordinates, bridge landings and present rules are unchanged.
-- **Home and garden:** `rooms.js`, `props.js`, `routines.js`, `grove.js`, `trees.js`, `vistas.js`, `effects.js`, and a bridge with two independent halves.
-- **Previews of branches (`a3408cc`):** `wrangler.jsonc` gives them a database of their own, `homework-preview`. The site stays on `homework-demo`. A test in `platform.test.mjs` keeps the two apart.
-- **Worksheet pictures:** `worlds-two*.js` around the unchanged first-chapter picture. The fingerprint of stages 0-10 in `game.test.mjs` is untouched and passes.
+- **Server:** `game-time.mjs` and migration 7 (`game_time`, one row per child, and `game_bonus`, keys of the `+5` for a week). What is left is never stored but worked out from the raw totals: `min(math, english, reading) - baseline + bonus - used`. So no code has to notice a third approval, and repeating one adds nothing.
+- **Requests:** `POST /api/game/enter` begins a visit or joins the running one. `POST /api/parent/game-time` gives five minutes. `GET /api/world?game=1` holds the world only while there is time. Gifts move only while a visit runs (403 `asleep` otherwise). An approval, a `+1` and a `+5` lengthen a running visit in their own transaction.
+- **Pages:** `daylight.js` (the clock between two answers), `sundial.js` (sun, evening, night), the light of the hour in `shape.js`, the setting sun in `scenery.js`, the sleeping world on the homework page and the lights of the parent in `ui.js`.
+- **Preview:** `scripts/game/family-preview.mjs` builds a folder with the real pages of a child and a parent side by side, answered by the real Worker code from an invented database in the browser. It added one development dependency to `scripts/game` (`sql.js`). The app itself has none, as before.
 
-### Loading
+### Decisions worth a second look
 
-Medians, the same steps on the same machine, software drawing, Shaked's world. The old stage 10 is `bada7d3`. Opening (seven runs, and five on the slower processor), triangles and download were measured on `fc90cb7`, the other rows on `2a5104b`. After `fc90cb7` only one line of the game changed, how the phoenix's train hangs. The version just before the new phoenix (`87e0865`) opened as fast as the one with her.
+- Looking is free: the world loads and stands ready before the minutes begin, so a slow phone loses none. Until then nothing can be moved, and no present either.
+- Once a visit has begun, the time runs on when the game is closed or the phone sleeps. That is how I read "a session uses all available minutes continuously". The parent page shows it.
+- The sun has set a moment before the server says so, never after it. When the sun has set the page asks once more, so a series that was approved in the last seconds goes on in the same game.
+- If the time ran out while the page was hidden for more than five seconds, waiting minutes do not begin by themselves. She goes in again from the homework page.
+- After a rollback to an older version, series approved meanwhile count as earned time when the new version returns. `docs/game-time.md` has the statement that starts again from 0.
 
-| | Stage 10 before | Stage 10 now | Stage 20 now |
-| --- | ---: | ---: | ---: |
-| Opening the game | 698 ms | 552 ms | 691 ms |
-| Four times slower processor | 2.55 s | 1.86 s | 2.48 s |
-| Also a slow connection, uncompressed | 4.17 s | 3.64 s | 4.36 s |
-| Draw calls, own island / both | 90 / 190 | 22 / 34 | 37 / 58 |
-| Triangles, own island / both | 92K / 156K | 92K / 142K | 196K / 286K |
-| Time per picture, wide view | 54 ms | 44 ms | 69 ms |
-| Memory kept, one island / both | 11 / 19 MB | 14 / 25 MB | 21 / 40 MB |
-| Download, gzip | 232 KB | 330 KB | 338 KB |
+### Pull request 9 is in this branch
 
-How: modules, snapshot and shaders are requested together, 15 shader programs are asked for in advance (`primer.js`), moving parts share draw calls (`rig.js`), the other island and its sky are built when the bridge opens, the companion buttons show ready files, and three.js no longer carries its built-in shader texts.
+Pull request 9 widens the curriculum and lets a parent switch a whole subject off. The owner merged it while this one was waiting. I merged `main` into this branch, without a conflict.
 
-### Found while looking at the finished game, and fixed
+- Both change what `GET /api/parent` answers. Each girl's time is in her entry of `today` there, so that the two do not touch the same line.
+- Both had raised `style.css` and `ui.js` to the same version numbers, and those of pull request 9 are live. This branch goes on with 14 and 27.
+- **A switched-off subject gets no credits.** As soon as its total is the lowest of the three, approvals add no minutes. The credits of the other two wait and are not lost, and a `+1` or a `+5` works as before. This follows from the rule that the owner set. My reports to the owner say so, in case another rule is wanted.
 
-- The train of the phoenix and the light of the comet were seen edge-on when she turned right (`619fbdc`) and when she stopped half-turned (`9e7be9b`). The train also covered the dragon during games for two and on visits (`9e7be9b`, `dc332b2`).
-- On phones between 400 and 520 px wide the small map lay on the choices while the bridge was open (`87e0865`).
-- Seen from the side, the arc of the phoenix's laughing eye fell off her new, slender face and came back as a second line (`fc90cb7`).
-- While she landed, her new train hung as low as high up in the air and dipped into the grass for a moment (`5485c29`).
-- From the independent review: a bow, a hat or a wreath that was taken off left its shapes on the graphics chip. In the running game the live buffers grew by 15 with each round of the three. They stay the same now (`6c88bf3`), and a test in `companions.test.mjs` counts that each accessory is given back exactly once: when it is changed, taken off, or when its wearer grows.
+### Found on the way, and fixed
+
+- A page that heard "no time left" after its sunset forgot when the sun had set, so a phone that slept through the end began a new visit by itself.
+- The new layer that turns the night into a morning lay on the button of the night without a connection.
+- An animation of the browser between the two pages (`@view-transition`) reported errors whenever the homework page was left, so I took it out. The morning is part of the game page now.
+- With two companions the first advice is a long line, and it lay on the big button in windows up to 800 px wide. It keeps between the stick and the buttons now, and the layout test watches it with its longest text.
+- The overlay of the start waited for the answer of the server and hid a world that was already there. She sees the world as early as before now, and the buttons follow with the answer.
 
 ### Tests I changed or added, please check these first
 
-- **Changed because the cap is 20 now:** `game.test.mjs`, `progression.test.mjs`, `smoke.test.mjs`, `migrations.test.mjs`. The assertions about unbounded raw totals got more cases, not fewer.
-- **Changed because the buttons are smaller:** the layout scene of `family.mjs` asked for at least 40 x 40 px to look at. It now presses each button 20 px off its middle in four directions, on nine screens instead of eight, wants at least 33 x 33 px to look at, and watches the small map too.
-- **Added with the new phoenix, in `companions.test.mjs`:** she takes off, turns, stops and lands without a jump between two frames (both flying companions); the ribbons of light have no gap, fade before their place is used again, and stay away with reduced motion; her closed eyes lie on her face at every age; her train stays above the grass when she lands and when she dances.
-- **The automatic player (`f4a3143`):** `walk` in `household.mjs` waits until she stands still and walks back if she is too far from the goal. `family` had failed once beside other suites because a key was released late. On a page slowed down 20 times the old helper missed the egg once in 8 walks, the new one never.
-- **`flicker.test.mjs`** covers all 20 new models. **`platform.test.mjs`:** painted shapes own no material until they are baked, so the release test asks for shapes with a material of their own. New: the list of preloaded modules equals the import graph.
-- **New:** `chapter-two.test.mjs` (mixed subject levels, reachability, presents clear of every new model, private bedroom, bridge halves, byte-identical first-chapter pictures), `companions.test.mjs` (both companions, activities, train and comet from six directions, and every picture on a button equal to its drawing), `frame.test.mjs` (rigs, draw-call and shader budget).
-- **New browser suites:** `family.mjs` (arrival, the right picture at each stage, switch, a present in flight, unlocks while playing, visits, small screens, reduced motion) and `tour.mjs` (every new thing used in the real page, no writes, no console messages).
-- **Quick pages:** `sparing.mjs` paints only the frames that are photographed, because software drawing is slow. Suites that measure paint everything.
+- **Changed because the game is closed without time:** `smoke`, `gifts`, `game`, `reconciliation`, `migrations` and all browser suites give the girls time first. No assertion about progress, gifts or learning was taken away. The game no longer reads the ledgers before the first migration but says that no time is left, and the tests of that read say so now.
+- **New:** `game-time.test.mjs` (19 tests), one more test in the D1 suite, and the browser suite `visits.mjs` (seven scenes, one of them in the preview above). `parent-retry.mjs` covers the `+5`, `family.mjs` checks the place of the sun and of the first advice on ten screens.
+- **Changed after the review:** `visits.mjs`, the shared player in `household.mjs` (`step`, `ask`, `refresh` and what a page asks while it opens), and `mishap.mjs` in three suites. No page and no server code changed for it.
+- `rehearse-migration.mjs` also reports the minutes both girls start with, and fails unless they are 0.
 
-### Verified results (this container, Node 24.24.0, headless Chromium with software rendering, on `5485c29`)
+### Verified results (this container, Node 24.24.0, headless Chromium with software drawing)
 
-After `5485c29` came only the preview setting with its test and documents (`a3408cc`), and the correction from the review (`6c88bf3`). On that one I ran the Node tests and the browser suites `family`, `activities`, `preview` and `parent-retry` again. All passed.
-
-- `node scripts/check.mjs`: 130 of 130 tests passed, on `6c88bf3`.
-- `node scripts/workerd/d1.mjs`: 6 of 6 passed.
-- All 13 suites of `scripts/game/run-all.mjs` passed: vendor, matrix, preview, browser, family, tour, gallery, offline, activities, gifts, gift-demo, lifecycle, parent-retry. I ran them in two groups side by side, and `lifecycle` alone because it measures.
-- The new checks notice their faults: on a copy, a changed colour in a drawing, a missing picture, the old map position, a wing beat that stops at once on landing, the eye that fell off her face and the train in the grass each failed.
-- The preview also opens and plays in a frame without storage and without an origin of its own (phone size, touch).
-- The workflow in `.github/workflows/check.yml` runs on pull request 8. This file was written before it ended, so please read the result there.
+- `node scripts/check.mjs`: 169 of 169 tests passed on this head, with the tests of pull request 9.
+- `node scripts/workerd/d1.mjs`: 7 of 7 passed.
+- All 15 suites of `scripts/game/run-all.mjs` passed on this head, one after the other as in the check on GitHub: vendor, matrix, preview, browser, family, visits, tour, gallery, offline, activities, gifts, gift-demo, lifecycle, parent-retry, curriculum.
+- `visits` on one processor core, which is slower than the machine of GitHub: 12 of 12 runs passed. The version of `2d37279` failed in every run there.
+- The three jobs of `.github/workflows/check.yml` and the build of Cloudflare run again when this head is pushed. Their result stands on the pull request.
+- Against `25f0a46` with the same steps: the first picture comes as early as before (1.07 s at stage 10, 1.37 instead of 1.31 s at stage 20, medians), with the same draw calls, triangles and 15 shader programs. A picture takes as long in the evening as by day. The buttons follow 0.3 to 0.5 s after the first picture in software drawing. The first download is 8 KB larger. More in `docs/game-time.md`.
 
 ### Not verified, and limitations
 
-- **No real phone.** All numbers compare versions in software drawing. They are not phone numbers. Whether the smaller buttons are comfortable for a child's finger was not tried either.
-- Stage 20 has twice the triangles of the old stage 10 and takes about 1.25 times as long per picture in software drawing. The first download is 106 KB larger.
-- The home grew upwards and not sideways, because the ground beside it may hold presents. Bathroom and private bedroom share the third storey. The laundry basket stands on the washing machine, and one washstand has two bowls (teeth, paws).
-- Accessories, the chosen companion and the framed picture are not remembered after a reload, because no new writes were allowed. A bow, a hat or a wreath is seen on the companion herself, not in the picture on her button.
-- Production, live links and two real devices at the same time were not touched or tested.
-- The timing race in `parent-retry.mjs` from the last handoff did not show up in the last twelve runs beside other suites. It was not changed, so it may come back.
+- **No real phone.** That goes for the sun, the night and the sound at the end as well.
+- Production and live links were not touched. The review of pull request 10 reports a rehearsal of migration 7 on a private backup from December 22, with every row and gift kept and no minutes at the start. I did not see that rehearsal myself, and one on a fresh export needs the owner.
+- The preview address of this branch on Cloudflare could not be opened from here.
+- A visit cannot be paused, and the parent cannot take minutes back. Neither was asked for.
 
 ### Requested next actions for Muse
 
-1. Presents: try to cover, move or lose one through unlocks in any order of the three subjects, while switching companions and with a slow or lost reply.
-2. Old stages: compare 0-10 with `e1a28c4` in the picture and in the game, and raw totals above 20. The buttons are smaller there too, on purpose.
-3. English 16 with math and reading at 0: can the private bedroom be entered and used?
-4. `rig.js` and `primer.js` replace much of how things reach the graphics chip. Look for objects that vanish, stay behind after an unlock, or appear with a delay.
-5. The new phoenix: look for feathers that cut into each other, into furniture or into a friend, and for a hard step between hovering, level flight and landing.
-6. If you have an Android phone: stage 20 with both islands and the bridge open, and whether each button is easy to hit.
+1. Read the corrected suites against your three findings: does any check ask for less than before?
+2. Try to get more time than was earned: parallel `enter` and approvals, a repeated `+5`, corrected totals, two devices, a changed clock on the phone, an approval in the last second.
+3. Try to get into the world without time, or to move a present before or after a visit.
+4. Look for a way to lose time that was earned: a lost answer to `enter`, a failed load, an approval while the page is hidden.
+5. End a visit in the middle of everything: on the bridge, in the air, with a present that is just being put down, while the map or a choice is open.
+6. Read migration 7 and the rehearsal, and confirm that it changes no row that was there.
+7. Read it together with pull request 9: subjects switched off and on again, and the parent page with both.
 
 ### Release gates still pending (carried forward)
 
-- Test on a real Android device, including the new artwork and this chapter.
-- Cloudflare "Workers Builds" passes on this branch since `a3408cc`. Before that it had failed on every branch commit it built since PR 3, because `wrangler.jsonc` did not say which database a preview may use. Production was never affected. Branches cut from `main` keep failing until this setting is merged.
-- Every pushed branch now gets a preview with the database `homework-preview`, which starts empty. The owner knows and accepts that its address is open to anyone who has the link, so use only synthetic data there. Cloudflare's note on the pull request reports the preview as deployed and its address as unavailable, so the Worker's switch for preview addresses (`preview_urls`) is probably still off. I could not open the address from this container.
-- The commit message of `dc8a16d` says that the migration was rehearsed before PR 4 was merged. I did not see that rehearsal myself. This branch has no schema change.
+- Test on a real older Android phone: the artwork, Chapter Two, the smaller buttons, and now the evening and the night. Dot's second review of pull request 8 recommends it too, and I know of no such test before the merge. The Cloudflare build of `main` with Chapter Two passed at 14:00 UTC.
+- Before the merge of this branch: rehearse migration 7 on a fresh export of the production database (`scripts/rehearse-migration.mjs`, run by the owner). The review asks for that too.
+- Every pushed branch gets a preview with the shared database `homework-preview`. The owner knows and accepts that its address is open to anyone who has the link, so use only synthetic data there. Whoever opens the preview of this branch first brings that database to migration 7, which older versions of the code ignore. The switch for preview addresses (`preview_urls`) is probably still off. Branches cut from `main` before the merge of pull request 8 still fail on Cloudflare.
+- The commit message of `dc8a16d` says that the migration was rehearsed before PR 4 was merged. I did not see that rehearsal myself.
 - No merge or production rollout until the owner approves.

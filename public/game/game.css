@@ -245,6 +245,138 @@ svg.icon {
   font-size: 9px;
   line-height: 14px;
 }
+/* The sun of this visit, on the way it still has before it. */
+#sun {
+  position: absolute;
+  top: calc(max(var(--pad), env(safe-area-inset-top)) - 5px);
+  left: 50%;
+  width: calc(var(--b) * 3.4);
+  transform: translateX(-50%);
+}
+#sun svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+#sun path {
+  stroke-linecap: round;
+}
+#sun .under,
+#sun .way,
+#sunGone {
+  fill: none;
+}
+#sun .under {
+  stroke: #1b1740;
+  stroke-width: 5;
+  opacity: 0.22;
+}
+#sun .way {
+  stroke: #fff6e0;
+  stroke-width: 2.1;
+  stroke-dasharray: 0.1 5.6;
+  opacity: 0.85;
+}
+#sunGone {
+  stroke: #ffdc92;
+  stroke-width: 2.1;
+}
+#sun .moon {
+  fill: #fff3cf;
+  opacity: 0.9;
+}
+#sun .shine {
+  opacity: 0.32;
+}
+#sun .mountains,
+#sun .space {
+  transition: opacity 1.4s;
+}
+#sun:not([data-land='advanced']) .mountains,
+#sun:not([data-land='beginner']) .space,
+#sun .tired,
+#sun[data-late='true'] .open {
+  opacity: 0;
+}
+#sun[data-late='true'] .tired {
+  opacity: 1;
+}
+/* More time was earned: the sun is glad, and goes on more slowly. */
+#sun.more .shine {
+  animation: glad 1.8s ease-out;
+}
+@keyframes glad {
+  30% {
+    opacity: 0.95;
+    transform: scale(1.7);
+  }
+}
+/* The night after a visit. The game sets how far it has come. */
+#night {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  color: #fff3d6;
+  background: linear-gradient(#0b0e2c, #191a4a 55%, #382b6d);
+  opacity: var(--veil, 0);
+}
+#night > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+#night > svg path {
+  stroke: #e9ecff;
+  stroke-linecap: round;
+}
+#night > svg .glint {
+  stroke: none;
+  fill: #ffeec2;
+}
+#night::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: #eff8f3;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.6s;
+}
+#night.morning::after {
+  opacity: 1;
+}
+/* The moon rises when the sky is already there. */
+#night > div {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  opacity: var(--veil, 0);
+}
+#night > div > svg {
+  width: 104px;
+  margin-bottom: 14px;
+}
+#night b {
+  font-size: 1.7rem;
+}
+#night p {
+  min-height: 1.4em;
+  margin: 10px 24px 0;
+  line-height: 1.4;
+}
+#ui {
+  transition: opacity 1.1s;
+}
+#ui.asleep {
+  opacity: 0;
+}
+#ui.asleep * {
+  pointer-events: none;
+}
 #choices {
   position: absolute;
   right: max(var(--pad), env(safe-area-inset-right));
@@ -328,9 +460,17 @@ svg.icon {
   padding: 9px 20px;
   font-weight: bold;
 }
+/* The first advice, in the middle between the stick and the buttons. */
 #hint {
+  left: calc(var(--pad) + var(--b) * 2.6);
+  right: calc(var(--pad) + var(--b) * 3.9);
   bottom: var(--pad);
+  width: fit-content;
+  max-width: none;
+  margin: auto;
+  transform: none;
   font-size: 14px;
+  text-wrap: balance;
   opacity: 0.94;
 }
 #toast {
@@ -420,8 +560,22 @@ svg.icon {
     --b: 34px;
   }
   #hint {
-    bottom: calc(var(--pad) + var(--b) * 2.25 + 12px);
     font-size: 13px;
+  }
+}
+/* On an upright phone the buttons need the whole first row, and the last one. */
+@media (max-width: 560px) {
+  #hint {
+    left: 10%;
+    right: 10%;
+    bottom: calc(var(--pad) + var(--b) * 2.25 + 12px);
+  }
+  #sun {
+    top: calc(max(var(--pad), env(safe-area-inset-top)) + var(--b) + 5px);
+    width: calc(var(--b) * 3.9);
+  }
+  #state.soft {
+    top: calc(max(var(--pad), env(safe-area-inset-top)) + var(--b) * 2 + 46px);
   }
 }
 @media (max-width: 520px) {
@@ -438,5 +592,6 @@ svg.icon {
 @media (prefers-reduced-motion: reduce) {
   * {
     transition: none !important;
+    animation: none !important;
   }
 }

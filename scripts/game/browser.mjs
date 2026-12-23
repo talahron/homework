@@ -11,6 +11,8 @@ import { chromium } from 'playwright-core';
 import { createLocalServer } from '../../local.mjs';
 import { subjects } from '../../public/game/catalog.js';
 import { programs } from './household.mjs';
+import { mishap } from './mishap.mjs';
+import { allow } from './playtime.mjs';
 const out = resolve(process.argv[2] || 'review');
 mkdirSync(out, { recursive: true });
 const roles = ['beginner', 'advanced', 'parent'];
@@ -40,6 +42,8 @@ function monitor(page) {
 const capture = (page, id) => page.screenshot({ path: out + '/' + id + '.png' });
 const waitForText = (page, id, value) =>
   page.waitForFunction(([id, v]) => document.getElementById(id).textContent === v, [id, value]);
+// She can play from the moment her visit has begun.
+const inside = (page, id) => page.waitForSelector('canvas[data-area=' + id + '][data-hour]');
 async function refresh(page) {
   const event = page.waitForResponse((r) => r.url().endsWith('/api/world?game=1'));
   await page.evaluate(() => window.dispatchEvent(new Event('online')));
@@ -60,10 +64,11 @@ try {
   await page.goto(origin + '/game/');
   await page.waitForFunction(() => document.querySelector('#state p').textContent.includes('הקישור'));
   assert.equal(requests.length, 0);
+  await allow(origin, tokens.parent);
   await go(page, 'parent');
   await page.waitForFunction(() => document.querySelector('#state p').textContent.includes('הקישור'));
   await go(page, 'beginner');
-  await page.waitForSelector('canvas[data-area=beginner]');
+  await inside(page, 'beginner');
   assert(!(await page.isVisible('#flight')));
   assert(!(await page.isVisible('#floor')));
   // Build all 21 visual stages of each subject with the actual browser modules.
@@ -218,7 +223,7 @@ try {
   await waitForText(page, 'flight', 'לעוף');
   await page.waitForTimeout(1100);
   await capture(page, 'desktop');
-  await page.route('**/api/world?game=1', (r) => r.fulfill({ status: 503, json: {} }), { times: 1 });
+  await mishap(page, '**/api/world?game=1', (r) => r.fulfill({ status: 503, json: {} }));
   await refresh(page);
   await page.waitForSelector('#state.soft:visible');
   assert(await page.isVisible('#flight'));
@@ -255,7 +260,7 @@ try {
   });
   monitor(mobile);
   await go(mobile, 'beginner');
-  await mobile.waitForSelector('canvas[data-area=beginner]');
+  await inside(mobile, 'beginner');
   await mobile.waitForSelector('#flight:visible');
   await mobile.tap('#flight');
   await waitForText(mobile, 'flight', 'לנחות');
@@ -283,11 +288,13 @@ try {
   await hold(mobile, 'Left', 78, session);
   assert((await position(mobile)).x < 79);
   console.log('Expanded edge reached and left on mobile');
-  assert(
-    requests.length > 6 && requests.every(([method, path]) => method === 'GET' && path === '/api/world?game=1'),
-  );
+  // Each girl went in once. Reloads and a second device joined the same visit.
+  const looks = requests.filter(([method, path]) => method === 'GET' && path === '/api/world?game=1'),
+    others = requests.filter((r) => !looks.includes(r));
+  assert(looks.length > 6);
+  assert.deepEqual(others, Array(2).fill(['POST', '/api/game/enter']));
   assert.deepEqual(errors, []);
-  console.log('Touch, joystick, camera and read-only request log passed');
+  console.log('Touch, joystick, camera and the request log passed: one entry for each girl, otherwise only reads');
   await mobile.close();
   // Regression check through both original pages, with the same test server.
   await go(page, 'beginner', '/');

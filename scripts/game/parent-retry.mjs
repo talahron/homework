@@ -11,6 +11,7 @@ import { once } from 'node:events';
 import { DatabaseSync } from 'node:sqlite';
 import { chromium } from 'playwright-core';
 import { createLocalServer } from '../../local.mjs';
+import { mishap } from './mishap.mjs';
 
 const out = resolve(process.argv[2] || 'review');
 mkdirSync(out, { recursive: true });
@@ -39,22 +40,18 @@ const plus = (page, student, subject) =>
 const message = (page) => page.locator('[role=status]').first().textContent();
 // The request reaches the server and commits; the browser never sees the reply.
 const loseReply = (page, path) =>
-  page.route(
-    '**/api/' + path,
-    async (route) => {
-      await route.fetch();
-      await route.abort('connectionreset');
-    },
-    { times: 1 },
-  );
+  mishap(page, '**/api/' + path, async (route) => {
+    await route.fetch();
+    await route.abort('connectionreset');
+  });
 // The request never reaches the server.
-const dropRequest = (page, path) => page.route('**/api/' + path, (route) => route.abort('connectionreset'), { times: 1 });
-// Press a +1 button and wait until its request ended (reply or failure) and
-// the dashboard refresh that follows has been answered.
-async function press(page, locator) {
-  const ended = page.waitForEvent('requestfinished', { predicate: (r) => r.url().endsWith('/manual-progress') })
+const dropRequest = (page, path) => mishap(page, '**/api/' + path, (route) => route.abort('connectionreset'));
+// Press a +1 or +5 button and wait until its request ended (reply or failure)
+// and the dashboard refresh that follows has been answered.
+async function press(page, locator, path = '/manual-progress') {
+  const ended = page.waitForEvent('requestfinished', { predicate: (r) => r.url().endsWith(path) })
     .then(() => 'ok');
-  const failed = page.waitForEvent('requestfailed', { predicate: (r) => r.url().endsWith('/manual-progress') })
+  const failed = page.waitForEvent('requestfailed', { predicate: (r) => r.url().endsWith(path) })
     .then(() => 'lost');
   const refreshed = page.waitForResponse((r) => r.url().endsWith('/api/parent'));
   await locator.click();
@@ -234,6 +231,58 @@ try {
   assert.equal(await childPage.locator('.english-picture-button').count(), 6);
   await childPage.close();
   console.log('Saved parent settings take effect after issuing a new set on the same day: passed');
+
+  // 9. Five minutes of game time are given once, whatever happens to the reply,
+  // and they change no learning progress.
+  const path = '/game-time',
+    bonus = (student) => db.prepare('SELECT bonus n FROM game_time WHERE student=?').get(student).n,
+    five = (student) => page.locator('.game-light[data-student=' + student + '] button'),
+    shown = (student) => page.textContent('.game-light[data-student=' + student + '] b'),
+    // Every table except the two of the game time.
+    tables = db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT IN ('game_time','game_bonus')").all(),
+    learned = () => JSON.stringify(tables.map(({ name }) => db.prepare('SELECT * FROM ' + name).all())),
+    before = learned();
+  await page.bringToFront();
+  await page.reload();
+  await page.waitForSelector('.game-light');
+  dialogs.length = 0;
+  answer = false;
+  await five('beginner').click();
+  assert.equal(dialogs.length, 1, 'it asks first');
+  assert.match(dialogs[0], /ליובל 5 דקות משחק/);
+  await page.waitForTimeout(300);
+  assert.deepEqual([bonus('beginner'), await shown('beginner')], [0, '0'], 'a dismissed question gives nothing');
+  answer = true;
+  await loseReply(page, 'parent/game-time');
+  await press(page, five('beginner'), path);
+  assert.deepEqual([bonus('beginner'), await shown('beginner')], [1, '5']);
+  await page.reload();
+  await page.waitForSelector('.game-light.lit');
+  assert.deepEqual(await unsent(page), []);
+  dialogs.length = 0;
+  answer = false;
+  await five('beginner').click();
+  assert.match(dialogs[0], /כבר נשמרו/);
+  await page.waitForTimeout(300);
+  assert.equal(bonus('beginner'), 1);
+  answer = true;
+  await press(page, five('beginner'), path);
+  assert.deepEqual([bonus('beginner'), await shown('beginner')], [2, '10']);
+  // Never arrived: sent again once, as the same command. She has five minutes
+  // already, from the credits in all three subjects above.
+  await dropRequest(page, 'parent/game-time');
+  await press(page, five('advanced'), path);
+  assert.deepEqual([bonus('advanced'), await shown('advanced')], [0, '5']);
+  const [waiting] = await unsent(page),
+    again = [];
+  await page.reload();
+  await page.waitForSelector('.game-light');
+  page.on('request', (req) => req.url().endsWith(path) && again.push(req.postDataJSON()));
+  await press(page, five('advanced'), path);
+  assert.deepEqual(again, [{ student: 'advanced', commandId: waiting.id }]);
+  assert.deepEqual([bonus('advanced'), await shown('advanced')], [1, '10']);
+  assert.equal(learned(), before);
+  console.log('Five minutes more: lost reply, lost request and a second press passed, learning untouched');
   assert.deepEqual(errors, []);
   console.log('Parent retry checks passed');
 } catch (error) {

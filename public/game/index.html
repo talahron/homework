@@ -10,6 +10,7 @@
     <!-- Every module of the game, so that they arrive together instead of one
          level of imports after another. platform.test.mjs keeps the list true. -->
     <link rel="modulepreload" href="./progress.js" />
+    <link rel="modulepreload" href="./daylight.js" />
     <link rel="modulepreload" href="./gift-rules.js" />
     <link rel="modulepreload" href="./catalog.js" />
     <link rel="modulepreload" href="../progression.js" />
@@ -40,6 +41,7 @@
     <link rel="modulepreload" href="./routines.js" />
     <link rel="modulepreload" href="./scenery.js" />
     <link rel="modulepreload" href="./shape.js" />
+    <link rel="modulepreload" href="./sundial.js" />
     <link rel="modulepreload" href="./trees.js" />
     <link rel="modulepreload" href="./vistas.js" />
   </head>
@@ -56,6 +58,39 @@
       <div id="pets" hidden role="group" aria-label="עם מי משחקים">
         <button id="pet0" aria-pressed="true"><img alt="" /></button>
         <button id="pet1" aria-pressed="false"><img alt="" /></button>
+      </div>
+      <!-- The time of this visit: one small sun for each of the two worlds, on
+           its way to the moon. sundial.js moves it. -->
+      <div id="sun" role="progressbar" aria-label="הדרך של השמש בזמן המשחק" aria-valuemin="0" aria-valuemax="100">
+        <svg viewBox="0 0 132 48" aria-hidden="true">
+          <path class="under" d="M13 36Q66-2 119 36" />
+          <path class="way" d="M13 36Q66-2 119 36" />
+          <path id="sunGone" pathLength="100" stroke-dasharray="0 200" d="M13 36Q66-2 119 36" />
+          <path class="moon" d="M121.5 30.6a6 6 0 1 0 3.6 8.6a5 5 0 0 1-3.6-8.6Z" />
+          <g id="sunBody">
+            <g class="mountains">
+              <circle class="shine" r="15" fill="#ffc861" />
+              <path fill="#ffb545" d="M0-12.6 2.9-8.3 7.4-10.2 7.5-5.2 12.4-4 9.6 0 12.4 4 7.5 5.2 7.4 10.2 2.9 8.3 0 12.6-2.9 8.3-7.4 10.2-7.5 5.2-12.4 4-9.6 0-12.4-4-7.5-5.2-7.4-10.2-2.9-8.3Z" />
+              <circle r="7.9" fill="#ffe6a0" />
+              <path fill="#fff8de" d="M-5.6-2.6A6.2 6.2 0 0 1 .4-6.3 7.6 7.6 0 0 0-5.6-2.6Z" />
+            </g>
+            <g class="space">
+              <circle class="shine" r="15" fill="#ff9be4" />
+              <ellipse rx="13.6" ry="4.4" transform="rotate(-18)" fill="none" stroke="#a7f3ff" stroke-width="1.5" />
+              <path fill="#ffb7e6" stroke="#ffb7e6" stroke-width="4.4" stroke-linejoin="round" d="M0-8.4 2.6-3.4 8-2.6 4.1 1.3 5 6.8 0 4.2-5 6.8-4.1 1.3-8-2.6-2.6-3.4Z" />
+              <path fill="#ffe3f6" d="M-1-8.2-3.4-3.2-7.4-2.4A11 11 0 0 1-1-8.2Z" />
+            </g>
+            <g class="face">
+              <circle cx="-3.6" cy="1.5" r="1.4" fill="#ff8f8f" opacity=".7" />
+              <circle cx="3.6" cy="1.5" r="1.4" fill="#ff8f8f" opacity=".7" />
+              <g fill="none" stroke="#6b3b5e" stroke-width="1.15" stroke-linecap="round">
+                <path class="open" d="M-2.7-.9v.8M2.7-.9v.8" stroke-width="1.7" />
+                <path class="tired" d="M-3.9-.4q1.2 1.2 2.4 0M1.5-.4q1.2 1.2 2.4 0" />
+                <path d="M-1.8 1.9Q0 3.7 1.8 1.9" />
+              </g>
+            </g>
+          </g>
+        </svg>
       </div>
       <div id="map" hidden aria-hidden="true"><i></i><i></i><b id="marker"></b></div>
       <div id="joystick" aria-label="גרירה להליכה"><i></i></div>
@@ -75,6 +110,25 @@
       <div id="hint" role="status"></div>
       <div id="toast" role="status"></div>
     </main>
+    <section id="night" role="status" hidden>
+      <svg viewBox="0 0 400 400" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <path stroke-width="1" opacity=".75" d="M12 110h0M13 359h0M14 253h0M21 380h0M33 95h0M41 232h0M45 29h0M45 390h0M51 169h0M52 102h0M57 256h0M74 149h0M77 66h0M80 290h0M82 375h0M88 159h0M99 279h0M100 239h0M103 80h0M106 326h0M124 349h0M130 394h0M143 272h0M147 352h0M150 182h0M170 46h0M179 29h0M193 289h0M223 180h0M228 57h0M229 342h0M237 120h0M274 233h0M278 380h0M292 279h0M293 371h0M306 134h0M314 361h0M315 75h0M337 255h0M348 240h0M358 323h0M362 85h0M380 300h0M383 318h0M386 261h0" />
+        <path stroke-width="1.7" d="M6 87h0M18 186h0M34 250h0M67 12h0M80 100h0M118 33h0M128 95h0M177 333h0M183 114h0M207 254h0M211 29h0M260 245h0M275 22h0M303 161h0M308 111h0M332 281h0M334 156h0M378 335h0M386 160h0M387 380h0" />
+        <path class="glint" d="M128 107q.5 4.5 5 5-4.5.5-5 5-.5-4.5-5-5 4.5-.5 5-5M272 87q.5 4.5 5 5-4.5.5-5 5-.5-4.5-5-5 4.5-.5 5-5M152 295q.5 4.5 5 5-4.5.5-5 5-.5-4.5-5-5 4.5-.5 5-5M262 317q.5 4.5 5 5-4.5.5-5 5-.5-4.5-5-5 4.5-.5 5-5M52 163q.5 4.5 5 5-4.5.5-5 5-.5-4.5-5-5 4.5-.5 5-5M348 231q.5 4.5 5 5-4.5.5-5 5-.5-4.5-5-5 4.5-.5 5-5" />
+      </svg>
+      <div>
+        <svg viewBox="0 0 100 100" aria-hidden="true">
+          <circle cx="47" cy="50" r="46" fill="#ffe7a8" opacity=".09" />
+          <path fill="#ffe9b4" d="M62 14A38 38 0 1 0 84 72 32 32 0 0 1 62 14Z" />
+          <path fill="#fff8e2" d="M52 13.6A38 38 0 0 0 13.5 52 44 44 0 0 1 52 13.6Z" />
+          <circle cx="31" cy="62" r="4.6" fill="#ff9f8f" opacity=".55" />
+          <path fill="none" stroke="#6b3b5e" stroke-width="2.6" stroke-linecap="round" d="M23 51q4 4.5 8.5.5M33 70q6 3.5 11-1" />
+        </svg>
+        <b>לילה טוב</b>
+        <p></p>
+        <button id="again" hidden>לנסות שוב</button>
+      </div>
+    </section>
     <section id="state" role="status">
       <b>שני איים</b>
       <p>העולם מתעורר…</p>

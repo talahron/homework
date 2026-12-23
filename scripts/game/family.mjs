@@ -322,18 +322,21 @@ async function visit() {
 async function screens() {
   const home = await household({ beginner: all(20), advanced: all(20) }),
     page = await home.play(browser, 'beginner', { view: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }),
-    sizes = [[320, 568], [360, 740], [390, 844], [430, 932], [568, 320], [740, 360], [844, 390], [768, 1024], [1280, 720]];
-  const look = async (name) => {
+    sizes = [[320, 568], [360, 740], [390, 844], [430, 932], [568, 320], [740, 360], [844, 390], [700, 600], [768, 1024], [1280, 720]];
+  const look = async (name, hint = '') => {
     for (const [width, height] of sizes) {
       await page.setViewportSize({ width, height });
       await page.waitForTimeout(120);
-      const faults = await page.evaluate(() => {
+      const faults = await page.evaluate((hint) => {
+        document.getElementById('hint').textContent = hint;
         const wrong = [],
-          // The small map takes no touch, but it may not lie on a button either.
-          seen = [...document.querySelectorAll('#ui button, #joystick, #map')].filter((b) => b.checkVisibility()).map((b) => [b, b.getBoundingClientRect()]);
+          // The small map, the sun and the first advice take no touch, but they
+          // may not lie on a button either.
+          still = ['map', 'sun', 'hint'],
+          seen = [...document.querySelectorAll('#ui button, #joystick, #map, #sun, #hint')].filter((b) => b.checkVisibility()).map((b) => [b, b.getBoundingClientRect()]);
         for (const [b, r] of seen) {
           if (r.left < -0.5 || r.top < -0.5 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5) wrong.push(b.id + ' leaves the screen');
-          if (b.id !== 'map') {
+          if (!still.includes(b.id)) {
             // They are small to look at. A finger that lands 20 pixels beside
             // the middle still has to press this one and no other.
             for (const [x, y] of [[0, 0], [-20, 0], [20, 0], [0, -20], [0, 20]])
@@ -351,7 +354,7 @@ async function screens() {
           }
         }
         return { wrong, seen: seen.map(([b]) => b.id) };
-      });
+      }, hint);
       assert.deepEqual(faults.wrong, [], name + ' at ' + width + '×' + height + ' ' + faults.seen);
       if (process.env.PHOTOS) await page.photo(`${out}/screen-${name}-${width}x${height}.png`);
       look.most = Math.max(look.most ?? 0, faults.seen.length);
@@ -359,7 +362,7 @@ async function screens() {
     await page.setViewportSize({ width: 844, height: 390 });
   };
   const c = origin.beginner;
-  await look('outside');
+  await look('outside', 'חצים להליכה · גרירה לסיבוב · רווח לפעולה · נגיעה בתמונה מחליפה דמות');
   await page.walk(c - 10.4, -3, 0.3);
   await goTo(page, 'beginner', all(20), 'fridge');
   assert.equal((await page.state()).picks.length, 4);

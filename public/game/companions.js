@@ -124,7 +124,8 @@ export function tend(who, { t, dt, base, inside, slope = 0, lead, close, reduced
     // over to where it is free and hides nobody.
     const dx = lead.p.x - p.x,
       near = Math.hypot(dx, lead.p.z - p.z) < (who.turned ? 6.5 : 5.5);
-    who.turned = !!pet.train && !who.rest && near && dx > (who.turned ? 0.3 : 0.8);
+    // To doze off she lies down as she stands.
+    if (!who.rest?.dozing) who.turned = !!pet.train && !who.rest && near && dx > (who.turned ? 0.3 : 0.8);
     who.angle = glide(who.angle, who.turned ? facing : 0.08, 5);
   }
   if (who.rest) who.was = who.rest;

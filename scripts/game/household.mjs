@@ -12,6 +12,7 @@ import { buildIsland } from '../../public/game/island.js';
 import { back, front, inHome } from '../../public/game/home.js';
 import { nearness, offered } from '../../public/game/routines.js';
 import { onIsland, origin, roomStep } from '../../public/game/route.js';
+import { allow, leave, settle, visit } from './playtime.mjs';
 import { frames, painting, photograph, sparing } from './sparing.mjs';
 
 export const all = (n) => ({ math: n, english: n, reading: n });
@@ -33,7 +34,8 @@ const linked = (most) => {
   };
 };
 
-export async function household(stages) {
+// `parts` of five minutes are given to both girls on top of what they earn.
+export async function household(stages, { parts = 12 } = {}) {
   const roles = ['beginner', 'advanced', 'parent'],
     keys = Object.fromEntries(roles.map((r) => [r, randomBytes(32).toString('hex')])),
     db = new DatabaseSync(':memory:'),
@@ -54,16 +56,18 @@ export async function household(stages) {
       }
   }
   for (const [student, progress] of Object.entries(stages)) await award(student, progress);
-  // Every table except the one that keeps presents.
+  await allow(host, keys.parent, undefined, parts);
+  // Every table except those that keep presents and the time of the visit.
   const study = () =>
     db
-      .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name!='game_gifts' ORDER BY name")
+      .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT IN ('game_gifts','game_time') ORDER BY name")
       .all()
       .map(({ name }) => [name, db.prepare('SELECT * FROM "' + name + '"').all()]);
   const gifts = () => (db.prepare("SELECT 1 FROM sqlite_master WHERE name='game_gifts'").get() ? db.prepare('SELECT * FROM game_gifts').all() : []);
 
-  // One player in the real page. `asked` collects every request to the API.
-  // With `quick` only the frames for a photo are really drawn.
+  // One player in the real page. `asked` collects every request to the API from
+  // the moment she is in. With `quick` only the frames for a photo are really
+  // drawn.
   async function play(browser, student, { view = { width: 720, height: 460 }, quick = true, ...context } = {}) {
     const page = await browser.newPage({ viewport: view, ...context }),
       wrong = [],
@@ -77,14 +81,25 @@ export async function household(stages) {
       if (url.origin !== host || url.searchParams.has('key')) wrong.push('unexpected destination');
       if (url.pathname.startsWith('/api/')) asked.push(r.method() + ' ' + url.pathname + url.search);
     });
+    const running = visit(db, student).ends > Date.now();
     await page.goto(host + '/game/#key=' + keys[student]);
-    await page.waitForSelector('canvas[data-area=' + student + ']');
+    await page.waitForSelector('canvas[data-area=' + student + '][data-hour]');
+    // Going in is a look and one write, and a visit that runs needs no other.
+    // While a slow computer still loads, the page may look once more.
+    const [first, ...then] = asked.splice(0);
+    assert.equal(first, 'GET /api/world?game=1');
+    assert.deepEqual(then.filter((r) => r !== first), running ? [] : ['POST /api/game/enter']);
     // The first pictures.
     await frames(page, 6);
     await painting(page, !quick);
     const photo = (path) => photograph(page, { path }, !quick);
-    // Leave whatever she is doing by walking on: long enough for a frame.
-    const step = (key = 'ArrowRight') => page.keyboard.press(key, { delay: 180 });
+    // Leave whatever she is doing by walking on: long enough for a few frames,
+    // however slow this computer is.
+    const step = async (key = 'ArrowRight') => {
+      await page.keyboard.down(key);
+      await Promise.all([page.waitForTimeout(180), frames(page, 3)]);
+      await page.keyboard.up(key);
+    };
     const state = () =>
       page.evaluate(() => {
         const text = (id) => document.getElementById(id).textContent;
@@ -144,25 +159,30 @@ export async function household(stages) {
         far = Math.max(...[x, z].map((goal, k) => Math.abs((goal ?? at[k]) - at[k])));
       }
     }
-    // Ask the server again at once instead of within twenty seconds.
+    // Ask the server again at once instead of within twenty seconds. A look
+    // that is already on its way may be older than what was changed just now,
+    // so this one goes behind it (`reconcile`, see progress.js).
+    async function ask() {
+      const question = page.waitForRequest((r) => r.url().endsWith('/api/world?game=1'));
+      await page.evaluate(() => window.dispatchEvent(Object.assign(new Event('online'), { reconcile: true })));
+      await (await question).response();
+    }
+    // The same, and long enough for a new model.
     async function refresh() {
-      const answer = page.waitForResponse((r) => r.url().endsWith('/api/world?game=1'));
       await painting(page, true);
-      await page.evaluate(() => window.dispatchEvent(new Event('online')));
-      await answer;
-      // Long enough for a new model.
+      await ask();
       await page.waitForTimeout(250);
       await frames(page, 6);
       await painting(page, !quick);
     }
-    return Object.assign(page, { state, until, walk, step, photo, refresh, wrong, asked, host });
+    return Object.assign(page, { state, until, walk, step, photo, ask, refresh, wrong, asked, host });
   }
   function close() {
     server.closeAllConnections();
     server.close();
     db.close();
   }
-  return { award, study, gifts, play, close, keys, host };
+  return { award, study, gifts, play, close, keys, host, allow: (student, n = 1) => allow(host, keys.parent, student, n), leave: (student, ms) => leave(db, student, ms), settle: (student) => settle(db, student), visit: (student) => visit(db, student) };
 }
 
 // Where to stand so that the action button offers this thing and nothing else:

@@ -1,5 +1,5 @@
 import * as T from './three.js';
-import { clamp, clock, dice, group, picture, rgb, share, sheet, tau } from './shape.js';
+import { clamp, clock, dice, dusk, glow, group, picture, rgb, share, sheet, tau, today } from './shape.js';
 
 // Painted backdrops. Skies, planets, ridges and clouds are drawn once per page
 // into small canvases with soft brushes, then shown on a few flat quads.
@@ -455,11 +455,12 @@ void main() {
 }`;
 const cloudFragment = `
 uniform sampler2D map;
+uniform vec3 dusk;
 varying vec2 vUv;
 varying vec4 vTone;
 void main() {
   vec4 c = texture2D(map, vUv);
-  gl_FragColor = vec4(c.rgb * vTone.rgb, c.a * vTone.a);
+  gl_FragColor = vec4(c.rgb * vTone.rgb * dusk, c.a * vTone.a);
 }`;
 const cache = new Map();
 function kept(key, make) {
@@ -494,7 +495,7 @@ export function clouds(g, rows, tones) {
         new T.ShaderMaterial({
           vertexShader: cloudVertex,
           fragmentShader: cloudFragment,
-          uniforms: { time: clock, map: { value: kept('cloudMap', cloudTexture) } },
+          uniforms: { time: clock, dusk, map: { value: kept('cloudMap', cloudTexture) } },
           transparent: true,
           depthWrite: false,
         }),
@@ -520,7 +521,10 @@ export function backdrop(camera, space) {
   };
   const large = space && quad('rose', () => celestial('rose'), -8),
     small = quad(space ? 'aqua' : 'sun', () => celestial(space ? 'aqua' : 'sun'), -8),
-    land = quad(space ? 'dunes' : 'peaks', () => panoramaTexture(space), -7, 0.5);
+    land = quad(space ? 'dunes' : 'peaks', () => panoramaTexture(space), -7, 0.5),
+    pictures = [...rig.children];
+  // The last light behind the ridges. It is there only while the sun sets.
+  let ember = null;
   // `shown` runs from 0 to 1 as this world comes into view.
   const place = (width, height, yaw, shown, pitch) => {
     // The arriving landscape is solid well before the leaving one has gone, so
@@ -529,7 +533,7 @@ export function backdrop(camera, space) {
       opacity = f * f * (3 - 2 * f);
     rig.visible = opacity > 0;
     if (!rig.visible) return;
-    for (const m of rig.children) m.material.opacity = opacity;
+    for (const m of pictures) m.material.opacity = opacity;
     const aspect = width / height,
       u = height / 10,
       near = Math.min(1, aspect * 1.16) * u;
@@ -543,11 +547,24 @@ export function backdrop(camera, space) {
     }
     const s = (space ? 2.55 : 6.1) * near;
     small.scale.set(s, s, 1);
-    small.position.set((3.16 * aspect - yaw * 0.27) * u, (space ? 3.1 : 3.3) * u + tilt * 0.2, -4);
+    // In the evening the sun goes down behind the peaks. The planet stays.
+    const { evening, night } = today;
+    small.position.set((3.16 * aspect - yaw * 0.27) * u, (space ? 3.1 : 3.3 - 2.9 * evening) * u + tilt * 0.2, -4);
+    if (evening && !ember) {
+      ember = glow(rig, space ? '#ff5d94' : '#ff7437', 0, 0, -6, 1);
+      ember.renderOrder = land.renderOrder - 1.6;
+      ember.frustumCulled = false;
+    }
+    if (ember) {
+      ember.visible = evening > 0 && night < 1;
+      ember.material.opacity = opacity * evening * (1 - night) * (space ? 0.62 : 0.8);
+      ember.scale.set(Math.max(width * 1.5, 13 * u), 8.6 * u, 1);
+      ember.position.set(space ? -0.6 * u : small.position.x * 0.8, 1.5 * u + tilt, -6);
+    }
     const tall = 10 * u,
       wide = Math.max((tall * panorama.width) / panorama.height, width * 1.16 + 1.7 * u);
     land.scale.set(wide, tall, 1);
     land.position.set(-yaw * 0.83 * u, 1.35 * u - tall * (0.5 - panorama.horizon / panorama.height) + tilt, 0);
   };
-  return { place, maps: rig.children.map((m) => m.material.uniforms.map.value) };
+  return { place, maps: pictures.map((m) => m.material.uniforms.map.value) };
 }

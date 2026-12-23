@@ -47,7 +47,7 @@ list (`node scripts/schema.mjs --write`), so
 `npx wrangler d1 migrations apply homework-demo --remote` reaches the same state.
 Before merging a schema change, rehearse it on a local export:
 `node scripts/rehearse-migration.mjs backup.sql` (see
-[rollout](docs/architecture-improvements.md#rollout-and-rollback)). Old demo rows are not read by the production dashboard.
+[rollout](docs/architecture-improvements.md#5-rollout-and-rollback)). Old demo rows are not read by the production dashboard.
 
 Every other branch gets a preview (`npx wrangler preview`) with a database of its
 own, `homework-preview`, which starts empty. Anyone with the address can open a
@@ -117,11 +117,19 @@ These tools are never installed or executed on the Cloudflare Worker.
 
 ## Separate 3D game
 
-[Play and review instructions](docs/game.md) · [Item and unlock matrix](docs/matrix.md) · [Chapter Two](docs/chapter-two.md)
+[Play and review instructions](docs/game.md) · [Item and unlock matrix](docs/matrix.md) · [Chapter Two](docs/chapter-two.md) · [Earned game time](docs/game-time.md)
 
 The optional `/game/` entry uses the same child link fragment and the existing
 approval counts. The worksheet keeps the original independent SVG. The standalone
 review build uses only synthetic levels and includes an SVG comparison panel.
+
+The world is open while a child has earned time. Every full series of three
+approvals, one per subject in any order, is worth five minutes; unused minutes
+add up. Time begins when she goes in and runs without a break by the server's
+clock. A small sun crosses the sky meanwhile, and after sunset the game leads
+back to the same homework page. The parent page shows what each girl has left
+and can add five minutes on an exceptional day. The homework, the picture of the
+world and every approval stay available without game time.
 
 ## Personal worlds and parent approvals
 Each child starts with an egg on a bare surface. Math approvals develop the

@@ -15,6 +15,8 @@ import { decode, readWorld } from './public/game/progress.js';
 import { matrix } from './scripts/game/matrix.mjs';
 
 const zero = { math: 0, english: 0, reading: 0 };
+const night = { left: 0, running: false, sun: 0 },
+  waiting = { left: 300000, running: false, sun: 0 };
 const students = Object.keys(children);
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 test('only the original default handler is exposed as the Worker entry point', () => {
@@ -200,21 +202,27 @@ function family() {
     assert.equal(writes, before, 'game must not initialize, prune or write');
     return result;
   }
-  return { sql, send, live };
+  // Without game time there is nothing to look at: five minutes for each.
+  async function give() {
+    for (const student of students)
+      assert.equal((await send('parent', 'parent/game-time', { student, commandId: 'five-minutes-' + student })).status, 200);
+  }
+  return { sql, send, live, give };
 }
 
 test('game without a token or with parent access is denied. Empty DB stays empty', async () => {
   const { send, live, sql } = family();
   assert.equal((await send(null, 'world?game=1&student=advanced')).status, 401);
   assert.equal((await send('parent', 'world?game=1')).status, 403);
-  assert.deepEqual((await live('beginner')).islands, { beginner: zero, advanced: zero });
+  assert.deepEqual(await live('beginner'), { player: 'beginner', time: night });
   assert.equal(sql.prepare('SELECT COUNT(*) n FROM sqlite_master').get().n, 0);
   assert.equal((await (await send('advanced', 'world?game=1&student=beginner')).json()).student, 'advanced');
   sql.close();
 });
 for (const subject of subjects)
   test('real local submission and duplicate approval only affect Shaked ' + subject, async () => {
-    const { send, live, sql } = family();
+    const { send, live, give, sql } = family();
+    await give();
     const role = 'advanced';
     const { day, version, questions } = await (await send(role, 'today')).json();
     assert.equal(day, '2026-12-04');
@@ -232,6 +240,7 @@ for (const subject of subjects)
       assert.deepEqual((await live('beginner')).islands, { beginner: zero, advanced: expected });
       assert.deepEqual(await (await send(role, 'world')).json(), {
         progress: expected,
+        time: waiting,
         day,
         version,
         reviewed: false,
@@ -242,8 +251,8 @@ for (const subject of subjects)
     sql.close();
   });
 test('visual cap is independent of raw history and guest view only returns visual levels', async () => {
-  const { send, live, sql } = family();
-  await send('beginner', 'today');
+  const { send, live, give, sql } = family();
+  await give();
   const insert = sql.prepare('INSERT INTO world_approvals VALUES (?,?,?)');
   const grow = (from, to) => {
     for (let i = from; i <= to; i++) insert.run('beginner', '2026-11-' + String(i).padStart(2, '0'), 'english');
@@ -265,30 +274,40 @@ test('visual cap is independent of raw history and guest view only returns visua
   sql.close();
 });
 test('API errors and incomplete responses cannot become an empty world', async () => {
+  const whole = { student: 'beginner', progress: zero, visit: zero, gifts: [], time: waiting };
+  assert.deepEqual(decode(whole).islands, { beginner: zero, advanced: zero });
   for (const response of [
     Response.json({}, { status: 503 }),
-    Response.json({ student: 'beginner', progress: zero }),
-    Response.json({ student: 'advanced', progress: { math: 4 }, visit: zero }),
+    Response.json({ ...whole, visit: undefined }),
+    Response.json({ ...whole, student: 'advanced', progress: { math: 4 } }),
+    Response.json({ ...whole, student: 'parent' }),
+    ...[undefined, {}, { ...waiting, left: -1 }, { ...waiting, left: '5' }, { ...waiting, running: 1 }, { ...waiting, sun: 2 }].map((time) =>
+      Response.json({ ...whole, time }),
+    ),
   ]) {
     await assert.rejects(readWorld(randomBytes(32).toString('hex'), undefined, async () => response));
   }
+  // Without time there is no world, even if somebody were to send one.
+  assert.deepEqual(decode({ ...whole, time: night }), { player: 'beginner', time: night });
 });
 
-test('old approvals remain visible before initialization. A legacy reservation cannot add a second credit', async () => {
-  const { sql, send, live } = family();
+test('old approvals wait for the upgrade. A legacy reservation cannot add a second credit', async () => {
+  const { sql, send, live, give } = family();
   sql.exec(approvalSchema);
   sql.prepare('INSERT INTO world_approvals VALUES (?,?,?)').run('advanced', '2026-12-01', 'english');
+  assert.deepEqual(await live('advanced'), { player: 'advanced', time: night });
+  assert.equal(sql.prepare("SELECT COUNT(*) n FROM sqlite_master WHERE name='world_set_approvals'").get().n, 0);
+  await give();
   const saved = await live('advanced');
   assert.deepEqual(saved.islands.advanced, { ...zero, english: 1 });
-  assert.equal(sql.prepare("SELECT COUNT(*) n FROM sqlite_master WHERE name='world_set_approvals'").get().n, 0);
-  await send('advanced', 'today');
   sql.prepare('INSERT INTO world_set_approvals VALUES (?,?,?,?,0)').run('advanced', '2026-12-01', 0, 'english');
   assert.deepEqual(await live('advanced'), saved);
   sql.close();
 });
 
 test('partial sets on the same Israeli day earn separately. Same-set retries do not grow the game', async () => {
-  const { sql, send, live } = family();
+  const { sql, send, live, give } = family();
+  await give();
   const student = 'advanced';
   for (let i = 0; i < 2; i++) {
     if (i) assert.equal((await send('parent', 'new-set', { student })).status, 200);

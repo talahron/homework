@@ -1,32 +1,30 @@
 import { readGifts } from './game-gifts.mjs';
-import { allProgress, ledgerProgress, blankProgress } from './world.mjs';
+import { enterGame, noTime, timeLeft, timeRows } from './game-time.mjs';
+import { allProgress } from './world.mjs';
 import { visualStages } from './public/progression.js';
 
 // A game read never initializes or migrates D1. A game bookmark can be the
-// first request on an empty installation, or the first read after an upgrade.
-async function tablesForVisit(db) {
-  const { results } = await db
-    .prepare(
-      "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('world_approvals','world_set_approvals','world_manual_progress','world_progress','game_gifts')",
-    )
-    .all();
-  return new Set(results.map((row) => row.name));
-}
-async function countsForVisit(db, tables) {
-  // Migrated database: read the trigger-maintained counters (at most 12 rows).
-  if (tables.has('world_progress') && tables.has('world_manual_progress')) return allProgress(db);
-  // Not yet migrated: the original ledger computation, read-only.
-  if (tables.has('world_approvals'))
-    return ledgerProgress(db, { sets: tables.has('world_set_approvals'), manual: tables.has('world_manual_progress') });
-  return { beginner: blankProgress(), advanced: blankProgress() };
+// first request on an empty installation, or the first read after an upgrade:
+// there is no game time yet then, and the homework page brings the rest.
+const upgraded = new WeakSet();
+async function hasTime(db) {
+  if (upgraded.has(db)) return true;
+  const table = await db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='game_time'").first();
+  if (table) upgraded.add(db);
+  return Boolean(table);
 }
 // The snapshot contains the player's raw totals, the other island's visual
 // stages only, and the bounded gift rows. Never homework, answers, keys or
 // the other child's raw totals.
-export async function gameWorld(db, student) {
-  const tables = await tablesForVisit(db);
-  const counts = await countsForVisit(db, tables);
-  const gifts = tables.has('game_gifts') ? await readGifts(db) : [];
+// It opens a world, so only a child who has game time left receives it; for
+// anyone else the answer says just that. Looking is free: time begins to run
+// with `enter`.
+export async function gameWorld(db, student, now, enter = false) {
+  if (!(await hasTime(db))) return { student, time: noTime };
+  if (enter) await enterGame(db, student, now);
+  const [counts, rows, gifts] = await Promise.all([allProgress(db), timeRows(db), readGifts(db)]);
+  const time = timeLeft(rows[student], counts[student], now);
+  if (!time.left) return { student, time };
   const guest = counts[student === 'beginner' ? 'advanced' : 'beginner'];
-  return { student, progress: counts[student], visit: visualStages(guest), gifts };
+  return { student, progress: counts[student], visit: visualStages(guest), gifts, time };
 }

@@ -24,14 +24,15 @@ function family(t) {
   const keys = Object.fromEntries(
     Object.entries(tokens).map(([s, k]) => [createHash('sha256').update(k).digest('hex'), s]),
   );
-  const d1 = sqliteD1(db);
+  const d1 = sqliteD1(db),
+    now = new Date('2026-12-21T07:10:00Z');
   async function send(who, body, path = 'game/gift') {
     const request = new Request('https://local.invalid/api/' + path, {
       method: body ? 'POST' : 'GET',
       headers: { Authorization: 'Bearer ' + (tokens[who] ?? '') },
       body: body && JSON.stringify(body),
     });
-    const r = await handleApi(request, d1, new Date('2026-12-21T07:10:00Z'), keys);
+    const r = await handleApi(request, d1, now, keys);
     const result = await r.json();
     if (result.gifts) validateGifts(result.gifts);
     return { ...result, status: r.status };
@@ -41,6 +42,14 @@ function family(t) {
     for (let i = 0; i < n; i++)
       assert.equal((await send(parent, { student: s, subject: 'reading' }, 'parent/manual-progress')).status, 200);
   }
+  // Presents are made and moved while a visit runs, so both girls get five
+  // minutes from the parent and go into the world.
+  async function open() {
+    for (const student of [a, b]) {
+      assert.equal((await send(parent, { student, commandId: 'five-minutes-' + student }, 'parent/game-time')).status, 200);
+      assert.equal((await send(student, {}, 'game/enter')).time.running, true);
+    }
+  }
   const study = () =>
     Object.fromEntries(
       db
@@ -48,19 +57,21 @@ function family(t) {
         .all()
         .map(({ name }) => [name, db.prepare('SELECT * FROM ' + name).all()]),
     );
-  return { send, world, award, study, d1, db };
+  return { send, world, award, open, study, d1, db, now };
 }
 
 test('gift identity is token-bound. Empty, locked or forged requests write nothing', async (t) => {
-  const { send, world, award, db } = family(t);
+  const { send, world, award, open, db } = family(t);
   assert.equal((await send(null, make())).status, 401);
   assert.equal((await send(parent, make())).status, 403);
   assert.equal((await send(a, undefined)).status, 405);
   assert.equal((await send(a, make())).status, 403);
-  assert.deepEqual((await world(a)).gifts, []);
+  assert.equal((await world(a)).gifts, undefined);
   assert.equal(db.prepare('SELECT COUNT(*) n FROM sqlite_master').get().n, 0);
   await award(b, 10);
   await award(a, 1);
+  await open();
+  assert.deepEqual((await world(a)).gifts, []);
   for (const cmd of [
     make('sofa'),
     make('constructor'),
@@ -81,8 +92,9 @@ test('gift identity is token-bound. Empty, locked or forged requests write nothi
   assert.equal((await world(b)).gifts[0].holder, a);
 });
 test('offline delivery, retry after lost response, custody, return, manual +1 and learning isolation', async (t) => {
-  const { send, world, award, study } = family(t);
+  const { send, world, award, open, study } = family(t);
   await award(a, 6);
+  await open();
   const before = study();
   const inHand = (await send(a, make())).gifts[0];
   assert.equal((await send(a, make('crystals'))).status, 409);
@@ -110,14 +122,15 @@ test('offline delivery, retry after lost response, custody, return, manual +1 an
   assert.equal('gifts' in (await send(b, null, 'world')), false);
 });
 test('same-snapshot races cannot duplicate, double-hold or overwrite a newer placement', async (t) => {
-  const { award, world, d1 } = family(t);
+  const { award, world, open, d1, now: at } = family(t);
   await award(a, 10);
   await award(b, 10);
+  await open();
   const race = async (...attempts) => {
     const responses = await Promise.all(attempts.map((args) => updateGift(d1, ...args)));
     assert.deepEqual(responses.map((r) => r.status).sort(), [200, 409]);
   };
-  const first = await gameWorld(d1, a);
+  const first = await gameWorld(d1, a, at);
   await race([a, first, make()], [a, first, make('crystals')]);
   const hand = (await world(a)).gifts[0];
   const w = await world(a);
@@ -159,8 +172,9 @@ test('same-snapshot races cannot duplicate, double-hold or overwrite a newer pla
   assert.equal(result.gifts.filter((g) => g.holder).length, 1);
 });
 test('only clear ground works, including future unlocks. Invalid drops leave the item in hand', async (t) => {
-  const { send, award, world } = family(t);
+  const { send, award, open, world } = family(t);
   await award(a, 6);
+  await open();
   const held = (await send(a, make('crystals'))).gifts[0];
   for (const [x, z] of [
     ...Object.values(gardenSites),
@@ -238,8 +252,9 @@ test('the visual item moves on the same scene. Out-of-order poll cannot restore 
 });
 
 test('mushroom gift is unlocked at reading four, preserves progress and transfers custody', async t => {
-  const {send, world, award, study} = family(t);
+  const {send, world, award, open, study} = family(t);
   await award(a, 3);
+  await open();
   assert.equal((await send(a, make('mushrooms'))).status, 403);
   await award(a, 1);
   const before = study();

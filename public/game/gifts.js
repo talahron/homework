@@ -207,7 +207,8 @@ export function giftsLayer(send, toast, note, reduced) {
     selected = offered = null;
     try {
       const result = await send(command);
-      if (who !== player) return;
+      // After sunset nothing moves any more, and nobody needs to hear why.
+      if (who !== player || result.error === 'asleep') return;
       merge(result.gifts);
       if (result.error) {
         toast(result.error === 'occupied' ? 'נסי ליד' : 'המתנה התעדכנה');

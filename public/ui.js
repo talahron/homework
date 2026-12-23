@@ -296,8 +296,29 @@ function worldSection(work,onRevision) {
   add('h2','העולם שלי',container);
   const art=add('a','',container);
   art.className='world-art';
-  art.href='/game/#'+new URLSearchParams({key:token});
-  art.setAttribute('aria-label','כניסה לעולם שלי');
+  // The world is awake while she has game time. It sleeps otherwise: her picture
+  // stays as it is, but there is no way in. The server keeps the time, and the
+  // game asks it again.
+  const caption=add('p','',container), how=add('p','',container);
+  caption.className='world-time';
+  how.className='world-how';
+  const showTime=({left=0,running}={})=>{
+    const minutes=Math.max(1,Math.round(left/60000)), many=minutes===1?'דקה אחת':minutes+' דקות';
+    art.classList.toggle('asleep',!left);
+    if(left) {
+      art.href='/game/#'+new URLSearchParams({key:token});
+      art.removeAttribute('role');
+    } else {
+      art.removeAttribute('href');
+      art.setAttribute('role','img');
+    }
+    art.setAttribute('aria-label',left?'כניסה לעולם שלי':'העולם שלי');
+    // It is written only when it changes, so it is not read out at every check.
+    const say=(line,text)=>{if(line.textContent!==text)line.textContent=text;};
+    say(caption,!left?'העולם ישן עכשיו':running?'העולם ער עוד '+many:'מחכות לך '+many+' משחק');
+    say(how,left?'':'הוא יתעורר כשחשבון, אנגלית ושפה יאושרו');
+  };
+  showTime(work.time);
   // The scene is composed only of trusted local, numeric-stage SVG artwork.
   let current=null;
   const seenKey='world-seen:'+work.student;
@@ -346,6 +367,7 @@ function worldSection(work,onRevision) {
         return;
       }
       if(state.needsRevision)onRevision(state.submitted);
+      showTime(state.time);
       update(state.progress);
     } catch {} finally {checking=false;}
   }
@@ -572,6 +594,7 @@ async function parentView() {
   const refresh = add('button','רענון');
   const message = add('p','');
   message.setAttribute('role','status');
+  const playtime=gameTime();
   const progress=add('div','');
   const today = add('div','');
   const reviews=add('div','');
@@ -579,6 +602,66 @@ async function parentView() {
   add('h2','תרגול יומי',settings);
   const forms = new Map();
   let busy = false, approving=false, currentDay=null;
+  // A small light for each girl. It glows while she has game time left and shows
+  // how much, to the second while she is playing. Going in needs no approval.
+  // The +5 is for an exceptional day and changes no learning progress.
+  function gameTime(){
+    const area=add('div','');area.className='game-time';
+    add('h2','זמן משחק',area);
+    add('p','חשבון, אנגלית ושפה מאושרים = 5 דקות משחק.',area).className='manual-hint';
+    const lights=new Map();
+    let ticking;
+    const paint=()=>{
+      let running=false;
+      for(const {row,state,playing,shown} of lights.values()){
+        const left=Math.max(0,state.left-(state.running?performance.now()-state.at:0));
+        const seconds=Math.ceil(left/1000), now=state.running&&left>0;
+        running||=now;
+        row.classList.toggle('lit',left>0);
+        shown.textContent=now?Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0'):Math.ceil(left/60000);
+        playing.hidden=!now;
+      }
+      clearTimeout(ticking);
+      if(running)ticking=setTimeout(paint,1000);
+    };
+    return data=>{
+      for(const child of data.today){
+        let light=lights.get(child.student);
+        if(!light){
+          const row=add('div','',area);row.className='game-light';row.dataset.student=child.student;
+          add('i','',row).setAttribute('aria-hidden','true');
+          const name=add('strong',child.label,row);
+          const playing=add('small','במשחק עכשיו',name);
+          const amount=add('span','',row);
+          const shown=add('b','',amount);shown.dir='ltr';
+          amount.append(' דקות');
+          const button=add('button','+5',row);
+          button.className='manual-progress';
+          button.setAttribute('aria-label','תוספת של 5 דקות משחק ל'+child.label);
+          button.onclick=()=>more(button,child);
+          lights.set(child.student,light={row,playing,shown});
+        }
+        light.state={left:0,running:false,...child.time,at:performance.now()};
+      }
+      paint();
+    };
+  }
+  async function more(button,{student,label}){
+    if(busy||approving)return;
+    const key='game-time:'+student;
+    // An earlier press whose reply was lost turned out to be saved.
+    const again=savedEarlier(key);
+    if(!window.confirm(again?'5 הדקות הקודמות של '+label+' כבר נשמרו. להוסיף עוד 5?'
+      :'להוסיף ל'+label+' 5 דקות משחק? ההתקדמות בלימודים לא תשתנה.'))return;
+    if(again)forget(key);
+    approving=true;button.disabled=true;
+    try{
+      await command(key,'parent/game-time',{student},currentDay);
+      message.textContent='נוספו 5 דקות משחק ל'+label+'.';
+      await load();
+    } catch(err){message.textContent=err.message;await load();}
+    finally{approving=false;button.disabled=false;}
+  }
   const showProgress=data=>{
     progress.replaceChildren();
     add('h2','התקדמות',progress);
@@ -681,7 +764,7 @@ async function parentView() {
       }
     }
   }
-  async function load() {
+  async function load(lightsOnly=false) {
     if (busy) return;
     busy = true;
     refresh.disabled = true;
@@ -691,6 +774,8 @@ async function parentView() {
       const note=reconcile(data);
       if(note)message.textContent=note;
       date.textContent = 'היום: '+formatDay(data.day);
+      playtime(data);
+      if(lightsOnly)return;
       showProgress(data);
       today.replaceChildren();
       add('h2','היום',today);
@@ -727,10 +812,11 @@ async function parentView() {
     } catch (err) { message.textContent=err.message; }
     finally { busy=false; refresh.disabled=false; }
   }
-  refresh.onclick=load;
+  refresh.onclick=()=>load();
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!approving)load();});
   await load();
-  setInterval(()=>{if(!document.hidden&&!approving&&!reviews.querySelector('details[open]'))load();},30000);
+  // While a parent is reading an answer, only the lights are refreshed.
+  setInterval(()=>{if(!document.hidden&&!approving)load(!!reviews.querySelector('details[open]'));},30000);
 }
 
 try {

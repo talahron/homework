@@ -4,6 +4,7 @@ import {
   clock,
   cone,
   dice,
+  dusk,
   flat,
   group,
   halo,
@@ -245,11 +246,11 @@ export function current(space, kind) {
     : [[0.2, 0.6, 0.76], [0.55, 0.91, 0.92], [1.0, 1.0, 0.97], [1.0, 0.82, 0.74], [1.0, 0.9, 0.6]];
   const material = share(
     new ShaderMaterial({
-      uniforms: { time: clock, kind: { value: fall ? 2 : kind ? 1 : 0 }, deep: { value: deep }, clear: { value: clear }, foam: { value: foam }, sheen: { value: sheen }, gleam: { value: gleam } },
+      uniforms: { time: clock, dusk, kind: { value: fall ? 2 : kind ? 1 : 0 }, deep: { value: deep }, clear: { value: clear }, foam: { value: foam }, sheen: { value: sheen }, gleam: { value: gleam } },
       vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
       fragmentShader: `
 uniform float time, kind;
-uniform vec3 deep, clear, foam, sheen, gleam;
+uniform vec3 deep, clear, foam, sheen, gleam, dusk;
 varying vec2 vUv;
 vec3 pond(vec2 p, float r) {
   float w = sin(p.x * 9.0 + time * 1.1 + sin(p.y * 7.0 - time * 0.8)) + sin(p.y * 11.0 - time * 0.9 + p.x * 4.0);
@@ -281,6 +282,7 @@ void main() {
   float r = length(p);
   if (kind > 1.5) gl_FragColor = falls();
   else gl_FragColor = vec4(kind > 0.5 ? lagoon(p, r) : pond(p, r), 1.0);
+  gl_FragColor.rgb *= dusk;
 }`,
       transparent: fall,
       // Solid water does not blend at all, so it needs no program of its own.

@@ -34,6 +34,8 @@ import { createCreature } from './creature.js';
 import { clamp, clock, dispose, joints, mood, pi, release, spark, tau, vec } from './shape.js';
 import { CHAPTER_ONE_STAGES, subjects } from '../progression.js';
 import { $, button, inputs, sound } from './controls.js';
+import { bedtime, noon } from './daylight.js';
+import { visit } from './sundial.js';
 
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const mix = (from, to, k) => from + (to - from) * k;
@@ -49,7 +51,9 @@ const leaving = { swim: 'לצאת', sleep: 'לקום', sit: 'לקום', raft: '�
 const plain = ['swim', 'sit', 'sleep', 'drink', 'water', 'pick'];
 
 // `picture` gives the address of a small drawing: `dragon`, `phoenix-12` …
-export function createGame(sendGift, picture = (name) => './faces/' + name + '.svg') {
+// `day` is the clock of the visit (daylight.js). `ended` is told that the sun
+// has set, and `dark`, a few seconds later, that the night covers everything.
+export function createGame(sendGift, picture = (name) => './faces/' + name + '.svg', { day = noon, ended = () => {}, dark = () => {} } = {}) {
   const canvas = document.querySelector('canvas');
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'low-power' });
   const camera = new T.OrthographicCamera(-10, 10, 6, -6, 0.1, 400);
@@ -121,6 +125,8 @@ export function createGame(sendGift, picture = (name) => './faces/' + name + '.s
     first = true,
     toastTimer;
   const particles = [];
+  // Whether she may play now.
+  const awake = () => day.left() > 0;
   let sky,
     islands,
     bridge,
@@ -283,9 +289,19 @@ export function createGame(sendGift, picture = (name) => './faces/' + name + '.s
     fly = skyView = false;
     altitude = 0;
     jump.start = -10;
-    $('ui').hidden = false;
     if (!started) {
       started = true;
+      requestAnimationFrame(frame);
+    }
+    pass(0, area);
+    update(0);
+    renderer.render(scene, camera);
+  }
+  // The course of the visit. Until it begins nobody here can be moved, and
+  // from sunset on nothing new starts.
+  const pass = visit(day, {
+    begin() {
+      $('ui').hidden = false;
       $('hint').textContent = matchMedia('(pointer: coarse)').matches
         ? 'גררי את העיגול או נגעי באי'
         : 'חצים להליכה · גרירה לסיבוב · רווח לפעולה';
@@ -293,11 +309,36 @@ export function createGame(sendGift, picture = (name) => './faces/' + name + '.s
       setTimeout(() => {
         $('hint').textContent = '';
       }, 6000);
-      requestAnimationFrame(frame);
-    }
-    update(0);
-    renderer.render(scene, camera);
-  }
+    },
+    // Everything that is held lets go at once. What is going on may end in
+    // peace, and a present stays in her hands.
+    sunset() {
+      input.reset();
+      fly = preview = false;
+      target = null;
+      $('hint').textContent = '';
+      $('ui').inert = true;
+      $('ui').classList.add('asleep');
+      note.fade(0, bedtime - 0.6);
+      ended();
+    },
+    // Whoever has nothing else to do lies down where she is.
+    lie() {
+      if (!activities.current(t) && !skyView && !gifts.held && !load && !pet.egg) activities.perform('sleep', vec(p.x, 0, p.z), t, { dozing: true });
+      const other = friend();
+      if (other && !other.pet.egg && !other.rest) Object.assign(other, { goal: null, gesture: null, rest: { kind: 'sleep', raise: 0, dozing: true } });
+    },
+    // More time has come in the last moment: the night draws back.
+    sunrise() {
+      $('ui').inert = false;
+      $('ui').classList.remove('asleep');
+      note.fade(1, 1.6);
+      for (const who of crew) if (who.rest?.dozing) who.rest = null;
+      if (activities.running?.about.dozing) stand();
+    },
+    dark,
+    hour: (name) => tell('hour', name),
+  });
   // The second companion arrives with math 11 and grows with it. Only her own
   // stages rebuild her; she stays where she was.
   function meet(math) {
@@ -631,7 +672,7 @@ export function createGame(sendGift, picture = (name) => './faces/' + name + '.s
     return true;
   }
   function action(id) {
-    if (!data) return;
+    if (!data || !awake()) return;
     $('hint').textContent = '';
     if (id === 'travel') return openBridge();
     if (id === 'camera') {
@@ -748,7 +789,7 @@ export function createGame(sendGift, picture = (name) => './faces/' + name + '.s
     return destination;
   }
   function tap(x, y) {
-    if (!scene) return;
+    if (!scene || !awake()) return;
     $('hint').textContent = '';
     if (skyView) {
       stand();
@@ -831,17 +872,19 @@ export function createGame(sendGift, picture = (name) => './faces/' + name + '.s
     action,
     tap,
     (dx, dy) => {
+      if (!awake()) return;
       preview = false;
       yaw = clamp(yaw - dx * 0.006, -1.02, 1.02);
       pitch = clamp(pitch + dy * 0.004, 0.196, 0.856);
     },
     (delta) => {
+      if (!awake()) return;
       pinned = preview = overview = false;
       zoom = clamp(zoom + delta * 0.00082, 0.518, 1.113);
     },
   );
   for (const id of ['travel', 'camera', 'action', 'flight', 'floor', 'floorDown', 'gardenAction', 'pick0', 'pick1', 'pick2', 'pick3']) $(id).onclick = () => action(id);
-  for (const i of [0, 1]) $('pet' + i).onclick = () => (i === lead ? magic() : swap(i));
+  for (const i of [0, 1]) $('pet' + i).onclick = () => awake() && (i === lead ? magic() : swap(i));
   // Everything about the companion who is not in the lead, for one frame.
   function accompany(dt) {
     const other = friend();
@@ -988,7 +1031,7 @@ export function createGame(sendGift, picture = (name) => './faces/' + name + '.s
   }
   function update(dt) {
     clock.value = reduced ? 1 : t;
-    const [sx, sz] = input();
+    const [sx, sz] = awake() ? input() : [0, 0];
     let dx = Math.cos(cameraYaw) * sx + Math.sin(cameraYaw) * sz,
       dz = -Math.sin(cameraYaw) * sx + Math.cos(cameraYaw) * sz,
       mag = Math.hypot(dx, dz);
@@ -1210,7 +1253,10 @@ export function createGame(sendGift, picture = (name) => './faces/' + name + '.s
       }
     }
     const dt = last ? Math.min(0.085, delta) : 0;
+    const seen = pass(last ? Math.min(0.5, delta) : 0, area);
     last = now;
+    // Behind the night sky there is nothing left to draw.
+    if (!seen) return;
     t += dt;
     update(dt);
     // Quiet moments to get ready for what may come.

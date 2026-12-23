@@ -194,6 +194,9 @@ async function measure(top, report) {
     await award('advanced', subject, top);
     await award('beginner', subject, top - 1);
   }
+  // Every full series earned them five minutes, so the visits of both girls last
+  // longer than this suite.
+  for (const student of ['advanced', 'beginner']) assert((await api(student, 'game/enter', {})).time.left > 40 * 60000);
   // Every unlocked gift source for both children, placed on free ground.
   const placed = [];
   for (const [creator, island] of [

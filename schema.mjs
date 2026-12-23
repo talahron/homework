@@ -81,6 +81,26 @@ export const tables = Object.freeze({
  version INTEGER,
  CHECK((kind='manual' AND subject IS NOT NULL) OR (kind='new-set' AND subject IS NULL))
 )`,
+  // Earned game time, one row per child. A full series of approvals (math,
+  // English and Hebrew) is worth one part of five minutes. The parts she has
+  // not spent yet follow from this row and her raw totals:
+  //   min(math, english, reading) - baseline + bonus - used
+  // baseline: the series approved before game time existed. used: the parts
+  // already handed to a visit. A visit runs from since to ends by the server's
+  // clock, in milliseconds; path (0-1) is where its sun stood at since.
+  game_time: `CREATE TABLE IF NOT EXISTS game_time (
+ student TEXT PRIMARY KEY NOT NULL ${STUDENT_CHECK},
+ baseline INTEGER NOT NULL CHECK(baseline>=0),
+ bonus INTEGER NOT NULL DEFAULT 0 CHECK(bonus>=0),
+ used INTEGER NOT NULL DEFAULT 0 CHECK(used>=0),
+ since INTEGER,
+ ends INTEGER,
+ path REAL NOT NULL DEFAULT 0,
+ CHECK((since IS NULL)=(ends IS NULL))
+)`,
+  // Idempotency keys of the parent's five bonus minutes, kept as briefly as
+  // the other command keys. They are no part of the learning record.
+  game_bonus: `CREATE TABLE IF NOT EXISTS game_bonus (id TEXT PRIMARY KEY NOT NULL, student TEXT NOT NULL ${STUDENT_CHECK}, day TEXT NOT NULL)`,
   app_schema: 'CREATE TABLE IF NOT EXISTS app_schema (id INTEGER PRIMARY KEY CHECK(id=1), version INTEGER NOT NULL CHECK(version>=0))',
 });
 
@@ -95,6 +115,14 @@ const recomputeProgress = `INSERT OR REPLACE INTO world_progress(student,subject
 const add = (row) => `INSERT INTO world_progress(student,subject,earned) VALUES (${row}.student,${row}.subject,1)
     ON CONFLICT(student,subject) DO UPDATE SET earned=earned+1`;
 const remove = (row) => `UPDATE world_progress SET earned=MAX(0,earned-1) WHERE student=${row}.student AND subject=${row}.subject`;
+// The full series of the child that `row` (a table or its alias) stands for:
+// the smallest of her three raw totals, approvals and parent +1 together.
+export const fullSeries = (row) => `MIN(${['math', 'english', 'reading']
+  .map(
+    (subject) => `COALESCE((SELECT earned FROM world_progress WHERE student=${row}.student AND subject='${subject}'),0)
+    +COALESCE((SELECT count FROM world_manual_progress WHERE student=${row}.student AND subject='${subject}'),0)`,
+  )
+  .join(',\n    ')})`;
 const trigger = (name, event, table, when, body) =>
   `CREATE TRIGGER IF NOT EXISTS ${name} ${event} ON ${table}${when ? ' WHEN ' + when : ''}
 BEGIN
@@ -172,6 +200,20 @@ export const migrations = Object.freeze([
         `INSERT INTO world_manual_progress(student,subject,count) VALUES (NEW.student,NEW.subject,1)
     ON CONFLICT(student,subject) DO UPDATE SET count=count+1`,
       ),
+    ],
+  },
+  {
+    version: 7,
+    name: '0007_game_time',
+    steps: [
+      tables.game_time,
+      tables.game_bonus,
+      trigger('game_bonus_minutes', 'AFTER INSERT', 'game_bonus', '', 'UPDATE game_time SET bonus=bonus+1 WHERE student=NEW.student'),
+      // The rollout baseline. Whatever was approved until now earned its place
+      // in the world, not game time; only the first run of this step counts.
+      `INSERT OR IGNORE INTO game_time(student,baseline)
+  SELECT child.student,${fullSeries('child')}
+  FROM (SELECT 'beginner' AS student UNION ALL SELECT 'advanced') AS child`,
     ],
   },
 ]);
