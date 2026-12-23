@@ -8,7 +8,8 @@ import * as T from './public/game/three.js';
 import { group, release } from './public/game/shape.js';
 import { buildIsland } from './public/game/island.js';
 import { createCreature } from './public/game/creature.js';
-import { aside, companion, createSecond, facing, gap, pairs, tend } from './public/game/companions.js';
+import { aside, companion, createSecond, facing, gap, pairs, tend, wear } from './public/game/companions.js';
+import { styles } from './public/game/props.js';
 import { activities } from './public/game/activities.js';
 import { routines } from './public/game/routines.js';
 import { calm } from './public/game/anatomy.js';
@@ -306,6 +307,56 @@ test('the phoenix laughs and sleeps with closed eyes that lie on her face, at ev
     assert.deepEqual(seen({ rest: 'sit', weight: 1 }), awake, 'open while she sits');
     assert.deepEqual(seen({}), awake, 'and open again');
   }
+});
+
+test('an accessory gives its shapes back once: when it is changed, taken off, or its wearer grows', () => {
+  for (const child of girls)
+    for (const [make, older] of [
+      [(scene) => createCreature(scene, child, all(9)), (scene) => createCreature(scene, child, all(10))],
+      [(scene) => createSecond(scene, child, 13), (scene) => createSecond(scene, child, 14)],
+    ]) {
+      const scene = new T.Scene(),
+        who = companion(make(scene), 0, 0),
+        space = child === 'beginner',
+        given = new Map(),
+        paint = new Set();
+      const put = (kind) => {
+        wear(who, kind, space);
+        who.dressed?.traverse((m) => {
+          if (!m.geometry || given.has(m.geometry)) return;
+          given.set(m.geometry, 0);
+          m.geometry.addEventListener('dispose', () => given.set(m.geometry, given.get(m.geometry) + 1));
+          if (paint.has(m.material)) return;
+          paint.add(m.material);
+          m.material.addEventListener('dispose', () => assert.fail('the paint belongs to everybody'));
+        });
+      };
+      // How many of them are still kept, and that none was given back twice.
+      const kept = () => {
+        const times = [...given.values()];
+        assert(times.every((n) => n < 2), who.pet.kind + ' gives nothing back twice');
+        return times.filter((n) => !n).length;
+      };
+      for (let i = 0; i < 12; i++) {
+        put(styles[i % styles.length]);
+        assert.equal(kept(), 1, who.pet.kind + ' keeps only what she wears');
+        // The game asks again in every frame of the same choice.
+        put(styles[i % styles.length]);
+        assert.equal(kept(), 1);
+      }
+      assert.equal(given.size, 12);
+      put(null);
+      assert.equal(kept(), 0, 'nothing is left when it is taken off');
+      put('hat');
+      // She grows as in the game: the old model goes, with the hat on its head.
+      release(who.pet.root);
+      who.pet = older(scene);
+      put(who.wears);
+      assert.equal(who.dressed.parent, who.pet.head);
+      assert.equal(kept(), 1, 'the older one wears it on, and the old hat is gone');
+      put(null);
+      assert.equal(kept(), 0);
+    }
 });
 
 test('each stage of the newcomers has a signature, and a grown one celebrates again and again', () => {

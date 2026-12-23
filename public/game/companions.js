@@ -5,7 +5,7 @@ import { secondHome, secondRest } from './places.js';
 import { createPhoenix } from './phoenix.js';
 import { dress } from './props.js';
 import { createRabbit } from './rabbit.js';
-import { clamp, pi } from './shape.js';
+import { clamp, pi, release } from './shape.js';
 
 // A girl's two companions. One is led by the player; the other lives a small
 // life of her own beside her: she lands, rests, looks around, steps aside and
@@ -41,7 +41,9 @@ export function companion(pet, x, z) {
 // A bow, a hat or a wreath from the vanity. It lives as long as the page does.
 export function wear(who, kind, space) {
   if (who.wears === kind && who.dressed?.parent === (kind ? who.pet.head : undefined)) return;
-  who.dressed?.removeFromParent();
+  // Its shapes are her own, so they are given back with it. A head that was
+  // replaced took its hat along, and that one is gone already.
+  if (who.dressed?.parent === who.pet.head) release(who.dressed);
   who.wears = kind;
   who.dressed = kind && !who.pet.egg ? dress(who.pet, kind, space) : null;
 }
