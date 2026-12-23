@@ -93,6 +93,54 @@ test('the phoenix opens her wings to fly, and the ears of the rabbit come down t
   }
 });
 
+test('her train and her comet are shown to the viewer whichever way she goes, and stay above the grass', () => {
+  const eye = new T.Vector3(0, Math.sin(0.43), Math.cos(0.43)),
+    at = [0, 0, 0].map(() => new T.Vector3());
+  let clock = 1;
+  // How much of their surface the camera sees, on which side of her, and how
+  // low they hang.
+  const view = (pet, way, pose) => {
+    pet.root.rotation.y = way;
+    let seen = 0,
+      side = 0,
+      low = Infinity;
+    // One second to turn round, and one more with every phase of a stride.
+    for (let i = 0; i < 120; i++) {
+      pet.update((clock += 1 / 60), pose);
+      if (i < 60 || i % 4) continue;
+      pet.root.updateMatrixWorld(true);
+      pet.train.traverse((m) => {
+        if (!m.userData.baked || !m.userData.kind?.startsWith('paint')) return;
+        const { index, attributes } = m.geometry;
+        for (let i = 0; i < index.count; i += 3) {
+          at.forEach((v, k) => v.fromBufferAttribute(attributes.position, index.getX(i + k)).applyMatrix4(m.matrixWorld));
+          const [p, q, r] = at,
+            x = p.x;
+          low = Math.min(low, p.y);
+          const area = q.sub(p).cross(r.sub(p)).dot(eye) / 30;
+          if (area > 0) {
+            seen += area;
+            side += area * x;
+          }
+        }
+      });
+    }
+    return { seen: +seen.toFixed(3), side: +(side / seen).toFixed(2), low: +low.toFixed(2) };
+  };
+  for (const child of girls)
+    for (const n of [14, 15, 16, 17, 18, 19, 20]) {
+      const pet = createSecond(group(), child, n);
+      for (const [name, pose] of Object.entries({ stands: {}, walks: { walk: 1 }, flies: n < 17 ? null : { fly: true, altitude: 2 } })) {
+        if (!pose) continue;
+        const [left, right] = [-0.965, 0.965].map((way) => view(pet, way, pose)),
+          note = [child, n, name, JSON.stringify([left, right])].join(' ');
+        assert(Math.min(left.seen, right.seen) > 0.7 * Math.max(left.seen, right.seen), 'as fine from both sides: ' + note);
+        assert(left.side > 0 && right.side < 0, 'it follows behind her: ' + note);
+        assert(Math.min(left.low, right.low) > 0, 'above the ground: ' + note);
+      }
+    }
+});
+
 test('each stage of the newcomers has a signature, and a grown one celebrates again and again', () => {
   assert.deepEqual(signature(13).moves, ['hello']);
   assert.deepEqual(signature(16).moves, ['flourish']);

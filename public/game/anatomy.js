@@ -258,6 +258,19 @@ export function lids(blink, happy, t, sleep, joy, offset = 1.31) {
     e.scale.y = (t + offset) % 4.1 < 0.098 ? 0.09 : 1 - 0.942 * sleep;
   }
 }
+// A train of feathers and the light of a comet are flat: seen along the edge
+// they would be a few thin lines. A companion carries hers on the side that
+// shows it, and when she turns round it swings across behind her. `now.across`
+// goes from 0, on her left, to 1. The answer is how much of her resting turn is
+// left: standing sideways already, she needs none to show herself.
+export function balance(root, now, ease) {
+  const way = root.rotation.y * root.scale.x;
+  if (Math.abs(way - 0.25) > 0.1) now.side = Number(way > 0.25);
+  now.across = ease(now.across, now.side, 5);
+  return 1 - clamp((Math.abs(way) - 0.15) / 0.6, 0, 1);
+}
+// The same turn of a tail on whichever side she carries it.
+export const other = (turn, across) => turn + across * (Math.PI - 2 * turn);
 // A plain egg, and the points on its shell: on(angle, height, lift).
 export function ovum(g, c) {
   const profile = [];

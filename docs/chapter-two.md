@@ -19,6 +19,7 @@ adapted. What appears at each stage, with its action, is listed in the generated
 - A present belongs to the girl and not to a companion. Switching never sends, cancels or repeats a request.
 - The egg cannot be played. It stands on ground that was always reserved, glows, and rocks when somebody comes near or touches it.
 - `gestures.js` describes every performance once, in body-neutral channels (head, lean, lift, turn, reach, squash). Each companion maps them to her own anatomy (`calm` in `anatomy.js`), eggs included.
+- Her tail feathers and the light of the comet are flat, so `balance` in `anatomy.js` lets them swing across behind her when she turns round. Both faces are drawn, and `companions.test.mjs` measures that the camera sees as much of them whichever way she goes and that they never sink into the grass.
 
 ## Island
 

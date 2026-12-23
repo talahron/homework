@@ -1,5 +1,5 @@
 import * as T from './three.js';
-import { almond, calm, coat, gold, lids, ovum, plume, sides, skin, smiles } from './anatomy.js';
+import { almond, balance, calm, coat, gold, lids, other, ovum, plume, sides, skin, smiles } from './anatomy.js';
 import { rig } from './rig.js';
 import { batch, blend, clamp, diamond, group, halo, leaf, lit, oval, paint, pi, relief, ring, sculpt, shadow, spark, sweep, tau, thin, vec } from './shape.js';
 
@@ -346,7 +346,8 @@ function starTail(tail, wear, stage) {
     });
   sculpt(tail, [[0, 0, 0.0, 0.1 * k, 0.1 * k, 0.085 * k, '#ffffff'], ...points], { cell: 0.036 * k, soft: 0.06, paint: (p, n, c) => blend(blend(c, '#ffffff', clamp(n.y * 0.4, 0, 0.4)), '#e3b4f0', clamp(-n.y * 0.55, 0, 0.55)) }).userData.tint.glow = stage > 13 ? 0.42 : 0.24;
   if (stage > 13) {
-    oval(tail, { c: ['#ffd980', '#fffdf0'], glow: 0.7 }, 0, 0, 0.078 * k, 0.034 * k, 0.034 * k, 0.02, 10);
+    // Its bright heart shows on both faces.
+    oval(tail, { c: ['#ffd980', '#fffdf0'], glow: 0.7 }, 0, 0, 0, 0.034 * k, 0.034 * k, 0.098 * k, 10);
     halo(tail, '#ffe7a0', 0, 0, -0.05, 0.62 * k, 0.16);
   }
 }
@@ -530,6 +531,7 @@ export function createRabbit(parent, stage) {
     o.head = group(body, 0, 0, 0, true);
     o.tail = group(body, 0, 0, 0, true);
     o.trail = group(body, 0, 0, 0, true);
+    o.trail.rotation.order = 'YXZ';
     if (isKit) kit(o);
     else hare(o);
     if (stage >= 16) for (const [x, y, z, s] of [[-0.62, 0.62, 0.1, 0.12], [0.6, 0.3, 0.2, 0.1]]) spark(o.head, x, y, z, s, '#fff4c0');
@@ -557,7 +559,8 @@ export function createRabbit(parent, stage) {
           joint.rotation.order = 'YXZ';
           return { joint, d, pose: ear(joint, d, { long: wear.ear, wide: wear.wide, glow: wear.glow, crown: wear.crown, tones: o.tones }) };
         });
-  const now = { open: 0, droop: wear.droop ?? 0, yaw: isKit ? -0.14 : -0.56, air: 0, lag: 0 };
+  const now = { open: 0, droop: wear.droop ?? 0, yaw: isKit ? -0.14 : -0.56, air: 0, lag: 0, side: 0, across: 0 },
+    aside = [tail, trail].map((g) => [g, g?.position.x]);
   let last = -1;
   function update(t, { walk = 0, fly = false, rest = '', altitude = 0, inside = false, hop = 0, air = 0, weight = 1, swim = 0, sip = 0, slope = 0, near = 0, touch = 0, shrink = 0, act = calm } = {}) {
     const dt = clamp(t - last, 0, 0.1),
@@ -581,7 +584,7 @@ export function createRabbit(parent, stage) {
         lift = Math.max(air, 0),
         crouch = 0.14 * sit + (isKit ? 0.02 : 0.17) * sleep;
       now.open = ease(now.open, clamp(Math.max(fly ? 1 : 0, act.spread * (stage >= 15 ? 1 : 0.45)) * (1 - sleep), 0, 1), fly ? 4 : 6);
-      now.yaw = ease(now.yaw, isKit ? -0.14 * (1 - walk) : fly ? -0.3 : -0.56 * (1 - walk) * (1 - sit * 0.3), 6);
+      now.yaw = ease(now.yaw, (isKit ? -0.14 * (1 - walk) : fly ? -0.3 : -0.56 * (1 - walk) * (1 - sit * 0.3)) * balance(root, now, ease), 6);
       now.air = ease(now.air, fly ? 1 : 0, 4);
       now.lag = ease(now.lag, 0.4 * push + 0.55 * lift + sleep * 0.6, 10);
       now.droop = ease(now.droop, (wear.droop ?? 0) * (1 - 0.7 * Math.max(act.joy, lift)) + sleep * (isKit ? 0.5 : 0.16) + swim * 0.2, 5);
@@ -594,8 +597,10 @@ export function createRabbit(parent, stage) {
       const facing = isKit ? 0.12 : -(now.yaw * 0.7);
       head.rotation.set((isKit ? -0.2 : -0.16) + 0.035 * Math.sin(t * 1.4) + sleep * 0.3 + act.nod * (neck ? 0.7 : 1) + sip * 0.3 - (neck ? 0.14 * now.air : 0), facing * (1 - sleep) + 0.1 * Math.sin(t * 0.57) * (1 - walk) + act.look * 0.65, 0.05 * Math.sin(t * 0.83) + act.tilt + sleep * 0.12);
       // The star wags; its light streams away from the way she moves.
-      tail.rotation.set(0, (isKit ? 0.3 : 0.75) - now.yaw * 0.2, 0.1 * Math.sin(t * 2.1) + act.wag * 0.5 * Math.sin(t * 9));
-      trail.rotation.set(0, isKit ? 0.4 : 0.62 - now.yaw * 0.3 + 0.35 * now.air, 0.05 * Math.sin(t * 1.4) - 0.28 * now.air - 0.12 * walk);
+      for (const [g, x] of aside) g.position.x = x * (1 - 2 * now.across);
+      tail.rotation.set(0, other((isKit ? 0.3 : 0.75) - now.yaw * 0.2, now.across), 0.1 * Math.sin(t * 2.1) + act.wag * 0.5 * Math.sin(t * 9));
+      // While she rocks from bound to bound, the light behind her stays level.
+      trail.rotation.set(0.67 * now.across, other(isKit ? 0.4 : 0.62 - now.yaw * 0.3 + 0.35 * now.air, now.across), wear.trail * (0.024 + 0.024 * walk) * (1 - now.air) + 0.05 * Math.sin(t * 1.4) - 0.28 * now.air + 0.13 * push);
       trail.scale.setScalar((inside ? 0.7 : 1) * (1 + 0.25 * now.air + 0.12 * walk + 0.2 * act.shine) * (1 - 0.35 * sleep));
       for (const { leg, d } of legs) leg.rotation.x = (isKit ? 0.5 : 0.75) * Math.max(0, push) + 0.95 * now.air + 0.55 * lift + d * 0.05 * now.air * beat;
       for (const { arm, d } of arms) {
@@ -628,6 +633,7 @@ export function createRabbit(parent, stage) {
     update,
     mouth,
     head: head ?? body,
+    train: trail,
     kind: 'rabbit',
     stage,
     egg: isEgg,

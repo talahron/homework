@@ -1,4 +1,4 @@
-import { almond, calm, coat, fan, gold, lids, ovum, plume, sides, skin, smiles } from './anatomy.js';
+import { almond, balance, calm, coat, fan, gold, lids, other, ovum, plume, sides, skin, smiles } from './anatomy.js';
 import { rig } from './rig.js';
 import { batch, blend, clamp, diamond, group, halo, leaf, lit, oval, pi, sculpt, shadow, spark, sweep, tau, vec } from './shape.js';
 
@@ -303,7 +303,12 @@ function train({ n, long, tones, tips = 0, eyes, sway = 1, wide = 0.1, low = 0.7
       from = turn(0.8),
       still = () => 0.5 * sway,
       grow = 0.7 + 0.22 * long,
-      leafy = (c, a, b, width, lift, glow) => leaf(g, { c, glow, shine: 0.6, flow: still, phase }, end.map((v, j) => v + (from[j] - v) * a + (j ? lift * (j === 1 ? 0.5 : 0.85) : 0)), end.map((v, j) => v + (from[j] - v) * b + (j ? lift * (j === 1 ? 0.5 : 0.85) : 0)), width, { face, steps: 5, shape: 1.15, cup: 0.12 });
+      // On both faces, because the train swings across when she turns round.
+      leafy = (c, a, b, width, lift, glow) =>
+        sides.forEach((d) => {
+          const at = (k) => end.map((v, j) => v + (from[j] - v) * k + d * lift * face[j]);
+          leaf(g, { c, glow, shine: 0.6, flow: still, phase }, at(a), at(b), width, { face: face.map((v) => v * d), steps: 5, shape: 1.15, cup: 0.12, single: true });
+        });
     leafy(['#ffc65c', '#fff3b8'], 1.05, -0.55, (eyes ? 0.13 : 0.085) * grow, 0.022, 0.5);
     if (eyes) leafy(['#6a3fa8', '#a56ad0'], 0.85, -0.32, 0.094 * grow, 0.04, 0.3);
     leafy(['#1f9d98', '#9ffbe0'], 0.62, -0.12, (eyes ? 0.062 : 0.045) * grow, 0.056, 0.5);
@@ -462,6 +467,7 @@ export function createPhoenix(parent, stage) {
     o.head = group(body, 0, 0, 0, true);
     o.crest = group(o.head, 0, 0, 0, true);
     o.tail = group(body, 0, 0, 0, true);
+    o.tail.rotation.order = 'YXZ';
     if (isChick) chick(o);
     else bird(o);
     if (stage >= 16) for (const [x, y, z, s] of [[-0.62, 0.75, 0.1, 0.13], [0.6, 0.42, 0.2, 0.1]]) spark(o.head, x, y, z, s, '#fff0b0');
@@ -477,7 +483,7 @@ export function createPhoenix(parent, stage) {
     upright = vec(0, 1, 0),
     across = vec(0, 0, 1);
   // Values that glide towards their goal, so she never snaps between poses.
-  const now = { open: 0, flap: 0, yaw: isChick ? -0.12 : -0.62, air: 0 };
+  const now = { open: 0, flap: 0, yaw: isChick ? -0.12 : -0.62, air: 0, side: 0, across: 0 };
   let last = -1;
   function update(t, { walk = 0, fly = false, rest = '', altitude = 0, inside = false, hop = 0, air = 0, weight = 1, swim = 0, sip = 0, slope = 0, near = 0, touch = 0, shrink = 0, act = calm } = {}) {
     const dt = clamp(t - last, 0, 0.1),
@@ -501,7 +507,7 @@ export function createPhoenix(parent, stage) {
         lift = Math.max(air, 0);
       const open = clamp(Math.max(fly ? 1 : 0, act.spread, isChick || inside ? 0 : ((stage < 17 ? 0.3 : 0.62) - 0.3 * walk) * (1 - sit), lift * (isChick ? 0.95 : 0.7), isChick ? 0.12 + bounce * 0.5 : 0) * (1 - sleep), 0, 1);
       now.open = ease(now.open, open, fly ? 5 : 8);
-      now.yaw = ease(now.yaw, isChick ? -0.12 * (1 - walk) : fly ? -0.34 : -0.62 * (1 - walk) * (1 - sit * 0.4), 6);
+      now.yaw = ease(now.yaw, (isChick ? -0.12 * (1 - walk) : fly ? -0.34 : -0.62 * (1 - walk) * (1 - sit * 0.4)) * balance(root, now, ease), 6);
       now.air = ease(now.air, fly ? 1 : 0, 4.5);
       const beat = fly ? (isChick ? 17 : 5.6) : isChick ? 24 : 12,
         power = fly ? 1 : Math.max(lift, act.flutter, isChick ? bounce * 0.7 : 0),
@@ -521,7 +527,8 @@ export function createPhoenix(parent, stage) {
       head.rotation.set((isChick ? -0.2 : -0.24) + 0.04 * Math.sin(t * 1.3) + sleep * (neck ? 0.62 : 0.3) + act.nod * (neck ? 0.7 : 1) + sip * 0.3 - (neck ? 0.12 * now.air : 0), facing * (1 - sleep) + 0.1 * Math.sin(t * 0.63) * (1 - walk) + act.look * 0.65, 0.06 * Math.sin(t * 0.9) + act.tilt - (isChick ? 0.05 * step : 0) + sleep * (neck ? -0.2 : 0.12));
       tuft.rotation.set(0.05 * breath - 0.12 * act.shine - 0.25 * now.air - 0.2 * lift - 0.75 * sleep, 0, 0.04 * Math.sin(t * 1.9) + 0.05 * step);
       tuft.scale.setScalar(1 + 0.12 * act.shine);
-      tail.rotation.set(0, (isChick && !wear.tail ? 0 : 1.08) + 0.1 * Math.sin(t * 1.25) + act.wag * 0.35 * Math.sin(t * 7) - 0.1 * step, 0.04 * Math.sin(t * 1.6) - 0.3 * now.air + crouch * 0.3);
+      // The fan leans back a little, and on her other side it rolls over, so that it is open to the viewer again.
+      tail.rotation.set(0.7 * now.across, (isChick && !wear.tail ? 0 : other(1.08, now.across)) + 0.1 * Math.sin(t * 1.25) + act.wag * 0.35 * Math.sin(t * 7) - 0.1 * step, 0.04 * Math.sin(t * 1.6) + 0.12 * (wear.train ?? 0.5) * now.across - 0.3 * now.air + crouch * 0.3);
       if (!isChick) tail.scale.set(1, 1, inside ? 0.74 : 1);
       for (const { leg, d } of legs) {
         leg.rotation.x = (d * step * (isChick ? 0.75 : 0.55) + 0.95 * now.air + 0.35 * lift) * (1 - sit) - 1.25 * sit;
@@ -558,6 +565,7 @@ export function createPhoenix(parent, stage) {
     update,
     mouth,
     head: head ?? body,
+    train: tail,
     kind: 'phoenix',
     stage,
     egg: isEgg,
