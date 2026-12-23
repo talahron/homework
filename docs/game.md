@@ -139,6 +139,8 @@ The browser harness listens only on loopback and uses a new in-memory SQLite dat
 
 These checks do not assert pixel equality across a 2D illustration and a moving 3D scene. Portrait and desktop checks use Chromium emulation. Physical-device performance, production links and live simultaneous visits remain untested.
 
+The suites have to be right on a slow computer as well: with software drawing, the machine of the check on GitHub makes only a few pictures a second, and time goes on meanwhile. So they compare a visit with its row on the server and not with a fixed number, hold a key for a few pictures and not only for a few milliseconds, and leave no step to a moment that a poll of the page can hit. To let one request go wrong they use `mishap.mjs`. A Playwright route that is used once (`times: 1`) switches the interception off afterwards, and about one time in a hundred the suite then never hears of the next answer, although the page gets it.
+
 ### Art direction
 
 One storybook look covers the worksheet picture and the game: an alpine dawn for שקד and a violet nebula for יובל. Colours are written in display space, so a hex value in a 3D builder is the colour on the screen and matches the same value in the SVG. Both draw the same castle and saucer, the same flower kinds (daisy, rose, bell, star, tulip) and the same faces at every stage. Sizes, positions, routes, touch areas and every unlock range are unchanged by the artwork.

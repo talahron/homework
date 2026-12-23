@@ -11,6 +11,7 @@ import { chromium } from 'playwright-core';
 import { createLocalServer } from '../../local.mjs';
 import { subjects } from '../../public/game/catalog.js';
 import { programs } from './household.mjs';
+import { mishap } from './mishap.mjs';
 import { allow } from './playtime.mjs';
 const out = resolve(process.argv[2] || 'review');
 mkdirSync(out, { recursive: true });
@@ -222,7 +223,7 @@ try {
   await waitForText(page, 'flight', 'לעוף');
   await page.waitForTimeout(1100);
   await capture(page, 'desktop');
-  await page.route('**/api/world?game=1', (r) => r.fulfill({ status: 503, json: {} }), { times: 1 });
+  await mishap(page, '**/api/world?game=1', (r) => r.fulfill({ status: 503, json: {} }));
   await refresh(page);
   await page.waitForSelector('#state.soft:visible');
   assert(await page.isVisible('#flight'));

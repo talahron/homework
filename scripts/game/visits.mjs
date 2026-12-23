@@ -14,6 +14,7 @@ import { chromium } from 'playwright-core';
 import { origin } from '../../public/game/route.js';
 import { all, household, island, vantage } from './household.mjs';
 import { minutes } from './playtime.mjs';
+import { frames } from './sparing.mjs';
 
 const out = resolve(process.argv[2] || 'review');
 mkdirSync(out, { recursive: true });
@@ -119,7 +120,9 @@ async function door() {
   await parent.click('button:has-text("רענון")');
   await parent.waitForSelector('.game-light[data-student=advanced] small:visible');
   const { lit, shown, playing } = await light('advanced');
-  assert(lit && playing && /^(5:00|4:5\d)$/.test(shown), shown);
+  assert(lit && playing && /^[0-5]:[0-5]\d$/.test(shown), shown);
+  const [whole, rest] = shown.split(':').map(Number);
+  near(whole * 60 + rest, (home.visit('advanced').ends - Date.now()) / 1000, 3);
   // It counts down by itself.
   await parent.waitForFunction((was) => document.querySelector('.game-light[data-student=advanced] b').textContent !== was, shown);
   await parent.screenshot({ path: out + '/visits-parent.png' });
@@ -140,23 +143,36 @@ async function way() {
   const page = await home.play(browser, 'advanced', small);
   const { since, ends } = home.visit('advanced');
   assert.equal(ends - since, minutes(15), 'three series are one visit of fifteen minutes');
-  near((await sun(page)).way, 0, 0.02);
+  // Where the sun has to stand at this moment. A page needs as long to load as
+  // this computer takes, and meanwhile the time goes on.
+  const due = () => {
+      const { since, ends, path } = home.visit('advanced');
+      return path + ((1 - path) * (Date.now() - since)) / (ends - since);
+    },
+    onTime = async (page) => {
+      const now = await sun(page);
+      near(now.way, due());
+      return now;
+    };
+  await onTime(page);
   home.leave('advanced', minutes(10));
+  near(due(), 1 / 3, 0.001);
   await page.refresh();
-  near((await sun(page)).way, 1 / 3);
+  const morning = await onTime(page);
   home.leave('advanced', minutes(7.5));
+  near(due(), 1 / 2, 0.001);
   await page.refresh();
-  const noon = await sun(page);
-  near(noon.way, 0.5);
-  assert.deepEqual([noon.now, noon.land, noon.late], [50, 'advanced', 'false']);
-  assert(noon.y < 20 && Math.abs(noon.x - 66) < 2, 'the highest point is in the middle');
+  const noon = await onTime(page);
+  assert.deepEqual([noon.now, noon.land, noon.late], [Math.round(noon.way * 20) * 5, 'advanced', 'false']);
+  for (const { x, way } of [morning, noon]) near(x, 13 + 106 * way, 0.5);
+  assert(noon.y < 20 && noon.y < morning.y, 'the highest point is in the middle');
   const visit = home.visit('advanced');
   // The same page again, and another device at the same time.
   await page.reload();
   await page.waitForSelector('canvas[data-hour=day]');
-  near((await sun(page)).way, 0.5, 0.02);
+  await onTime(page);
   const other = await home.play(browser, 'advanced', small);
-  near((await sun(other)).way, 0.5, 0.03);
+  await onTime(other);
   await other.close();
   // Over the bridge it is the other world's sun, on the same way.
   await page.keyboard.press('KeyT');
@@ -170,21 +186,23 @@ async function way() {
   assert.deepEqual(writes(page), []);
   // More time is earned: the sun goes on from where it is, only more slowly.
   home.leave('advanced', minutes(5));
+  near(due(), 2 / 3, 0.001);
   await page.refresh();
-  const before = await sun(page),
+  const before = await onTime(page),
     end = home.visit('advanced').ends;
-  near(before.way, 2 / 3);
   await home.award('advanced', all(1));
   await home.allow('advanced');
   assert.equal(home.visit('advanced').ends - end, minutes(10));
+  near(due(), before.way);
   await page.refresh();
-  const after = await sun(page);
+  const after = await onTime(page);
   assert(after.way >= before.way, 'never back');
-  near(after.way, before.way);
   assert(await page.$eval('#sun', (s) => s.classList.contains('more')), 'and it is glad');
   home.leave('advanced', minutes(7.5));
+  // Half of the fifteen minutes that were left then, so half of the rest of the way.
+  near(due(), (1 + home.visit('advanced').path) / 2, 0.001);
   await page.refresh();
-  near((await sun(page)).way, 5 / 6);
+  await onTime(page);
   assert.deepEqual(page.wrong, []);
   await page.close();
   home.close();
@@ -238,17 +256,20 @@ async function sunset() {
     if (kept.length) assert.equal((await page.state()).holding, kept[0].holder ? kept[0].id : '');
     await scenes[name](page);
     const mine = home.gifts();
+    page.asked.length = 0;
     home.leave('advanced', 6500);
     await page.refresh();
-    page.asked.length = 0;
     await page.until('hour', 'night');
     // From this moment nothing that she does has an effect.
     const at = await page.state();
     assert(await page.$eval('#ui', (ui) => ui.inert));
-    for (const key of ['KeyE', 'KeyG', 'KeyT', 'KeyX', 'KeyF', 'KeyM', 'Space']) await page.keyboard.press(key);
-    await page.keyboard.down('ArrowLeft');
-    await page.mouse.click(200, 260);
-    await page.waitForTimeout(500);
+    // All at once, because the night is short.
+    await Promise.all([
+      ...['KeyE', 'KeyG', 'KeyT', 'KeyX', 'KeyF', 'KeyM', 'Space'].map((key) => page.keyboard.press(key)),
+      page.keyboard.down('ArrowLeft'),
+      page.mouse.click(200, 260),
+    ]);
+    await Promise.all([page.waitForTimeout(500), frames(page, 3)]);
     const then = await page.state();
     await page.keyboard.up('ArrowLeft');
     for (const k of ['x', 'z', 'pet', 'bridge', 'holding', 'placed']) assert.equal(then[k], at[k], name + ' ' + k);
@@ -268,18 +289,20 @@ async function sunset() {
 async function dawn() {
   const home = await household({ advanced: all(12), beginner: all(1) }),
     page = await home.play(browser, 'advanced', small);
-  home.leave('advanced', 20000);
+  home.leave('advanced', 30000);
   await page.refresh();
   await page.until('hour', 'evening');
   assert.equal((await sun(page)).late, 'true');
   await page.photo(out + '/visits-evening.png');
   home.leave('advanced', 1500);
-  await page.refresh();
-  await page.until('hour', 'night');
-  await page.until('activity', 'sleep');
+  const told = page.waitForResponse((r) => r.url().endsWith('/api/game/enter'));
+  await page.ask();
+  // The sun has set, and there was nothing more for her when it did.
+  await told;
   await home.allow('advanced');
-  await page.refresh();
+  await page.ask();
   // It was a new visit already, and it begins only when somebody goes in.
+  await page.until('activity', 'sleep');
   await page.until('hour', 'night');
   await page.waitForURL((url) => url.pathname === '/', { timeout: 40000 });
   await page.waitForSelector('.world-art:not(.asleep)[href]');
@@ -288,10 +311,16 @@ async function dawn() {
   // Earned while the last seconds run, they belong to this visit.
   const again = await home.play(browser, 'advanced', small);
   assert.equal(home.visit('advanced').ends - home.visit('advanced').since, minutes(5));
+  // Every twenty seconds the page asks by itself. While it is deaf it does not
+  // hear the answer, so it learns of new minutes when this scene wants it to.
+  let deaf = false;
+  await again.route('**/api/world?game=1', (route) => (deaf ? route.abort('failed') : route.continue()));
   home.leave('advanced', 9000);
-  await again.refresh();
+  await again.ask();
+  deaf = true;
   await home.allow('advanced');
   await again.until('hour', 'evening');
+  deaf = false;
   await again.refresh();
   await again.until('hour', 'day');
   const { x } = await again.state();
@@ -300,11 +329,15 @@ async function dawn() {
   assert.notEqual((await again.state()).x, x);
   // The page has not heard of the last five minutes when the sun sets for it.
   // It asks once, and the world wakes again before it is dark.
-  home.leave('advanced', 2500);
-  await again.refresh();
-  await home.allow('advanced');
-  await again.until('hour', 'night');
+  const night = async () => {
+    home.leave('advanced', 5000);
+    await again.ask();
+    deaf = true;
+    await home.allow('advanced');
+  };
+  await Promise.all([again.until('hour', 'night', 30000), night()]);
   await again.until('hour', 'day');
+  deaf = false;
   assert.equal(await again.$eval('#ui', (ui) => ui.inert || ui.classList.contains('asleep')), false);
   await again.waitForFunction(() => document.getElementById('night').hidden);
   await again.waitForFunction(() => !document.querySelector('canvas').dataset.activity);
@@ -324,46 +357,73 @@ async function away() {
   const home = await household({ advanced: all(12), beginner: all(0) }),
     context = await browser.newContext({ viewport: small.view }),
     within = { newPage: async () => context.newPage() };
-  // Going in is slow once and fails twice: she sees the world, but nobody plays
-  // before the server has said yes.
+  // Going in is slow once, and then it fails: she sees the world, but nobody
+  // plays before the server has said yes.
   const page = await context.newPage(),
-    place = () => page.evaluate(() => ({ ...document.querySelector('canvas').dataset }));
+    place = () => page.evaluate(() => ({ ...document.querySelector('canvas').dataset })),
+    began = Date.now();
   let tries = 0,
+    granted = false,
     answer;
   const slow = new Promise((resolve) => (answer = resolve));
   await page.route('**/api/game/enter', async (route) => {
     if (++tries === 1) await slow;
-    await (tries < 3 ? route.abort('failed') : route.continue());
+    await (granted ? route.continue() : route.abort('failed'));
+  });
+  // When the words before the world go, and when they come back, by the clock of
+  // the page: this computer may look later than that.
+  await page.addInitScript(() => {
+    window.words = [];
+    addEventListener('DOMContentLoaded', () => {
+      const state = document.getElementById('state');
+      new MutationObserver(() => words.push([state.hidden, performance.now()])).observe(state, { attributeFilter: ['hidden'] });
+    });
   });
   await page.goto(home.host + '/game/#key=' + home.keys.beginner);
-  await page.waitForFunction(() => document.querySelector('canvas').dataset.x && !document.querySelector('#state').checkVisibility());
+  await page.waitForFunction(() => words.length && document.querySelector('canvas').dataset.x);
   const { x: start } = await place();
-  await page.keyboard.press('ArrowRight', { delay: 500 });
-  assert.deepEqual([(await place()).x, await page.isVisible('#ui'), await page.isVisible('#state')], [start, false, false]);
+  await page.keyboard.down('ArrowRight');
+  await Promise.all([page.waitForTimeout(500), frames(page, 3)]);
+  await page.keyboard.up('ArrowRight');
+  assert.deepEqual([(await place()).x, await page.isVisible('#ui')], [start, false]);
   await page.waitForSelector('#state:visible');
+  const [gone, back] = await page.evaluate(() => words);
+  assert(gone[0] && !back[0] && back[1] - gone[1] > 2900, 'first only the world, and words when it takes long: ' + [gone, back]);
   assert.equal(await page.textContent('#state p'), 'העולם מתעורר…');
   assert(!(await page.isVisible('#retry')));
   answer();
   await page.waitForSelector('#retry:visible');
   assert(!(await page.isVisible('#ui')));
   assert.equal(home.visit('beginner').since, null);
+  const failed = page.waitForEvent('requestfailed', (r) => r.url().endsWith('/api/game/enter'));
   await page.click('#retry');
-  await page.waitForFunction(() => document.querySelector('#retry').checkVisibility());
-  await page.click('#retry');
+  await failed;
+  await page.waitForSelector('#retry:visible');
+  assert(!(await page.isVisible('#ui')));
+  assert.equal(home.visit('beginner').since, null);
+  // It tries by itself too, every twenty seconds. Then the button goes just when
+  // somebody reaches for it.
+  granted = true;
+  await Promise.race([page.click('#retry').catch(() => {}), page.waitForSelector('canvas[data-hour=day]')]);
   await page.waitForSelector('canvas[data-hour=day]');
   assert(!(await page.isVisible('#state')));
-  assert.equal(tries, 3);
+  assert(tries >= 3 && tries <= 3 + (Date.now() - began) / 20000, 'no more often than that: ' + tries);
   await page.close();
 
   const game = await home.play(within, 'advanced');
-  home.leave('advanced', 9000);
-  await game.refresh();
-  const visit = home.visit('advanced');
   await context.setOffline(true);
   const { x } = await game.state();
   await game.step();
   await game.step();
   assert.notEqual((await game.state()).x, x, 'she plays on');
+  // The connection comes back for one answer, and her last seconds run out
+  // without it.
+  home.leave('advanced', 9000);
+  const visit = home.visit('advanced'),
+    heard = game.waitForResponse((r) => r.url().endsWith('/api/world?game=1'));
+  await context.setOffline(false);
+  await (await heard).finished();
+  await context.setOffline(true);
   await game.until('hour', 'night');
   await game.waitForSelector('#again:visible', { timeout: 40000 });
   assert.equal(new URL(game.url()).pathname, '/game/');

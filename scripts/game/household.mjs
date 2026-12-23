@@ -90,8 +90,13 @@ export async function household(stages, { parts = 12 } = {}) {
     await frames(page, 6);
     await painting(page, !quick);
     const photo = (path) => photograph(page, { path }, !quick);
-    // Leave whatever she is doing by walking on: long enough for a frame.
-    const step = (key = 'ArrowRight') => page.keyboard.press(key, { delay: 180 });
+    // Leave whatever she is doing by walking on: long enough for a few frames,
+    // however slow this computer is.
+    const step = async (key = 'ArrowRight') => {
+      await page.keyboard.down(key);
+      await Promise.all([page.waitForTimeout(180), frames(page, 3)]);
+      await page.keyboard.up(key);
+    };
     const state = () =>
       page.evaluate(() => {
         const text = (id) => document.getElementById(id).textContent;
@@ -151,18 +156,23 @@ export async function household(stages, { parts = 12 } = {}) {
         far = Math.max(...[x, z].map((goal, k) => Math.abs((goal ?? at[k]) - at[k])));
       }
     }
-    // Ask the server again at once instead of within twenty seconds.
+    // Ask the server again at once instead of within twenty seconds. A look
+    // that is already on its way may be older than what was changed just now,
+    // so this one goes behind it (`reconcile`, see progress.js).
+    async function ask() {
+      const question = page.waitForRequest((r) => r.url().endsWith('/api/world?game=1'));
+      await page.evaluate(() => window.dispatchEvent(Object.assign(new Event('online'), { reconcile: true })));
+      await (await question).response();
+    }
+    // The same, and long enough for a new model.
     async function refresh() {
-      const answer = page.waitForResponse((r) => r.url().endsWith('/api/world?game=1'));
       await painting(page, true);
-      await page.evaluate(() => window.dispatchEvent(new Event('online')));
-      await answer;
-      // Long enough for a new model.
+      await ask();
       await page.waitForTimeout(250);
       await frames(page, 6);
       await painting(page, !quick);
     }
-    return Object.assign(page, { state, until, walk, step, photo, refresh, wrong, asked, host });
+    return Object.assign(page, { state, until, walk, step, photo, ask, refresh, wrong, asked, host });
   }
   function close() {
     server.closeAllConnections();

@@ -9,6 +9,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { chromium } from 'playwright-core';
 import { createLocalServer } from '../../local.mjs';
 import { hold, open, position } from './crossing.mjs';
+import { mishap } from './mishap.mjs';
 import { score } from '../../public/game/music.js';
 import { allow } from './playtime.mjs';
 
@@ -167,15 +168,11 @@ try {
   await settle(yuval, 12);
   await shot(yuval, 'gift-offer');
   // The insert commits but its first response is lost. Recover by GET.
-  await yuval.route(
-    '**/api/game/gift',
-    async (route) => {
-      const r = await route.fetch();
-      if (!r.ok()) errors.push('gift failed before lost reply');
-      await route.abort('failed');
-    },
-    { times: 1 },
-  );
+  await mishap(yuval, '**/api/game/gift', async (route) => {
+    const r = await route.fetch();
+    if (!r.ok()) errors.push('gift failed before lost reply');
+    await route.abort('failed');
+  });
   await yuval.tap('#action');
   await until(yuval, 'canvas[data-holding="beginner.rose"]');
   assert.equal(read().length, 1);

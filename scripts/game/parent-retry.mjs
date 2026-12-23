@@ -11,6 +11,7 @@ import { once } from 'node:events';
 import { DatabaseSync } from 'node:sqlite';
 import { chromium } from 'playwright-core';
 import { createLocalServer } from '../../local.mjs';
+import { mishap } from './mishap.mjs';
 
 const out = resolve(process.argv[2] || 'review');
 mkdirSync(out, { recursive: true });
@@ -39,16 +40,12 @@ const plus = (page, student, subject) =>
 const message = (page) => page.locator('[role=status]').first().textContent();
 // The request reaches the server and commits; the browser never sees the reply.
 const loseReply = (page, path) =>
-  page.route(
-    '**/api/' + path,
-    async (route) => {
-      await route.fetch();
-      await route.abort('connectionreset');
-    },
-    { times: 1 },
-  );
+  mishap(page, '**/api/' + path, async (route) => {
+    await route.fetch();
+    await route.abort('connectionreset');
+  });
 // The request never reaches the server.
-const dropRequest = (page, path) => page.route('**/api/' + path, (route) => route.abort('connectionreset'), { times: 1 });
+const dropRequest = (page, path) => mishap(page, '**/api/' + path, (route) => route.abort('connectionreset'));
 // Press a +1 or +5 button and wait until its request ended (reply or failure)
 // and the dashboard refresh that follows has been answered.
 async function press(page, locator, path = '/manual-progress') {
