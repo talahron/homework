@@ -4,3 +4,8 @@
   X-Content-Type-Options: nosniff
   Referrer-Policy: no-referrer
   X-Frame-Options: DENY
+
+# A voice bubble is recorded in the game and nowhere else.
+/game/*
+  ! Permissions-Policy
+  Permissions-Policy: microphone=(self), camera=(), geolocation=()

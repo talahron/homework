@@ -29,6 +29,11 @@ test('static assets carry a restrictive policy; the local server mirrors product
   assert.equal(headers['X-Content-Type-Options'], 'nosniff');
   assert.equal(headers['Referrer-Policy'], 'no-referrer');
   assert.match(headers['Permissions-Policy'], /microphone=\(\)/);
+  // Only the game may ask for the microphone, for itself and nobody else.
+  assert.deepEqual(staticHeaders('/game/'), { ...headers, 'Permissions-Policy': 'microphone=(self), camera=(), geolocation=()' });
+  assert.deepEqual(staticHeaders('/index.html'), headers);
+  // As Cloudflare reads the file: every block that fits adds, "!" takes back.
+  assert.deepEqual(staticHeaders('/a/b', '# no\n/*\n  X: 1\n  Y: 1\n/a/*\n  X: 2\n  ! Y\n  Y: 3\n/b/*\n  X: 4\n'), { X: '1, 2', Y: '3' });
   const db = new DatabaseSync(':memory:');
   const server = createLocalServer(db, keys).listen(0, '127.0.0.1');
   t.after(() => {
@@ -41,6 +46,7 @@ test('static assets carry a restrictive policy; the local server mirrors product
     const response = await fetch(origin + path);
     assert.equal(response.status, 200, path);
     assert.equal(response.headers.get('content-security-policy'), csp, path);
+    assert.match(response.headers.get('permissions-policy'), path.startsWith('/game/') ? /^microphone=\(self\), camera=\(\)/ : /^microphone=\(\), camera=\(\)/, path);
     assert.equal(response.headers.get('x-content-type-options'), 'nosniff');
   }
   const api = await fetch(origin + '/api/today', { headers: { Authorization: 'Bearer ' + tokens.beginner } });

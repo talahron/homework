@@ -11,6 +11,8 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { readFileSync } from 'node:fs';
 import { Miniflare, convertV4MiniflareOptions } from 'miniflare';
+import { heaviest, kind } from '../../public/game/voice-rules.js';
+import { silence } from '../voice-sample.mjs';
 
 const roles = ['beginner', 'advanced', 'parent'];
 const tokens = Object.fromEntries(roles.map((r) => [r, randomBytes(32).toString('hex')]));
@@ -56,6 +58,13 @@ async function worker(t) {
     });
     return { status: response.status, body: await response.json() };
   };
+  // A voice bubble travels as it is, not as JSON.
+  const voice = (role, method, id, body, at = clock) =>
+    mf.dispatchFetch('http://local.test/api/game/voice?id=' + id, {
+      method,
+      headers: { Authorization: 'Bearer ' + tokens[role], 'X-Test-Now': at, ...(body && { 'Content-Type': kind }) },
+      body,
+    });
   const json = async (...args) => {
     const r = await send(...args);
     assert.equal(r.status, 200, JSON.stringify(r.body));
@@ -70,7 +79,7 @@ async function worker(t) {
     assert.equal(response.status, 200, JSON.stringify(body));
     return body;
   };
-  return { send, json, sql };
+  return { send, json, sql, voice };
 }
 
 test('fresh D1: concurrent first requests migrate once and agree', async (t) => {
@@ -83,7 +92,7 @@ test('fresh D1: concurrent first requests migrate once and agree', async (t) => 
   ]);
   assert.deepEqual(results.map((r) => r.status), [200, 200, 200, 200]);
   const { results: version } = await sql('SELECT version FROM app_schema');
-  assert.deepEqual(version, [{ version: 7 }]);
+  assert.deepEqual(version, [{ version: 8 }]);
   const { results: triggers } = await sql("SELECT name FROM sqlite_master WHERE type='trigger' ORDER BY name");
   assert.equal(triggers.length, 8);
   const { results: time } = await sql('SELECT student,baseline,bonus,used,since,ends,path FROM game_time ORDER BY student');
@@ -134,6 +143,53 @@ test('earned game time on D1: one visit for every tab, exact milliseconds, nothi
   const dashboard = await json('parent', 'parent', undefined, at(904));
   assert.deepEqual(dashboard.today.map((girl) => girl.time), [night, night]);
   assert(dashboard.commands.includes(bonus));
+});
+
+test('voice bubbles on D1: whole recordings, one per child, nothing twice, and looks that never open one', async (t) => {
+  const { json, send, sql, voice } = await worker(t);
+  await json('parent', 'parent');
+  await Promise.all(Array.from({ length: 11 }, () => send('parent', 'parent/manual-progress', { student: 'advanced', subject: 'reading', commandId: randomUUID() })));
+  for (const student of ['beginner', 'advanced']) {
+    await json('parent', 'parent/game-time', { student, commandId: randomUUID() });
+    await json(student, 'game/enter', {});
+  }
+  const [first, second, answer] = [randomUUID(), randomUUID(), randomUUID()],
+    // As heavy as a recording may be: a packet of silence and what fills it.
+    heavy = silence(5, { packet: [0xf8, 0xff, 0xfe, ...Array.from({ length: 174 }, (_, i) => i)] }),
+    light = silence(5);
+  assert(heavy.length > heaviest * 0.95 && heavy.length <= heaviest, String(heavy.length));
+  // Two recordings and their repetitions, all at once.
+  const replies = await Promise.all([first, second, first, second, first, second].map((id) => voice('advanced', 'POST', id, id === first ? heavy : light))),
+    sent = (await json('beginner', 'world?game=1')).voice.waiting;
+  assert.deepEqual(replies.map((r) => r.status), [first, second, first, second, first, second].map((id) => (id === sent ? 200 : 409)));
+  assert.deepEqual((await json('advanced', 'world?game=1')).voice, { waiting: null, sent });
+  assert.equal((await voice('beginner', 'POST', answer, light)).status, 200);
+  const { results: rows } = await sql("SELECT recipient,id,typeof(audio) AS kind,length(audio) AS bytes FROM voice_bubbles ORDER BY recipient");
+  assert.deepEqual(rows, [
+    { recipient: 'advanced', id: answer, kind: 'blob', bytes: light.length },
+    { recipient: 'beginner', id: sent, kind: 'blob', bytes: (sent === first ? heavy : light).length },
+  ]);
+  // Byte for byte, only for her, as often as she needs.
+  const heard = await voice('beginner', 'GET', sent);
+  assert.deepEqual([heard.status, heard.headers.get('content-type'), heard.headers.get('cache-control')], [200, 'audio/webm', 'no-store']);
+  assert.deepEqual(new Uint8Array(await heard.arrayBuffer()), sent === first ? heavy : light);
+  assert.deepEqual([(await voice('advanced', 'GET', sent)).status, (await voice('parent', 'GET', sent)).status], [404, 403]);
+  assert.equal((await voice('advanced', 'POST', randomUUID(), new Uint8Array(heaviest + 1))).status, 413);
+  // The question of every look is answered by the index.
+  const { results: plan } = await sql('EXPLAIN QUERY PLAN SELECT recipient,id FROM voice_bubbles');
+  assert.match(plan[0].detail, /COVERING INDEX voice_bubbles_signs/);
+  const { meta } = await sql('SELECT recipient,id FROM voice_bubbles');
+  assert(meta.rows_read <= 2, String(meta.rows_read));
+  // Heard to the end, said twice at once. The other bubble stays.
+  assert.deepEqual((await Promise.all([1, 2].map(() => voice('beginner', 'DELETE', sent)))).map((r) => r.status), [200, 200]);
+  assert.deepEqual((await sql('SELECT recipient,id FROM voice_bubbles')).results, [{ recipient: 'advanced', id: answer }]);
+  // A page that never got its answer asks again: delivered, and not once more.
+  const late = await voice('advanced', 'POST', sent, light);
+  assert.deepEqual([late.status, await late.json()], [200, { voice: { waiting: answer, sent: null } }]);
+  assert.deepEqual((await sql('SELECT id,student,day FROM voice_receipts ORDER BY student')).results, [
+    { id: sent, student: 'advanced', day: today },
+    { id: answer, student: 'beginner', day: today },
+  ]);
 });
 
 test('approval, manual awards and reads use D1 triggers, batches and allowed functions', async (t) => {

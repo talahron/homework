@@ -5,18 +5,24 @@ import { DatabaseSync } from 'node:sqlite';
 import { handleApi } from './app.mjs';
 
 // Static responses get the same headers as Cloudflare's static assets, from
-// public/_headers (only the "/*" block is used by this project).
-export function staticHeaders(text = readFileSync(new URL('./public/_headers', import.meta.url), 'utf8')) {
+// public/_headers. Every block whose path fits adds its lines, in order. As
+// there, "! Name" takes back what an earlier block has set.
+export function staticHeaders(path = '/', text = readFileSync(new URL('./public/_headers', import.meta.url), 'utf8')) {
   const headers = {};
-  let all = false;
+  let fits = false;
   for (const line of text.split('\n')) {
     if (!line.trim() || line.trim().startsWith('#')) continue;
     if (!/^\s/.test(line)) {
-      all = line.trim() === '/*';
+      const place = line.trim();
+      fits = place.endsWith('*') ? path.startsWith(place.slice(0, -1)) : path === place;
       continue;
     }
-    const at = line.indexOf(':');
-    if (all && at > 0) headers[line.slice(0, at).trim()] = line.slice(at + 1).trim();
+    if (!fits) continue;
+    const at = line.indexOf(':'),
+      name = line.slice(0, at).trim(),
+      value = line.slice(at + 1).trim();
+    if (line.trim().startsWith('! ')) delete headers[line.trim().slice(2).trim()];
+    else if (at > 0) headers[name] = name in headers ? headers[name] + ', ' + value : value;
   }
   return headers;
 }
@@ -24,7 +30,6 @@ export function staticHeaders(text = readFileSync(new URL('./public/_headers', i
 export function createLocalServer(database, keys) {
   // The schema is applied by the Worker code itself (schema.mjs), as in production.
   const db = sqliteD1(database);
-  const assetHeaders = staticHeaders();
   const files = new Map([
     ['/', ['index.html', 'text/html; charset=utf-8']],
     ['/style.css', ['style.css', 'text/css; charset=utf-8']],
@@ -63,7 +68,8 @@ export function createLocalServer(database, keys) {
         if (req.method !== 'GET' && req.method !== 'HEAD') {
           for await (const part of req) {
             bytes += part.length;
-            if (bytes > 4096) {
+            // The Worker code has a smaller limit for each kind of request.
+            if (bytes > 65536) {
               res.writeHead(413).end();
               return;
             }
@@ -83,7 +89,7 @@ export function createLocalServer(database, keys) {
       } else if (files.has(url.pathname) && req.method === 'GET') {
         const [file, type] = files.get(url.pathname);
         response = new Response(readFileSync(new URL('./public/' + file, import.meta.url)), {
-          headers: { ...assetHeaders, 'Content-Type': type },
+          headers: { ...staticHeaders(url.pathname), 'Content-Type': type },
         });
       } else {
         response = new Response('Not found', { status: 404 });

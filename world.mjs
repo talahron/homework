@@ -20,7 +20,7 @@ export async function prunePast(db, day) {
   const {results}=await db.prepare('SELECT student,day,version,submitted,score,details FROM daily WHERE day < ? AND details IS NOT NULL').bind(day).all();
   for(const row of results)await finishReview(db,row.student,row.day,day,row.version,true);
   // Idempotency keys only need to outlive a retry, not the family history.
-  for(const keys of ['parent_commands','game_bonus'])
+  for(const keys of ['parent_commands','game_bonus','voice_receipts'])
     await db.prepare('DELETE FROM '+keys+' WHERE day < date(?, ?)').bind(day,'-'+COMMAND_RETENTION_DAYS+' days').run();
   pruned.set(db,day);
 }

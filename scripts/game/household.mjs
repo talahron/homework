@@ -57,10 +57,11 @@ export async function household(stages, { parts = 12 } = {}) {
   }
   for (const [student, progress] of Object.entries(stages)) await award(student, progress);
   await allow(host, keys.parent, undefined, parts);
-  // Every table except those that keep presents and the time of the visit.
+  // Every table except those that keep presents, voice bubbles and the time of
+  // the visit.
   const study = () =>
     db
-      .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT IN ('game_gifts','game_time') ORDER BY name")
+      .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT IN ('game_gifts','game_time','voice_bubbles','voice_receipts') ORDER BY name")
       .all()
       .map(({ name }) => [name, db.prepare('SELECT * FROM "' + name + '"').all()]);
   const gifts = () => (db.prepare("SELECT 1 FROM sqlite_master WHERE name='game_gifts'").get() ? db.prepare('SELECT * FROM game_gifts').all() : []);
