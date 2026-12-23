@@ -148,7 +148,7 @@ export function createBubbles(stage) {
   // While she speaks or listens her companion takes part, the camera comes
   // close, and nothing else is to be heard.
   function begin(mode) {
-    began = t;
+    began = performance.now();
     Object.assign(sounding, { mode, level: 0 });
     scenery = { what: mode, since: t, k: 1 };
     stage.quiet(true);
@@ -593,7 +593,7 @@ export function createBubbles(stage) {
       return !!take || !!voice;
     },
     get young() {
-      return t - began < 0.6;
+      return performance.now() - began < 600;
     },
     get watching() {
       return scenery?.what === 'fly' && !!scenery.k;
