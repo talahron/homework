@@ -914,3 +914,52 @@ test('six-digit hard multiplication answer passes checking and submission',async
   assert.equal(parent.reviews[0].math[index].expected,100000);
   sqlite.close();
 });
+
+test('parent selects three new math topics; child checks and submits integer answers, parent sees the original questions',async()=>{
+  const {send,sqlite}=fixture();
+  const when=new Date('2026-12-24T08:00:00Z'),day=israelDay(when);
+  const plan={student:'beginner',count:6,level:'medium',topics:['word_problem','order_of_operations','fraction_of_quantity']};
+  const settings=await (await send('parent','parent',undefined,when)).json();
+  for(const topic of plan.topics)assert(Object.hasOwn(settings.practice.topics,topic));
+  assert.equal((await send('parent','parent/practice',plan,new Date('2026-12-23T08:00:00Z'))).status,200);
+  const work=await (await send('beginner','today',undefined,when)).json();
+  const list=exercises('beginner',day,work.version,plan);
+  assert.deepEqual(work.questions,list.map(([q])=>q));
+  assert(!Object.hasOwn(work,'expected'));
+  assert.equal(work.questions.filter(q=>/[\u0590-\u05ff]/.test(q)).length,2);
+  assert.equal(work.questions.filter(q=>q.includes('/')).length,2);
+  for(const [index,[,answer]] of list.entries())
+    assert.deepEqual(await(await send('beginner','check',{day,version:work.version,index,answer},when)).json(),{correct:true});
+  const result=await(await send('beginner','submit',{day,version:work.version,answers:list.map(([,a])=>a)},when)).json();
+  assert.equal(result.score,6);
+  const parent=await(await send('parent','parent',undefined,when)).json();
+  assert.deepEqual(parent.reviews[0].math.map(q=>[q.question,q.expected]),list);
+  sqlite.close();
+});
+
+test('parent can assign any single subject independently, without credit for disabled subjects',async()=>{
+  for(const subject of ['math','english','reading']){
+    const {send,sqlite}=fixture();
+    const before=new Date('2026-12-23T08:00:00Z'),when=new Date('2026-12-24T08:00:00Z'),day=israelDay(when);
+    const plan={student:'beginner',count:subject==='math'?2:0,level:'easy',topics:['addition'],
+      englishCount:subject==='english'?2:0,readingLevel:subject==='reading'?'easy':'off'};
+    assert.equal((await send('parent','parent/practice',{...plan,count:0,englishCount:0,readingLevel:'off'},before)).status,400);
+    assert.equal((await send('parent','parent/practice',plan,before)).status,200);
+    const w=await(await send('beginner','today',undefined,when)).json();
+    assert.equal(w.questions.length,plan.count);
+    assert.equal(w.english.length,plan.englishCount);
+    assert.equal(Boolean(w.reading),subject==='reading');
+    const answers=exercises('beginner',day,w.version,plan).map(([,a])=>a);
+    const result=await(await send('beginner','submit',{day,version:w.version,answers,englishPracticed:w.english.map(w=>w.index),readingAnswer:w.reading?'תשובה לדוגמה':''},when)).json();
+    assert.equal(result.complete,true);
+    const dashboard=await(await send('parent','parent',undefined,when)).json();
+    const review=dashboard.reviews[0];
+    assert.deepEqual(Object.keys(review.approved),[subject]);
+    assert.equal((await send('parent','parent/approve',{student:'beginner',day,version:w.version,subject,submitted:review.submitted},when)).status,200);
+    const updated=await(await send('beginner','today',undefined,when)).json();
+    assert.equal(updated.reviewed,true);
+    const world=await(await send('beginner','world',undefined,when)).json();
+    for(const s of ['math','english','reading'])assert.equal(world.progress[s],Number(s===subject));
+    sqlite.close();
+  }
+});

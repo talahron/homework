@@ -1,3 +1,5 @@
+import {WORD_PROBLEMS} from './word-problems.mjs';
+import {orderExercise, fractionExercise, sequenceExercise} from './extra-math.mjs';
 import {DEFAULT_ENGLISH_WORDS, MAX_ENGLISH_WORDS} from './vocabulary.mjs';
 import {defaultReadingLevel, READING_LEVELS} from './reading.mjs';
 const termRanges = {
@@ -35,6 +37,19 @@ const templates = {
     const a = pick(2, max - 2), b = pick(2, max - a);
     return ['□ + '+a+' = '+(a+b), b];
   }},
+  word_problem: {label:'בעיות מילוליות', generate(pick, {level}) {
+    const bank=WORD_PROBLEMS[level];
+    return bank[pick(0,bank.length-1)];
+  }},
+  order_of_operations: {label:'סדר פעולות חשבון', generate(pick, {level}) {
+    return orderExercise(pick,level);
+  }},
+  fraction_of_quantity: {label:'שברים - חלק מכמות', generate(pick, {level}) {
+    return fractionExercise(pick,level);
+  }},
+  sequence: {label:'סדרות', generate(pick, {level}) {
+    return sequenceExercise(pick,level);
+  }},
 };
 
 export const topics = Object.fromEntries(Object.entries(templates).map(([key, {label}]) => [key, label]));
@@ -45,14 +60,15 @@ const defaults = {
 export const defaultPlan = student => ({...defaults[student], englishCount:DEFAULT_ENGLISH_WORDS, readingLevel:defaultReadingLevel(student)});
 
 export function validatePlan(plan) {
-  if (!plan || !Number.isInteger(plan.count) || plan.count < 1 || plan.count > MAX_QUESTIONS
+  if (!plan || !Number.isInteger(plan.count) || plan.count < 0 || plan.count > MAX_QUESTIONS
     || !Object.hasOwn(levels, plan.level) || !Array.isArray(plan.topics)
-    || !plan.topics.length || plan.topics.some(topic => !Object.hasOwn(templates, topic))
-    || new Set(plan.topics).size !== plan.topics.length || plan.count < plan.topics.length) return null;
+    || (plan.count>0 && !plan.topics.length) || plan.topics.some(topic => !Object.hasOwn(templates, topic))
+    || new Set(plan.topics).size !== plan.topics.length || (plan.count>0 && plan.count < plan.topics.length)) return null;
   const englishCount = plan.englishCount ?? DEFAULT_ENGLISH_WORDS;
   if (!Number.isInteger(englishCount) || englishCount < 0 || englishCount > MAX_ENGLISH_WORDS) return null;
   const readingLevel = plan.readingLevel ?? defaultReadingLevel(plan.student);
-  if (!Object.hasOwn(READING_LEVELS, readingLevel)) return null;
+  if (readingLevel!=='off' && !Object.hasOwn(READING_LEVELS, readingLevel)) return null;
+  if (plan.count===0 && englishCount===0 && readingLevel==='off') return null;
   return {count:plan.count, level:plan.level, topics:plan.topics, englishCount, readingLevel};
 }
 
@@ -91,7 +107,7 @@ export function exercises(student, day, version, plan) {
   return Array.from({length:plan.count}, (_, index) => {
     const topic = order[index % order.length];
     const generator = templates[topic].generate;
-    const range = {...termRanges[plan.level], max:arithmeticMax(day,plan.level,topic)};
+    const range = {...termRanges[plan.level], level:plan.level, max:arithmeticMax(day,plan.level,topic)};
     if (day >= ARITHMETIC_RANGE_START_DAY && topic === 'multiplication') {
       if (plan.level === 'easy') range.factor = [1,12];
       if (plan.level === 'medium') range.factor = [1,100];

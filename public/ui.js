@@ -377,10 +377,13 @@ async function studentView() {
     return;
   }
   const form = add('form','');
-  add('h2','חשבון',form);
+  if(work.questions.length) add('h2','חשבון',form);
   const controls = work.questions.map((question,index) => {
     const row = add('label','',form);
-    add('bdi', question, row).dir = 'ltr';
+    const prose=/[\u0590-\u05ff]/.test(question);
+    if(prose) row.classList.add('word-problem');
+    else if(question.includes(',') || question.length>19) row.classList.add('wide-math');
+    add('bdi', question, row).dir = prose ? 'rtl' : 'ltr';
     const input = add('input','',row);
     Object.assign(input,{type:'number',inputMode:'numeric',min:'-100000',max:'100000',step:'1'});
     input.setAttribute('aria-label','תשובה לתרגיל '+(index+1));
@@ -505,7 +508,7 @@ function practiceForm(container, catalog, initial) {
   form.className = 'practice-form';
   const amountRow = add('label','מספר תרגילים',form);
   const count = add('input','',amountRow);
-  Object.assign(count,{type:'number',min:1,max:catalog.max,step:1,required:true,inputMode:'numeric'});
+  Object.assign(count,{type:'number',min:0,max:catalog.max,step:1,required:true,inputMode:'numeric'});
   const englishRow = add('label','מספר תמונות באנגלית',form);
   const englishCount = add('input','',englishRow);
   Object.assign(englishCount,{type:'number',min:0,max:catalog.englishMax,step:1,required:true,inputMode:'numeric'});
@@ -542,9 +545,12 @@ function practiceForm(container, catalog, initial) {
   form.addEventListener('submit',async event=>{
     event.preventDefault();
     const topics = checks.filter(([,checkbox])=>checkbox.checked).map(([key])=>key);
-    if (!topics.length || count.valueAsNumber < topics.length) {
+    if (count.valueAsNumber>0 && (!topics.length || count.valueAsNumber < topics.length)) {
       status.textContent='בחרו לפחות נושא אחד. מספר התרגילים צריך להספיק לכל הנושאים שנבחרו.';
       return;
+    }
+    if (count.valueAsNumber===0 && englishCount.valueAsNumber===0 && readingLevel.value==='off') {
+      status.textContent='בחרו לפחות מקצוע אחד.';return;
     }
     const controls=[count,englishCount,readingLevel,level,...checks.map(([,checkbox])=>checkbox),save];
     controls.forEach(control=>{control.disabled=true;});
@@ -631,7 +637,7 @@ async function parentView() {
       if(subject==='math'){
         const list=add('ul','',detail);
         for(const q of row.math){
-          const li=add('li','',list);add('bdi',q.question,li).dir='ltr';
+          const li=add('li','',list);add('bdi',q.question,li).dir=/[\u0590-\u05ff]/.test(q.question)?'rtl':'ltr';
           li.append(q.answer===null?' · לא נענה':' · נענה: '+q.answer+' · נכון: '+q.expected+(q.correct?' ✓':' ✕'));
         }
       }else if(subject==='english'){

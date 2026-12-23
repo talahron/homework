@@ -28,6 +28,7 @@ const suites = [
   ['gift-demo', 'scripts/game/gift-demo.mjs', preview, out],
   ['lifecycle', 'scripts/game/lifecycle.mjs', out],
   ['parent-retry', 'scripts/game/parent-retry.mjs', out],
+  ['curriculum', 'scripts/game/curriculum.mjs', out],
 ];
 const only = process.env.SUITES?.split(',');
 let failed = 0;

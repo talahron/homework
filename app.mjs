@@ -157,7 +157,7 @@ export async function handleApi(request, db, now = new Date(), keys = access) {
         english:practicedWords(saved),englishTotal:(saved.english??[]).length,
         reading:saved.reading?.response?.trim() ? saved.reading : null,approved:status,complete:completeSubmission(saved)
       }));
-      return asJSON({day, today, reviews, progress, commands:commands.map(c=>c.id), worldMax:MAX_WORLD_LEVEL, practice:{from,plans,levels,topics,max:MAX_QUESTIONS,englishMax:MAX_ENGLISH_WORDS,readingLevels:READING_LEVELS}});
+      return asJSON({day, today, reviews, progress, commands:commands.map(c=>c.id), worldMax:MAX_WORLD_LEVEL, practice:{from,plans,levels,topics,max:MAX_QUESTIONS,englishMax:MAX_ENGLISH_WORDS,readingLevels:{off:'ללא',...READING_LEVELS}}});
     }
     if (pathname === '/api/parent/manual-progress' && method === 'POST') {
       const body=await payload(request);
@@ -205,7 +205,7 @@ export async function handleApi(request, db, now = new Date(), keys = access) {
         if(body.restoreLegacyCredit===true && reviewDay===day && version>0) {
           const legacy=await approvedFor(db,student,reviewDay);
           const plan=await planFor(db,student,reviewDay);
-          const assigned=subject!=='english' || (plan?.englishCount??DEFAULT_ENGLISH_WORDS)>0;
+          const assigned=subject==='math' ? (plan?.count??defaultPlan(student).count)>0 : subject==='english' ? (plan?.englishCount??DEFAULT_ENGLISH_WORDS)>0 : plan?.readingLevel!=='off';
           if(!legacy.has(subject) || !assigned)return asJSON({error:'אין זיכוי קודם המתאים להגשה הזאת.'},400);
           const result=await db.prepare('INSERT OR IGNORE INTO world_set_approvals(student,day,version,subject,credited) VALUES (?,?,?,?,1)')
             .bind(student,reviewDay,version,subject).run();

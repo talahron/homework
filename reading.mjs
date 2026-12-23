@@ -12,6 +12,7 @@ export const ADVENTURE_START_DAY = '2026-12-23';
 // Stable daily rotation: no repeat until a level's bank cycles. Keep bank order
 // stable and append new passages; persisted submissions are independent snapshots.
 export function readingFor(day, level, version=0) {
+  if (level==='off') return null;
   const adventure = day >= ADVENTURE_START_DAY;
   const bank = (adventure ? READING_BANK : LEGACY_READING_BANK)[level];
   if (!bank?.length) throw new Error('Reading level has no content');
