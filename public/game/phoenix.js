@@ -1,4 +1,4 @@
-import { almond, balance, calm, coat, dreams, fan, gold, lids, ovum, plume, sides, skin, smiles, trailing } from './anatomy.js';
+import { almond, balance, calm, closed, coat, fan, gold, lids, ovum, plume, sides, skin, trailing } from './anatomy.js';
 import { rig } from './rig.js';
 import { batch, blend, clamp, diamond, group, halo, leaf, lit, oval, pi, sculpt, shadow, spark, sweep, tau, vec } from './shape.js';
 
@@ -143,8 +143,7 @@ function face(head, { tones, age, stage, blink }) {
   const skull = sculpt(head, masses.map((m) => [...m, tones.body]), { cell, soft, paint }),
     find = skin(skull);
   for (const d of sides) almond(head, find, blink, d, { ...teal, ...eye });
-  const happy = smiles(head, find, { ...eye, lash: teal.lash }),
-    dream = dreams(head, find, { ...eye, lash: teal.lash });
+  const [happy, dream] = [1, -1].map((bend) => closed(head, find, { ...eye, lash: teal.lash }, bend));
   // The beak, small and slender, with a smile in its corners.
   const at = find([0, mouth, 1.4], [0, 0, -1]).point,
     beak = group(head, 0, at[1], at[2] - 0.03);

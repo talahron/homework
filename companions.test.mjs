@@ -11,6 +11,7 @@ import { createCreature } from './public/game/creature.js';
 import { aside, companion, createSecond, facing, gap, pairs, tend } from './public/game/companions.js';
 import { activities } from './public/game/activities.js';
 import { routines } from './public/game/routines.js';
+import { calm } from './public/game/anatomy.js';
 import { gesture, lasts, signature } from './public/game/gestures.js';
 import { motion, wake } from './public/game/effects.js';
 import { face, names } from './scripts/game/faces.mjs';
@@ -243,20 +244,34 @@ test('ribbons of light follow both wing tips and her train without a gap, and fa
   motion.reduced = false;
 });
 
-test('the phoenix sleeps with closed eyes at every age, and opens them again', () => {
+test('the phoenix laughs and sleeps with closed eyes that lie on her face, at every age', () => {
   for (let n = 12; n <= 20; n++) {
     const pet = createSecond(group(), 'advanced', n),
-      eyes = (pose) => {
+      seen = (pose) => {
         pet.update(10, pose);
-        const seen = [];
-        pet.head.traverseVisible((m) => m.userData.baked && seen.push(m.uuid));
-        return seen.sort().join();
+        pet.root.updateMatrixWorld(true);
+        const all = [];
+        pet.head.traverseVisible((m) => m.userData.baked && all.push(m));
+        return all;
       },
-      awake = eyes({}),
-      asleep = eyes({ rest: 'sleep', weight: 1 });
-    assert.notEqual(asleep, awake, 'closed at ' + n);
-    assert.equal(eyes({ rest: 'sit', weight: 1 }), awake, 'open while she sits');
-    assert.equal(eyes({}), awake, 'and open again');
+      awake = seen({}),
+      // Every corner of a shape, as large as her head is.
+      corners = (mesh) => {
+        const at = mesh.geometry.attributes.position,
+          home = pet.head.matrixWorld.clone().invert().multiply(mesh.matrixWorld);
+        return Array.from({ length: at.count }, (_, i) => new T.Vector3().fromBufferAttribute(at, i).applyMatrix4(home));
+      },
+      face = awake.flatMap(corners);
+    for (const [name, pose] of Object.entries({ asleep: { rest: 'sleep', weight: 1 }, laughing: { act: { ...calm, joy: 1 } } })) {
+      const now = seen(pose),
+        shut = now.filter((m) => !awake.includes(m));
+      assert.equal(shut.length, 1, name + ' at ' + n);
+      assert(now.length < awake.length, 'the open eyes are gone');
+      const far = Math.max(...corners(shut[0]).map((p) => Math.min(...face.map((q) => q.distanceTo(p)))));
+      assert(far < 0.05, name + ' at ' + n + ': a stroke hangs ' + far.toFixed(3) + ' off her face');
+    }
+    assert.deepEqual(seen({ rest: 'sit', weight: 1 }), awake, 'open while she sits');
+    assert.deepEqual(seen({}), awake, 'and open again');
   }
 });
 

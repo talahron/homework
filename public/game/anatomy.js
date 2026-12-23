@@ -73,24 +73,29 @@ export function skin(mesh) {
     return out;
   };
 }
+// Where an eye sits on the skin, and place(u, v, lift): a point of it, measured
+// from there. `u` runs to the outer corner, which lies a little higher.
+function socketOf(find, d, { x, y, turn, tilt = 0 }) {
+  const seat = find([d * x, y, 1.4], [0, 0, -1]).point,
+    right = vec(Math.cos(turn), 0, -d * Math.sin(turn)),
+    out = vec(d * Math.sin(turn), 0, Math.cos(turn)),
+    place = (u, v, lift) => {
+      const px = u * d,
+        py = v + u * tilt;
+      const from = [seat[0] + right.x * px + out.x * 0.35, seat[1] + py, seat[2] + right.z * px + out.z * 0.35];
+      const hit = find(from, [-out.x, 0, -out.z]);
+      const t = 0.35 - (hit ? Math.min(hit.t, 0.47) : 0.47) + lift;
+      return [right.x * px + out.x * t, py, right.z * px + out.z * t];
+    };
+  return { seat, place };
+}
 // An almond eye painted onto the skin. `d` is the side, `iris` the size of the
 // coloured ring, `tilt` how far the outer corner lifts.
 export function almond(head, find, blink, d, { x, y, w, h, turn, iris: k, tilt, pupil, white, ring, honey, dark, lash, under, brow, rise, line, star }) {
   // ---- Eye: every layer is a thin sheet following the skin.
-  const seat = find([d * x, y, 1.4], [0, 0, -1]).point,
+  const { seat, place } = socketOf(find, d, { x, y, turn, tilt }),
     socket = group(head, ...seat, true);
   blink.push(socket);
-  const right = vec(Math.cos(turn), 0, -d * Math.sin(turn)),
-    out = vec(d * Math.sin(turn), 0, Math.cos(turn));
-  // Local (u, v): u runs to the outer corner, which sits a little higher.
-  const place = (u, v, lift) => {
-    const px = u * d,
-      py = v + u * tilt;
-    const from = [seat[0] + right.x * px + out.x * 0.35, seat[1] + py, seat[2] + right.z * px + out.z * 0.35];
-    const hit = find(from, [-out.x, 0, -out.z]);
-    const t = 0.35 - (hit ? Math.min(hit.t, 0.47) : 0.47) + lift;
-    return [right.x * px + out.x * t, py, right.z * px + out.z * t];
-  };
   const top = (u) => h * Math.max(0, 1 - Math.abs(u / w) ** 2.3) ** 0.62,
     low = (u) => -h * 0.72 * Math.max(0, 1 - Math.abs(u / w) ** 2.1) ** 0.8;
   const sheet = (c, cx, cy, rx, ry, lift, glow, steps = 22) => {
@@ -157,17 +162,21 @@ export function smiles(head, find, { x, y, w, h, turn = 0.5, lash }) {
   g.visible = false;
   return g;
 }
-// Closed in sleep: two soft arcs, with lashes that lie on the cheeks.
-export function dreams(head, find, { x, y, w, h, turn = 0.5, tilt = 0, line = 1, lash }) {
-  const g = group(head, 0, 0, 0, true);
+// Closed eyes that lie exactly where the open ones are, also on a slender face:
+// `bend` 1 is laughter, an arc with a small flick, and -1 is sleep, a hanging
+// arc with lashes on the cheek.
+export function closed(head, find, eye, bend) {
+  const { w, h, line = 1, lash } = eye,
+    g = group(head, 0, 0, 0, true);
   for (const d of sides) {
-    const low = (u) => 0.02 - 0.46 * (1 - u * u),
-      on = (u, v, lift = 0.012) => {
-        const { point, normal } = find([d * (x + u * w * Math.cos(turn)), y + h * v + u * w * tilt * 0.4, 1.4], [0, 0, -1]) ?? { point: [d * x, y, 0.3], normal: vec(0, 0, 1) };
-        return [point[0] + normal.x * lift, point[1] + normal.y * lift, point[2] + normal.z * lift];
-      };
-    sweep(g, lit(lash, 0.9), [-1, -0.55, 0, 0.55, 1].map((u) => on(u, low(u))), [0.003, 0.014, 0.02, 0.018, 0.005].map((r) => r * line), 6, 4);
-    for (const u of [0.24, 0.6, 0.94]) sweep(g, lit(lash, 0.9), [on(u, low(u)), on(u + 0.2, low(u) - 0.4, 0.03)], [0.013 * line, 0.001], 5, 2);
+    // Asleep, the outer corners sink.
+    const { seat, place } = socketOf(find, d, bend > 0 ? eye : { ...eye, tilt: 0.4 * (eye.tilt ?? 0) }),
+      arc = (u) => h * (bend > 0 ? 0.62 * (1 - u * u) - 0.2 : 0.02 - 0.46 * (1 - u * u)),
+      on = (u, v, lift = 0.012) => place(u * w, v, lift).map((p, i) => p + seat[i]),
+      stroke = (points, r) => sweep(g, lit(lash, 0.9), points, r.map((v) => v * line), points.length > 2 ? 6 : 5, points.length > 2 ? 4 : 2);
+    stroke([-1, -0.55, 0, 0.55, 1].map((u) => on(u, arc(u))), [0.003, 0.015, 0.021, 0.019, 0.006]);
+    if (bend > 0) stroke([on(0.9, arc(0.9)), on(1.3, arc(0.9) + 0.2 * h, 0.02)], [0.014, 0.001]);
+    else for (const u of [0.24, 0.6, 0.94]) stroke([on(u, arc(u)), on(u + 0.2, arc(u) - 0.4 * h, 0.03)], [0.013, 0.001]);
   }
   g.visible = false;
   return g;
