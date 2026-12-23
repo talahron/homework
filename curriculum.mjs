@@ -8,7 +8,7 @@ const termRanges = {
 
 // Keep already-open worksheets deterministic through the rollout day.
 export const ARITHMETIC_RANGE_START_DAY = '2026-12-24';
-const expandedArithmeticMax = {easy:30, medium:1000};
+const expandedArithmeticMax = {easy:30, medium:1000, hard:10000};
 const arithmeticMax = (day, level, topic) => day >= ARITHMETIC_RANGE_START_DAY && (topic === 'addition' || topic === 'subtraction')
   ? expandedArithmeticMax[level] ?? termRanges[level].max : termRanges[level].max;
 
@@ -23,9 +23,9 @@ const templates = {
     const a = pick(4, max), b = pick(2, a - 1);
     return [a+' − '+b, a-b];
   }},
-  multiplication: {label:'כפל', generate(pick, {factor}) {
-    const x = pick(...factor), y = pick(...factor);
-    return [Math.min(x,y)+' × '+Math.max(x,y), x*y];
+  multiplication: {label:'כפל', generate(pick, {factor,secondFactor}) {
+    const x = pick(...factor), y = pick(...(secondFactor ?? factor));
+    return [secondFactor ? x+' × '+y : Math.min(x,y)+' × '+Math.max(x,y), x*y];
   }},
   division: {label:'חילוק ללא שארית', generate(pick, {factor, quotient}) {
     const a = pick(...factor), b = pick(...quotient);
@@ -95,6 +95,7 @@ export function exercises(student, day, version, plan) {
     if (day >= ARITHMETIC_RANGE_START_DAY && topic === 'multiplication') {
       if (plan.level === 'easy') range.factor = [1,12];
       if (plan.level === 'medium') range.factor = [1,100];
+      if (plan.level === 'hard') {range.factor = [1,1000];range.secondFactor = [1,100];}
     }
     let exercise;
     for (let n = 0; n < 300; n++) {

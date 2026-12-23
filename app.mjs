@@ -20,7 +20,7 @@ export const israelDay = (date = new Date()) => dateFormat.format(date);
 // Shift the Israel calendar date, not the local clock (which can change for DST).
 const followingDay = day => new Date(Date.parse(day+'T00:00:00Z')+86400000).toISOString().slice(0,10);
 const isStudent = id => Object.hasOwn(tracks, id);
-const isAnswer = n => Number.isSafeInteger(n) && Math.abs(n) <= 10000;
+const isAnswer = n => Number.isSafeInteger(n) && Math.abs(n) <= 100000;
 const asJSON = (value, status = 200) => Response.json(value, {
   status, headers: { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex', 'Referrer-Policy': 'no-referrer',
     'X-Content-Type-Options': 'nosniff' },

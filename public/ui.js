@@ -382,7 +382,7 @@ async function studentView() {
     const row = add('label','',form);
     add('bdi', question, row).dir = 'ltr';
     const input = add('input','',row);
-    Object.assign(input,{type:'number',inputMode:'numeric',min:'-10000',max:'10000',step:'1'});
+    Object.assign(input,{type:'number',inputMode:'numeric',min:'-100000',max:'100000',step:'1'});
     input.setAttribute('aria-label','תשובה לתרגיל '+(index+1));
     input.value = savedDraft[index] ?? work.answers[index] ?? '';
     const mark = add('output','',row);

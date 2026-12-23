@@ -882,10 +882,35 @@ test('five-digit multiplication answer passes checking, submission and parent re
   assert.deepEqual(work.questions,list.map(([q])=>q));
   const index=list.findIndex(([,a])=>a===10000);
   assert.deepEqual(await (await send('advanced','check',{day,version,index,answer:10000},when)).json(),{correct:true});
-  assert.equal((await send('advanced','check',{day,version,index,answer:10001},when)).status,400);
+  assert.equal((await send('advanced','check',{day,version,index,answer:100001},when)).status,400);
   const sent=await (await send('advanced','submit',{day,version,answers:list.map(([,a])=>a)},when)).json();
   assert.equal(sent.score,20);
   const parent=await (await send('parent','parent',undefined,when)).json();
   assert.equal(parent.reviews[0].math[index].expected,10000);
+  sqlite.close();
+});
+
+
+test('six-digit hard multiplication answer passes checking and submission',async()=>{
+  const {send,sqlite}=fixture();
+  const when=new Date('2026-12-24T08:00:00Z'),day=israelDay(when);
+  const plan={student:'advanced',count:20,level:'hard',topics:['multiplication']};
+  assert.equal((await send('parent','parent/practice',plan,new Date('2026-12-23T08:00:00Z'))).status,200);
+  let version=0,list;
+  for(;version<100000;version++){
+    list=exercises('advanced',day,version,plan);
+    if(list.some(([,answer])=>answer===100000))break;
+  }
+  assert(version<100000);
+  sqlite.prepare('INSERT INTO daily(student,day,version) VALUES(?,?,?)').run('advanced',day,version);
+  const work=await (await send('advanced','today',undefined,when)).json();
+  assert.deepEqual(work.questions,list.map(([q])=>q));
+  const index=list.findIndex(([,a])=>a===100000);
+  assert.deepEqual(await (await send('advanced','check',{day,version,index,answer:100000},when)).json(),{correct:true});
+  assert.equal((await send('advanced','check',{day,version,index,answer:100001},when)).status,400);
+  const sent=await (await send('advanced','submit',{day,version,answers:list.map(([,a])=>a)},when)).json();
+  assert.equal(sent.score,20);
+  const parent=await (await send('parent','parent',undefined,when)).json();
+  assert.equal(parent.reviews[0].math[index].expected,100000);
   sqlite.close();
 });

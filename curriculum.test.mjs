@@ -87,3 +87,20 @@ test('easy multiplication uses both factors from 1 to 12',()=>{
   }
   assert.deepEqual([min,max,product],[1,12,144]);
 });
+
+
+test('hard arithmetic reaches 10000, missing stays at 999, first multiplication factor is up to 1000 and second is up to 100',()=>{
+  for(const topic of ['addition','subtraction','missing','multiplication','division']){
+    let largest=0;
+    for(let version=0;version<3000;version++) for(const [q,a] of exercises('advanced',ARITHMETIC_RANGE_START_DAY,version,{count:20,level:'hard',topics:[topic]})){
+      const [x,y]=q.match(/\d+/g).map(Number);
+      if(topic==='multiplication'){assert(x>=1&&x<=1000&&y>=1&&y<=100);assert.equal(a,x*y);}
+      else if(topic==='division'){assert(y>=12&&y<=99&&a>=12&&a<=99);assert.equal(x/y,a);}
+      else {assert.equal(a,topic==='addition'?x+y:topic==='subtraction'?x-y:y-x);assert(Math.max(x,y,a)<=(topic==='missing'?999:10000));}
+      largest=Math.max(largest,x,y,a);
+    }
+    if(topic==='addition'||topic==='subtraction')assert(largest>=9900);
+    if(topic==='missing')assert(largest<=999);
+    if(topic==='multiplication')assert(largest>10000);
+  }
+});
