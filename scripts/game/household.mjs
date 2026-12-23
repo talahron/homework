@@ -108,6 +108,18 @@ export async function household(stages) {
         .catch(async () => {
           throw Error('waiting for ' + key + ' ' + value + ', but ' + JSON.stringify(await state()));
         });
+    // On a busy machine a key is let go late, and she walks a little farther.
+    const stopped = () =>
+      page.evaluate(async () => {
+        const { dataset } = document.querySelector('canvas'),
+          frame = () => new Promise(requestAnimationFrame);
+        for (let was = '', i = 0; i < 90 && was !== dataset.x + ' ' + dataset.z; i++) {
+          was = dataset.x + ' ' + dataset.z;
+          await frame();
+          await frame();
+        }
+        return [+dataset.x, +dataset.z];
+      });
     async function axis(name, goal, slack) {
       const at = +(await page.getAttribute('canvas', 'data-' + name)),
         d = goal > at ? 1 : -1;
@@ -123,10 +135,13 @@ export async function household(stages) {
       }
     }
     // First depth, then across: that way she passes a doorway at the front.
+    // Whoever has come to rest too far away walks back.
     async function walk(x, z, slack = 0.16) {
-      for (let i = 0; i < 2; i++) {
+      for (let i = 0, far = 1; i < 5 && far > slack; i++) {
         if (z !== undefined) await axis('z', z, slack);
         if (x !== undefined) await axis('x', x, slack);
+        const at = await stopped();
+        far = Math.max(...[x, z].map((goal, k) => Math.abs((goal ?? at[k]) - at[k])));
       }
     }
     // Ask the server again at once instead of within twenty seconds.
