@@ -94,9 +94,9 @@ test('the game page asks for exactly the modules that the game imports, all at o
     ahead = [...html.matchAll(/<link rel="modulepreload" href="([^"]+)"/g)].map(([, href]) => new URL(href, 'file:///x/public/game/').pathname.replace('/x/', ''));
   assert.equal(new Set(ahead).size, ahead.length, 'a module is listed twice');
   assert.deepEqual([...ahead, 'public/game/main.js'].sort(), [...found].sort());
-  // The first request needs the small modules only: it never waits for the game.
+  // The first request needs two small modules only: it never waits for the game.
   const main = readFileSync('public/game/main.js', 'utf8');
-  assert.deepEqual([...main.matchAll(/^import[^;]*?from '([^']+)'/gms)].map(([, from]) => from), ['./progress.js']);
+  assert.deepEqual([...main.matchAll(/^import[^;]*?from '([^']+)'/gms)].map(([, from]) => from), ['./progress.js', './daylight.js']);
 });
 test('a painted shape is a light note until it is baked', () => {
   const root = group(),

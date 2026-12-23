@@ -196,7 +196,8 @@ export function inputs(canvas, doAction, tap, orbit, zoom) {
   });
   window.addEventListener('keyup', (e) => keys.delete(e.code));
   const pressed = (i) => Number(keys.has(arrows[i]) || keys.has(arrows[i + 4]));
-  return () => [dx + pressed(1) - pressed(3), dz + pressed(2) - pressed(0)];
+  // `reset` lets go of everything that is held down.
+  return Object.assign(() => [dx + pressed(1) - pressed(3), dz + pressed(2) - pressed(0)], { reset });
 }
 export function sound() {
   const toggle = $('audio'),
@@ -205,6 +206,7 @@ export function sound() {
     volume,
     music,
     area,
+    loud = 1,
     muted = false;
   try {
     muted = localStorage.getItem(preference) === '1';
@@ -220,6 +222,7 @@ export function sound() {
       try {
         context = new AudioContext();
         volume = context.createGain();
+        volume.gain.value = loud;
         volume.connect(context.destination);
         music = mixer(context, volume);
       } catch {
@@ -296,6 +299,19 @@ export function sound() {
       gain.gain.setTargetAtTime(0.0001, now, 0.05);
       source.stop(now + 0.3);
     };
+  };
+  // Everything that sounds grows quieter together at nightfall, or comes back.
+  note.fade = (goal, seconds) => {
+    const from = loud;
+    loud = goal;
+    if (!volume) return;
+    const t = context.currentTime,
+      { gain } = volume;
+    gain.cancelScheduledValues(t);
+    gain.setValueAtTime(gain.value, t);
+    // To the ear, the first half of a fade is the smaller one.
+    gain.linearRampToValueAtTime(goal + (from - goal) * 0.3, t + seconds * 0.45);
+    gain.linearRampToValueAtTime(goal, t + seconds);
   };
   note.arrive = (id) => {
     area = id;

@@ -119,20 +119,42 @@ const moods = {
   // Nebula night: pearl light, violet shade, an aqua rim from the small planet.
   beginner: { light: [1.05, 1.0, 1.1], shade: [0.6, 0.53, 0.9], rim: [0.48, 0.86, 1.0], fill: [0.09, 0.05, 0.16] },
 };
+// The hour of the day colours all of that: by day it is white, at sunset warm,
+// and at night only the moon is left. `dusk` is the same for painted pictures.
+// Lamps, sparks, windows and crystals keep the light they have.
+export const dusk = { value: [1, 1, 1] };
+const noon = { light: [1, 1, 1], shade: [1, 1, 1], rim: [1, 1, 1], fill: [1, 1, 1], dusk: [1, 1, 1] },
+  sunset = { light: [1.03, 0.8, 0.64], shade: [0.94, 0.68, 0.72], rim: [1.25, 0.86, 0.62], fill: [1.5, 0.75, 0.7], dusk: [1.02, 0.76, 0.66] },
+  moonlight = { light: [0.29, 0.34, 0.58], shade: [0.2, 0.22, 0.44], rim: [0.36, 0.5, 0.86], fill: [0.4, 0.5, 0.9], dusk: [0.2, 0.22, 0.45] };
+let hour = noon;
 const themes = new Map();
 function theme(name) {
   if (!themes.has(name)) {
-    const m = moods[name] ?? Object.fromEntries(
-      Object.keys(moods.advanced).map((k) => [k, blend(moods.advanced[k], moods.beginner[k], 0.5)]),
-    );
-    themes.set(name, Object.fromEntries(Object.entries(m).map(([k, v]) => [k, { value: [...v] }])));
+    const day = moods[name] ?? between(0.5);
+    themes.set(name, { day, lights: Object.fromEntries(Object.keys(day).map((k) => [k, { value: [0, 0, 0] }])) });
+    relight(themes.get(name));
   }
   return themes.get(name);
 }
+function between(k) {
+  return Object.fromEntries(Object.keys(moods.advanced).map((key) => [key, blend(moods.advanced[key], moods.beginner[key], k)]));
+}
+function relight({ day, lights }) {
+  for (const key in lights) lights[key].value = day[key].map((v, i) => v * hour[key][i]);
+}
 // The character is lit by the island around it, blended along the bridge.
 export function mood(name, k) {
-  for (const [key, u] of Object.entries(theme(name)))
-    u.value = blend(moods.advanced[key], moods.beginner[key], k);
+  const all = theme(name);
+  all.day = between(k);
+  relight(all);
+}
+// How far the evening has come and then the night, each from 0 to 1.
+export const today = { evening: 0, night: 0 };
+export function daytime(evening, night) {
+  Object.assign(today, { evening, night });
+  hour = Object.fromEntries(Object.keys(noon).map((key) => [key, blend(blend(noon[key], sunset[key], evening), moonlight[key], night)]));
+  dusk.value = hour.dusk;
+  for (const all of themes.values()) relight(all);
 }
 // Parts that move by themselves can still share one draw call (rig.js). Each
 // point then carries the number of its part, and the places of all parts are
@@ -231,7 +253,7 @@ export function thin(material, opacity) {
   material.blending = opacity < 1 ? blended : solidly;
 }
 function art(name, own, pose) {
-  const make = () => brush(vertex, fragment, { ...theme(name), time: clock, opacity: { value: 1 } }, { blending: solidly }, pose);
+  const make = () => brush(vertex, fragment, { ...theme(name).lights, time: clock, opacity: { value: 1 } }, { blending: solidly }, pose);
   return own ? make() : cached('art/' + name, make);
 }
 // The same paint for a mesh that a model shapes by itself every frame.
@@ -271,16 +293,17 @@ void main() {
 }`;
 const pictureFragment = `
 uniform sampler2D map;
-uniform vec3 ink;
+uniform vec3 ink, dusk;
 uniform float opacity, plain;
 varying vec2 vUv;
 void main() {
-  gl_FragColor = mix(texture2D(map, vUv), vec4(1.0), plain) * vec4(ink, opacity);
+  gl_FragColor = mix(texture2D(map, vUv), vec4(1.0), plain) * vec4(ink * dusk, opacity);
 }`;
+const always = { value: [1, 1, 1] };
 // Without a map it is a plain colour. The opacity can be changed like that of
 // any material of three.js.
 export function picture(map, { color = '#ffffff', opacity = 1, opaque = false, front = false, bright = false } = {}) {
-  const uniforms = { map: { value: map }, ink: { value: rgb(color) }, opacity: { value: opacity }, front: { value: +front }, plain: { value: +!map } };
+  const uniforms = { map: { value: map }, ink: { value: rgb(color) }, dusk: bright ? always : dusk, opacity: { value: opacity }, front: { value: +front }, plain: { value: +!map } };
   const material = new T.ShaderMaterial({
     vertexShader: pictureVertex,
     fragmentShader: pictureFragment,

@@ -232,7 +232,7 @@ export function activities(scene, pet, reduced, { space = false, camera, play = 
     launch(kind, spot, about?.point ?? vec(land.x + spot.x, spot.y, spot.z), t, { space: land.space ?? space, pick, view: spot.view, ...about });
   }
   // A gesture or a picnic needs no object: only the place where she stands.
-  const perform = (kind, point, t, about) => launch(kind, { id: '', kind, last: t }, point, t, about);
+  const perform = (kind, point, t, about) => launch(kind, { id: '', kind, height: 0, last: t }, point, t, about);
   function release() {
     const { spot, effect, routine } = active;
     if (effect) effect.g.visible = false;
