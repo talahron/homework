@@ -78,12 +78,14 @@ app.mjs  HTTP: auth, validation, routing, responses (nosniff, no-store)
   ├ schema.mjs        tables, ordered repeatable migrations, migrate(), runBatch(), changes()
   ├ world.mjs         progress reads (counters), ledgers + audit, review/prune, snapshot decoding,
   │                   idempotent manual awards
-  ├ game-world.mjs    read-only game snapshot (counters, or ledgers before first migration)
+  ├ game-world.mjs    game snapshot, for a child who has game time left
   ├ game-gifts.mjs    gift writes (rules in public/game/gift-rules.js)
+  ├ game-time.mjs     earned game time: visits, bonus, what is left (docs/game-time.md)
   └ english-progress.mjs, curriculum.mjs, reading.mjs, vocabulary.mjs   content and SRS
 
 D1: ledgers (world_approvals, world_set_approvals, parent_commands) ─triggers─▶ counters
     (world_progress, world_manual_progress) ; app_schema(version)
+    game_time (one row per child), game_bonus ─trigger─▶ game_time.bonus
 
 public/game/play.js  scene lifecycle: mount() (player change) / apply() (incremental) / rebuild(id)
   ├ shape.js     geometry helpers, shared-resource registry, release(), batch()
@@ -152,6 +154,12 @@ counters, their triggers and backfills them from the ledgers in one transaction;
 `parent_commands`. Later isolates do one read. Game requests never migrate: until the first
 worksheet or parent request they compute totals from the ledgers, as before.
 
+**Migration 7, earned game time**, came later and works the same way: two new tables, one trigger
+and one row per child, in one batch, without a change to any row that was there. It also sets the
+baseline, so that nobody gets time for approvals of the past. Since then a game request before the
+migration answers that there is no time left, instead of reading the ledgers. See
+[game-time.md](game-time.md#rollout-and-rollback).
+
 **Compatibility during rollout.** Old and new Worker versions can run side by side. The old
 version creates nothing new and writes only to the ledgers and `world_manual_progress`, which the
 triggers count. Old cached pages keep working: requests without a command key are accepted.
@@ -169,8 +177,9 @@ npx wrangler d1 export homework-demo --remote --output backup.sql   # keep this 
 node scripts/rehearse-migration.mjs backup.sql
 ```
 
-It prints row counts and per-child totals only, checks that no row changed or disappeared and
-that counters equal the ledgers, and exits non-zero otherwise. Applying the generated files with
+It prints row counts, per-child totals and minutes only, checks that no row changed or disappeared,
+that counters equal the ledgers and that both children start with 0 minutes of game time, and exits
+non-zero otherwise. Applying the generated files with
 `npx wrangler d1 migrations apply homework-demo --remote` is optional and reaches the same state;
 it is not needed because the Worker applies the same steps.
 
@@ -184,7 +193,8 @@ deploy. Never delete ledger rows to "undo" a migration.
 counter differs from its ledgers; the rehearsal script runs it.
 
 **Retention.** Unchanged, except `parent_commands`: one tiny row per parent +1 or new set (child,
-subject, day, set number), deleted after seven days by the existing daily prune.
+subject, day, set number), deleted after seven days by the existing daily prune. `game_bonus` keeps
+the keys of the five bonus minutes in the same way.
 
 ## 6. Measurements
 

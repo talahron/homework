@@ -9,7 +9,7 @@ adapted. What appears at each stage, with its action, is listed in the generated
 - `public/progression.js`: `VISUAL_STAGE_CAP` is 20, the base stage stays capped at 10. Raw totals are never capped, so somebody who already had 14 sees stage 14 at once, without a backfill or a new write.
 - `public/game/catalog.js`: every row belongs to chapter 1 or 2. Rows of the first chapter are still judged by the base stage and rows of the second by the visual stage, so nothing that was unlocked at 10 can disappear.
 - The snapshot decoder, the visiting island, the parent table, the worksheet picture and the 3D builders all read the visual stages. The three subjects never wait for each other.
-- No schema change, no migration, no new endpoint. The only write of the game is still the gift.
+- No schema change, no migration, no new endpoint. The only write of this chapter is still the gift. ([Earned game time](game-time.md) came after it and has its own.)
 
 ## Two companions
 
