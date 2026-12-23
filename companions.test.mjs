@@ -192,6 +192,39 @@ test('she takes off, turns round, stops and lands in one movement, without a jum
     }
 });
 
+test('the train of the phoenix stays above the grass when she lands and when she dances', () => {
+  const corner = new T.Vector3();
+  for (const n of [17, 18, 19, 20]) {
+    const lowest = (pet) => {
+      let y = Infinity;
+      pet.root.updateMatrixWorld(true);
+      pet.root.traverseVisible((m) => {
+        const at = m.userData.baked && m.geometry.attributes.position;
+        for (let i = 0; at && i < at.count; i += 7) y = Math.min(y, corner.fromBufferAttribute(at, i).applyMatrix4(m.matrixWorld).y);
+      });
+      return y;
+    };
+    for (const [way, walk] of [[0.08, 0], [0.965, 1], [-0.965, 1]]) {
+      const pet = createSecond(group(), 'advanced', n);
+      pet.root.rotation.y = way;
+      for (let i = 1, high = 0; i < 200; i++) {
+        const fly = i < 140;
+        high += ((fly ? 1.986 : 0) - high) * (1 - Math.exp(-6.2 / 60));
+        pet.update(5 + i / 60, { fly, altitude: high, walk: fly ? walk : 0 });
+        if (i > 130 && i % 3 === 0) assert(lowest(pet) > -0.1, `${n}, heading ${way}: ${lowest(pet).toFixed(2)} in the grass ${((i - 140) / 60).toFixed(2)} s after she comes down`);
+      }
+    }
+    for (const name of ['dance', 'duet']) {
+      const pet = createSecond(group(), 'advanced', n);
+      pet.root.rotation.y = 0.08;
+      for (let i = 0; i < lasts(name) * 60; i++) {
+        pet.update(5 + i / 60, { act: gesture(name, i / 60 / lasts(name)) });
+        if (i % 6 === 0) assert(lowest(pet) > -0.1, `${n}, ${name}: ${lowest(pet).toFixed(2)} in the grass after ${(i / 60).toFixed(2)} s`);
+      }
+    }
+  }
+});
+
 test('ribbons of light follow both wing tips and her train without a gap, and fade before they are used again', () => {
   const camera = new T.OrthographicCamera(-6, 6, 4, -4, 0.1, 400),
     fly = (seconds, active = true) => {

@@ -606,11 +606,14 @@ export function createPhoenix(parent, stage) {
       tuft.scale.set((1 + 0.12 * act.shine) * mix(1, 0.6, level), 1 + 0.12 * act.shine, 1);
       // The fan leans back a little, and on her other side it rolls over, so that
       // it is open to the viewer again. In the air it streams behind her.
+      const back = (isChick && !wear.tail ? 0 : trailing(mix(1.08, 1.38, level), total, now.across)) + 0.1 * Math.sin(t * 1.25) + act.wag * 0.35 * Math.sin(t * 7) - 0.1 * step * (1 - now.air);
       own.identity();
       spin(own, xx, -pitch);
-      spin(own, yy, (isChick && !wear.tail ? 0 : trailing(mix(1.08, 1.38, level), total, now.across)) + 0.1 * Math.sin(t * 1.25) + act.wag * 0.35 * Math.sin(t * 7) - 0.1 * step * (1 - now.air));
+      spin(own, yy, back);
       spin(own, xx, now.across * mix(0.7, 1.4, level));
-      spin(own, zz, 0.04 * Math.sin(t * 1.6) + 0.12 * (wear.train ?? 0.5) * now.across + crouch * 0.3 + now.air * (mix(-0.5, 0.1, level) + 0.07 * push));
+      // It hangs as low as there is air under her, so it never dips into the
+      // grass when she lands, and stays level when she sways in a dance.
+      spin(own, zz, 0.04 * Math.sin(t * 1.6) + 0.12 * (wear.train ?? 0.5) * now.across + crouch * 0.3 + Math.min(now.air, altitude / 2) * (mix(-0.5, 0.1, level) + 0.07 * push) - act.roll * Math.cos(back));
       tail.quaternion.copy(own);
       if (!isChick) tail.scale.set(1, mix(1, 0.62, level), inside ? 0.74 : 1);
       for (const { leg, d } of legs) {
