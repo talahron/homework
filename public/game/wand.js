@@ -82,6 +82,10 @@ export function enchanter(stage) {
       stage.stop();
     },
     view: (aspect) => book?.view(aspect),
+    // Her menu lies over the picture.
+    get open() {
+      return !!book?.open;
+    },
     // The world is gone.
     drop() {
       leave();

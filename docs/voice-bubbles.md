@@ -75,10 +75,10 @@ tab or a retry, leave one bubble.
 
 | | |
 | --- | --- |
-| **Recording** | A film of soap swells out of the ring and grows with the time that passes. The numbers 5 to 1 stand inside it, and the film trembles with her voice. Her companion blows, and the music falls silent |
+| **Recording** | A small bubble comes out of the ring and swells as long as she speaks, by the same step with every number. After five seconds it is more than twice as wide, and with that size it leaves and crosses the bridge (`swell()`). The numbers 5 to 1 stand inside it, and the film trembles with her voice. Her companion blows, and the music falls silent |
 | **Closing** | The film closes behind the voice, and the bubble hovers before the ring with a heart inside until the server has it |
 | **The flight** | Only after the server's answer. It rises, drifts along a curve over the arch of the bridge and the water, and sinks to the other station, 9.8 seconds. The camera goes along and then back to her |
-| **Waiting** | Over the station of her sister, until it is heard. If they both play, it arrives there from the side of the bridge at the next look of that page, within twenty seconds |
+| **Waiting** | Over the station of her sister, until it is heard. If they both play, it arrives at the next look of that page, within twenty seconds. It comes to her and shows her the way, see below |
 | **Listening** | It comes down to her, its film moves with the voice, and it dissolves from the top at the end. Her sister sees that hers was heard |
 
 `course()` is the way: one curve through the real places of the two stations and the bridge, the same for both girls
@@ -89,12 +89,28 @@ walls of a round bubble that is a little out of round. The colours come from the
 one: light that is reflected on both of its sides, for three wavelengths. The bubble mirrors the sky of the world it is
 in, and that changes on the way. There is no physics engine, no picture file and no second picture of the world.
 
+**How she learns that a bubble waits** (`beckon.js`). Nothing is written anywhere. The bubble itself, with a rose heart
+inside, greets her in the middle of the picture, above her companion, for three seconds. Then it floats to the rim, on
+the side where her station is, and waits there. Now and then it nudges in that direction, and small bubbles run ahead of
+it. A touch on it is enough: her companion goes to the station, from anywhere, also down the stairs or home over the
+bridge. Nothing is heard and nothing is asked for before she presses the button there. As soon as the station is in the
+picture, the bubble settles in its own place above it. Over the whole island, seen from afar, it stands above the station
+like a pin in a map.
+
+- A bubble that was there before her greets her when she enters. One that arrives while she plays comes in from the side
+  of the station with four soft notes. If she can see the station, she sees it arrive there instead.
+- It never disturbs: as long as she is on the swing, asleep or at anything else, it waits, and it comes when she is free.
+- It is no element of the page but the same bubble at another place in the world. The camera has no perspective, so
+  what looks right on the picture is right in the world. It keeps clear of all buttons on every screen.
+
 **The place** is behind the lamp of the bridge, at the rim of the old ground. It was free at every stage from 11 to
 20 and is not reached by anything that is reserved: no thing, way or activity is nearer than a companion needs, and no
 present can be put there, because presents keep more distance from that edge. A test checks it against every stage.
 
 **Reduced motion**: the bubble does not sway, the picture changes instead of travelling, a wide view shows both
-stations and the bridge between them, and there are no drops and no trail.
+stations and the bridge between them, and there are no drops and no trail. It still swells while she speaks, because that
+is how she sees the time pass. A bubble that waits is in the middle of the picture first and then at the rim, without a
+way in between.
 
 ## When something goes wrong
 
@@ -130,10 +146,12 @@ now. These numbers compare versions. They are not phone numbers.
 | … with a processor four times slower and a slow connection | | 3.71 → 3.79 s | 4.00 → 4.04 s |
 | Draw calls, own island / both | 22 / 34 as before | | 37 / 58 → 38 / 60 |
 
-- The game downloads 340 KB instead of 332 KB (gzip) at the start. Everything about voices and bubbles, 19 KB, comes
+- The game downloads 341 KB instead of 332 KB (gzip) at the start. Everything about voices and bubbles, 22 KB, comes
   only when she is near the station or a bubble waits.
 - On a phone-sized screen at stage 20 a picture takes 34 to 38 ms with a bubble and without one, and our own code
   1.2 to 1.7 ms of it. She stands at the station in 20 draw calls, speaks in 22, listens in 25, and the flight takes 29.
+- The bubble that shows her the way takes two draw calls, 26 instead of 24 in the middle of her world, and less than one
+  millisecond. When it is gone, nothing of it stays.
 - The first flight builds the other world, as opening the bridge always did. That happens while the bubble closes.
 - After ten bubbles in each direction there are as many buffers, textures, shader programs and audio contexts as after
   the first, and the memory differs by less than 1 MB of 42.

@@ -14,6 +14,7 @@ import { scores as cat } from '../../public/game/spells-cat.js';
 import { scores as dragon } from '../../public/game/spells-dragon.js';
 import { scores as phoenix } from '../../public/game/spells-phoenix.js';
 import { scores as rabbit } from '../../public/game/spells-rabbit.js';
+import { silence } from '../voice-sample.mjs';
 import { all, household } from './household.mjs';
 import { mishap } from './mishap.mjs';
 import { frames } from './sparing.mjs';
@@ -294,14 +295,21 @@ async function rules() {
 
 // The fan on small and large screens, with a finger and with the keys.
 async function fan() {
-  const { girl, end } = await family({ beginner: all(40) }),
-    page = await girl('beginner'),
+  const { home, girl, end } = await family({ beginner: all(40), advanced: all(20) });
+  // Her sister's bubble waits, and shows her the way to it.
+  await home.enter('advanced');
+  assert.equal((await home.voice('advanced', 'POST', 'a1b2c3d4-0000-4000-8000-000000000001', silence(5))).status, 200);
+  const page = await girl('beginner'),
+    led = (yes) => page.waitForFunction((yes) => !!document.querySelector('canvas').dataset.sign === yes, yes),
     // The fan has unfolded.
     still = async () => {
       await frames(page, 2);
       await page.evaluate(() => Promise.all(document.querySelector('#fan svg').getAnimations().map((a) => a.finished)));
     };
+  await led(true);
   await page.open();
+  // The bubble makes room for the fan, and is back when that is closed.
+  await led(false);
   for (const [width, height] of [[320, 568], [360, 640], [390, 844], [568, 320], [640, 360], [1024, 768]]) {
     await page.setViewportSize({ width, height });
     for (const side of [1, 2]) {
@@ -343,6 +351,7 @@ async function fan() {
   await page.click('#fan [data-act=close]');
   const closed = async () => assert.deepEqual([await page.isVisible('#fan'), (await page.state()).activity], [false, '']);
   await closed();
+  await led(true);
   await page.open();
   await page.mouse.click(195, 200);
   await closed();
@@ -375,6 +384,8 @@ async function fan() {
   // She walks away: the fan does not stand in her way.
   await page.keyboard.press('Enter');
   await page.until('activity', 'spell');
+  // It does not disturb a show either.
+  await led(false);
   await page.step('ArrowLeft');
   assert.equal((await page.state()).activity, '');
   await end();

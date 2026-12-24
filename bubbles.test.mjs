@@ -6,9 +6,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import './canvas-stub.mjs';
 import * as T from './public/game/three.js';
+import { beckon, greeted, greeting, nudge } from './public/game/beckon.js';
 import { attendant, hoop, through } from './public/game/blower.js';
 import { buildBridge } from './public/game/bridge.js';
-import { course } from './public/game/bubbles.js';
+import { course, swell } from './public/game/bubbles.js';
 import { catalog } from './public/game/catalog.js';
 import { validPoint } from './public/game/gift-rules.js';
 import { buildIsland } from './public/game/island.js';
@@ -106,6 +107,160 @@ test('nothing in either world is in the way of a bubble, in both directions', ()
       const begins = way.at(0, at).sub(ring(player)).normalize();
       assert(begins.dot(new T.Vector3(...through(player === 'advanced' ? 1 : -1))) > 0.999);
     }
+});
+
+test('a bubble swells through all five seconds, and with the last one it is as large as on its way', () => {
+  // The radius of a bubble whose wall stands `h` before the ring.
+  const size = (h) => (h * h + hoop.r ** 2) / (2 * h);
+  for (const even of [false, true]) {
+    const after = (seconds) => size(swell(seconds / 5, even)),
+      // Its size when it leaves the ring, and all the way over the bridge.
+      full = course('advanced').r(0);
+    for (let i = 1; i <= 500; i++) assert(after(i / 100) > after((i - 1) / 100), 'it never stops, at ' + i / 100);
+    for (let i = 1; i <= 5; i++) assert(after(i) - after(i - 1) > 0.08 * full, 'she sees it with every number: ' + i);
+    assert(after(0) < full / 2, 'small at first');
+    assert(after(2.5) > 0.6 * full && after(2.5) < 0.85 * full, 'half of the time, and still much to come');
+    assert(Math.abs(after(5) - full) < 1e-9);
+    assert.equal(after(7), after(5), 'and no larger than that');
+  }
+});
+
+// The picture of the game's camera around a place, on a screen of so many points.
+function picture({ x, y = 1.84, z = 0 }, [width, height], { wide = width < height ? 10.87 : Math.max(21.4, (width / height) * 12.84), yaw = 0, pitch = 0.504 } = {}) {
+  const h = (wide * height) / width,
+    camera = new T.OrthographicCamera(-wide / 2, wide / 2, h / 2, -h / 2, 1, 240);
+  camera.position.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)).multiplyScalar(91).add(new T.Vector3(x, y, z));
+  camera.lookAt(x, y, z);
+  camera.updateMatrixWorld();
+  // Where something in the world is to be seen.
+  const seen = ({ x, y, z }) => {
+    const at = new T.Vector3(x, y, z).project(camera);
+    return [((at.x + 1) * width) / 2, ((1 - at.y) * height) / 2];
+  };
+  return { camera, seen, unit: width / wide, room: { width, height, side: 28, above: 58, below: width > 520 ? 118 : 172 } };
+}
+const screens = [[320, 568], [360, 740], [390, 844], [430, 932], [568, 320], [740, 360], [844, 390], [700, 600], [768, 1024], [1280, 720]];
+const waits = (child) => ({ x: origin[child] + bubbleSite[child][0], y: 3.95, z: bubbleSite[child][1] + 0.15 });
+
+test('a bubble that waits shows her the way from wherever she is', () => {
+  let led = 0;
+  for (const child of girls)
+    for (const screen of screens)
+      for (const yaw of [0, 0.7, -0.7]) {
+        const name = child + ' ' + screen.join('×') + ' ' + yaw,
+          place = waits(child),
+          [width, height] = screen,
+          rim = Math.min(36, Math.max(23, 0.068 * Math.min(width, height)));
+        // From every corner of her island, and from her sister's as well.
+        for (const c of [origin.advanced, origin.beginner])
+          for (let dx = -20; dx <= 20; dx += 4)
+            for (let z = -12; z <= 8; z += 4) {
+              const { camera, room, seen, unit } = picture({ x: c + dx, z }, screen, { yaw }),
+                [x, y] = seen(place),
+                one = beckon(camera, room, place, 0.8);
+              // Always whole, and never where the buttons are.
+              if (one.leads) {
+                assert(one.x - rim > room.side - 0.01 && one.x + rim < width - room.side + 0.01, name + ' ' + one.x);
+                assert(one.y - rim > room.above - 0.01 && one.y + rim < height - room.below + 0.01, name + ' ' + one.y);
+              }
+              const free = x - rim > room.side && x + rim < width - room.side && y - rim > room.above && y + rim < height - room.below;
+              if (free && 0.8 * unit > rim) assert(!one.leads, name + ' it is simply there');
+              if (one.leads === 1) {
+                led++;
+                // It points at the station.
+                const far = Math.hypot(x - one.x, y - one.y);
+                assert(((x - one.x) * one.dx + (one.y - y) * one.dy) / far > 0.95, name + ' ' + [x, y, one.x, one.y, one.dx, one.dy]);
+                // Large enough for a finger, and in front of everything else.
+                assert(Math.abs(one.r - rim) < 1e-9);
+                assert(new T.Vector3().copy(one.at).applyMatrix4(camera.matrixWorldInverse).z > -25);
+              }
+              // The place in the world is the place on the picture.
+              const [u, v] = seen(one.at);
+              assert(Math.hypot(u - one.x, v - one.y) < 1e-6 && Math.abs(one.size * unit - one.r) < 1e-9, name);
+              if (!one.leads) assert(Math.hypot(one.at.x - place.x, one.at.y - place.y, one.at.z - place.z) < 1e-9 && Math.abs(one.size - 0.8) < 1e-9);
+              // Close to it the bubble stays where it is, whatever can be seen.
+              const own = beckon(camera, room, place, 0.8, { own: 1 });
+              assert(!own.leads && Math.hypot(own.x - x, own.y - y) < 1e-6);
+            }
+      }
+  assert(led > 2000, 'most of the time the station is out of sight: ' + led);
+});
+
+test('on her way to the station the bubble comes to its place without a jump', () => {
+  for (const child of girls)
+    for (const screen of screens) {
+      const place = waits(child);
+      let last = null,
+        ends = null;
+      for (let k = 0; k <= 1; k += 0.002) {
+        const { camera, room, unit } = picture({ x: origin[child] + (place.x - origin[child] - 0.9) * k, z: (place.z + 1) * k }, screen),
+          one = beckon(camera, room, place, 0.8);
+        // She goes less than half a step from one picture to the next.
+        if (last) assert(Math.hypot(one.x - last.x, one.y - last.y) < 0.2 * unit && Math.abs(one.r - last.r) < 3, child + ' ' + screen + ' ' + k);
+        last = one;
+        ends = [one.leads, one.r - 0.8 * unit];
+      }
+      if (0.8 * unit0(screen) > 36) assert.deepEqual(ends.map(Math.round), [0, 0], 'at the station it is in its own place');
+    }
+  function unit0(screen) {
+    return picture({ x: 0 }, screen).unit;
+  }
+});
+
+test('over the whole island the bubble stands above its station like a pin', () => {
+  for (const child of girls)
+    for (const screen of screens) {
+      const [width, height] = screen,
+        { camera, room, seen, unit } = picture({ x: origin[child], y: 2.5 }, screen, { wide: Math.max(48.5, (30 * width) / height) }),
+        place = waits(child),
+        [x, y] = seen(place),
+        one = beckon(camera, room, place, 0.8),
+        name = child + ' ' + screen;
+      if (0.8 * unit > 22) continue;
+      assert.equal(one.leads, 1, name);
+      assert(one.r >= 23, name + ' ' + one.r);
+      // Its lower end is where the bubble itself would be.
+      if (x > room.side + 36 && x < width - room.side - 36) assert(Math.abs(one.x - x) < 1 && one.y < y && Math.abs(one.y + one.r - y - 0.8 * unit) < 1, name + ' ' + [one.x, one.y, one.r, x, y]);
+    }
+});
+
+test('a bubble greets her in the middle of the picture and goes to wait, without a jump', () => {
+  for (const screen of screens)
+    for (const child of girls)
+      for (const [arrives, still] of [[false, false], [true, false], [false, true], [true, true]]) {
+        const [width, height] = screen,
+          name = [child, ...screen, arrives, still].join(' '),
+          { camera, room } = picture({ x: origin[child] }, screen),
+          at = (age) => {
+            const { greets, beyond, swells, clear } = greeting(age, arrives, still);
+            return { ...beckon(camera, room, waits(child), 0.8, { greets, beyond }), swells, clear, greets, beyond };
+          };
+        let middle = 0,
+          last = null;
+        for (let age = 0; age < 7; age += 1 / 46) {
+          const one = at(age);
+          // In the middle it is whole, and nothing lies over it.
+          if (one.greets === 1 && !one.beyond) {
+            middle += 1 / 46;
+            assert(Math.abs(one.x - width / 2) < 1e-6 && one.y - one.r >= room.above - 0.01 && one.y + one.r < height / 2 + 4, name + ' ' + [one.y, one.r]);
+            assert(one.r > 40, name);
+          }
+          if (last && one.clear > 0.05 && last.clear > 0.05) assert(Math.hypot(one.x - last.x, one.y - last.y) < 0.075 * Math.max(width, height) && Math.abs(one.r * one.swells - last.r * last.swells) < 16, name + ' jumps at ' + age);
+          last = one;
+        }
+        assert(middle > 1.5, name + ' only ' + middle);
+        // From the side of the station, and there it goes when it is over.
+        const begins = at(0),
+          ends = greeting(greeted, arrives, still),
+          side = Math.sign(waits(child).x - origin[child]);
+        if (arrives && !still) assert(side * (begins.x - width / 2) > width / 2, name + ' comes in');
+        else assert(!(begins.clear * begins.swells), name + ' appears');
+        assert.deepEqual([ends.greets, ends.beyond, ends.swells, ends.clear], [0, 0, 1, 1], name);
+      }
+  // It calls her now and then, and in between it is quiet.
+  const calls = Array.from({ length: 72 }, (_, i) => nudge(i / 10));
+  assert(Math.min(...calls) === 0 && Math.max(...calls) > 0.9 && Math.max(...calls) <= 1);
+  assert(calls.filter((n) => !n).length > 40);
 });
 
 test('the station says what can be done there, and an old answer changes nothing', async () => {

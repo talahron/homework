@@ -1,4 +1,5 @@
 import * as T from './three.js';
+import { beckon, greeted, greeting, nudge } from './beckon.js';
 import { filmMap, hoop, through } from './blower.js';
 import { children, other } from './catalog.js';
 import { spray, wake } from './effects.js';
@@ -23,11 +24,11 @@ import { spoken } from './voice-rules.js';
 
 const mix = (a, b, k) => a + (b - a) * k;
 const near = (rate, dt) => 1 - Math.exp(-dt * rate);
-// The size of a bubble after the first moment, after five seconds, and while it
-// waits.
-const small = 0.8,
-  blown = 1.2,
-  resting = 0.8;
+// The size of a bubble after five seconds, and while it waits. And how far its
+// wall stands before the ring when the first number shows.
+const blown = 1.2,
+  resting = 0.8,
+  first = 0.72;
 const why = {
   denied: 'צריך לאשר את המיקרופון כדי להפריח בועה',
   missing: 'לא נמצא מיקרופון במכשיר הזה',
@@ -48,6 +49,16 @@ function cap(h) {
   return { r, out: h - r };
 }
 const high = (r) => r + Math.sqrt(r * r - hoop.r ** 2);
+// How far the wall stands before the ring when a share `f` of the five seconds
+// is over. She sees it grow all the time, by the same step with every number,
+// and with the last moment it is as large as it stays on its way. Each step is
+// one breath, stronger at first; `even` leaves the breaths out.
+export function swell(f, even) {
+  const k = clamp(f, 0, 1) * spoken,
+    n = Math.floor(k),
+    q = k - n;
+  return mix(first, high(blown), (n + (even ? q : mix(q, ease(q / 0.6), 0.6))) / spoken);
+}
 // The station of a child in the world: the ring, the way a breath takes through
 // it, where a bubble comes off, and where one waits.
 function station(id) {
@@ -94,6 +105,8 @@ export function createBubbles(stage) {
   const drops = spray(scene, 18, { shape: 'bubble', colors: ['#ffffff', '#ffd2ec', '#bfeeff'], size: 0.085, spread: [0.5, 0.5, 0.5], dir: [0, 0.55, 0.1], scatter: [1.5, 1.1, 0.8], fall: 0.5, rate: 0.75, once: true, grow: [1, 0.3] }),
     glitter = spray(scene, 22, { shape: 'star', colors: ['#fff6cf', '#ffd0ea', '#c9f2ff'], size: 0.15, spread: [0.45, 0.45, 0.45], dir: [0, 0.4, 0.1], scatter: [1.35, 1.05, 0.6], rate: 0.8, once: true, grow: [1.1, 0.2] }),
     trail = wake(scene, ['#fff3c4', '#ffc7e6', '#bdeeff'], 30),
+    // Small ones run ahead of the bubble that shows her the way.
+    ahead = spray(scene, 7, { shape: 'bubble', colors: ['#ffffff', '#ffd2ec', '#bfeeff'], size: 0.2, spread: [0.1, 0.3, 0], dir: [2.5, 0, 0], scatter: [0.2, 0.3, 0], rate: 0.42, grow: [1, 0.45], seed: 7 }),
     // The sun shines through a bubble too, and paints on the boards below it.
     stain = solid(scene, new T.CircleGeometry(1, 28), picture(filmMap(), { bright: true }));
   stain.rotation.order = 'ZXY';
@@ -116,6 +129,11 @@ export function createBubbles(stage) {
     path = null,
     popped = -9,
     shone = -9,
+    // When her sister's bubble began to greet her, and where on the picture it
+    // is as long as it shows her the way.
+    hailed = null,
+    sign = null,
+    hush = 1,
     song = [],
     words = null,
     online = navigator.onLine;
@@ -143,7 +161,7 @@ export function createBubbles(stage) {
   function vanish(bubble) {
     if (!bubble.is || bubble.is === 'gone') return;
     to(bubble, 'gone');
-    burst(bubble.at);
+    burst(bubble.film.mesh.position);
   }
   // While she speaks or listens her companion takes part, the camera comes
   // close, and nothing else is to be heard.
@@ -328,16 +346,15 @@ export function createBubbles(stage) {
     mine.clear = mix(mine.clear, 1, near(9, dt));
     if (mine.is === 'ask') hang(mine, 0.18 + (still ? 0 : 0.05 * Math.sin(age * 3.6)), home);
     else if (mine.is === 'speak') {
-      // Five seconds, one number for each. The bubble fills quickly at first,
-      // as a real one does, and trembles with her voice.
+      // Five seconds, one number for each. The bubble swells from the first to
+      // the last, and trembles with her voice.
       const left = take?.left() ?? 0,
         now = clamp(Math.ceil(left), 1, spoken),
-        q = clamp(now - left, 0, 1),
-        size = high(mix(small, blown, (1 - left / spoken) ** 0.8));
+        q = clamp(now - left, 0, 1);
       level = sounding.level;
-      hang(mine, mix(0.2, size, ease(age / 0.42)) + 0.05 * level, home);
+      hang(mine, mix(0.2, swell(1 - left / spoken, still), ease(age / 0.35)) + 0.05 * level, home);
       tremble(mine, level);
-      inside = [now, ease(q / 0.14) * (1 - ease((q - 0.86) / 0.14)), 0.7 + 0.32 * ease(q / 0.2) + 0.05 * q, 0.85 * ease((q - 0.74) / 0.26)];
+      inside = [now, ease(q / 0.14) * (1 - ease((q - 0.86) / 0.14)), (0.7 + 0.32 * ease(q / 0.2) + 0.05 * q) * (1 + (0.26 * left) / spoken), 0.85 * ease((q - 0.74) / 0.26)];
     } else if (mine.is === 'close') {
       // The film closes behind her voice, and the bubble comes off the ring.
       const k = ease(age / 0.5);
@@ -402,7 +419,12 @@ export function createBubbles(stage) {
       size = 0.64 + beat,
       level = 0;
     hers.clear = mix(hers.clear, 1, near(hers.is === 'come' ? 1.6 : 5, dt));
-    if (hers.is === 'come') {
+    if (hers.is === 'come' && hailed) {
+      // It greets her first (beckon.js), and her companion has seen it then.
+      hers.at.copy(home.above);
+      hers.light = 0.9;
+      if (age > greeted) to(hers, 'wait');
+    } else if (hers.is === 'come') {
       // From the side of the bridge, and slower and slower.
       const f = 1 - (1 - clamp(age / 4.8, 0, 1)) ** 2.4,
         air = Math.sin(pi * f),
@@ -455,6 +477,63 @@ export function createBubbles(stage) {
     u.shine.value = bubble.light;
     film.update(t, dt, { level, pixel: stage.pixel(), still });
     if (is === 'gone' && age > 0.8) to(bubble, '');
+  }
+
+  // ---- The way to it -------------------------------------------------------
+  // Whether she sees the place over her station anyway, and well enough.
+  const beholds = () => beckon(camera, stage.room(), home.above, resting).leads < 0.3;
+  // Where her sister's bubble is shown, once the camera has its place for this
+  // picture. As long as she cannot see her station it comes to her (beckon.js).
+  function lead(dt) {
+    const { film, is } = hers,
+      { mesh, u } = film,
+      waits = ['come', 'wait', 'back'].includes(is);
+    sign = null;
+    if (!is) {
+      mesh.visible = false;
+      ahead.set(t, 0);
+      return;
+    }
+    const age = hailed ? t - hailed.since : greeted,
+      { greets, beyond, swells, clear } = greeting(age, hailed?.arrives, still),
+      { x, y, r, leads, dx, dy, at, size } = beckon(camera, stage.room(), hers.at, hers.r, { greets, beyond, own: ease(eye) });
+    mesh.visible = leads > 0 || !!stage.land(player)?.world.visible;
+    // What waits has to be found, in its own place as well.
+    u.shade.value = mix(u.shade.value, waits ? Math.max(0.5, leads) : 0, near(4, dt));
+    // While she is in the middle of something it does not lead her away.
+    hush = mix(hush, stage.free() ? 1 : 0, near(6, dt));
+    const calls = leads * (1 - greets) * (still ? 0 : 1),
+      push = nudge(t) * calls,
+      right = vec(0, 0, 0).setFromMatrixColumn(camera.matrixWorld, 0),
+      up = vec(0, 0, 0).setFromMatrixColumn(camera.matrixWorld, 1),
+      way = right.clone().multiplyScalar(dx).addScaledVector(up, dy);
+    ahead.set(t, waits && (dx || dy) ? 0.95 * calls * hush * hers.clear : 0);
+    if (!leads) return;
+    const air = still ? 0 : size * leads;
+    mesh.position
+      .copy(at)
+      .addScaledVector(way, 0.36 * size * push)
+      .addScaledVector(up, 0.1 * air * Math.sin(t * 1.9))
+      .addScaledVector(right, 0.06 * air * Math.sin(t * 1.2 + 1));
+    mesh.scale.setScalar(size * swells);
+    u.fine.value = stage.pixel() / (size * swells);
+    u.power.value = hers.clear * clear * mix(1, hush, leads);
+    u.shine.value = mix(u.shine.value, 1.2 + 0.4 * push, leads);
+    if (push > 0.01) u.pull.value = [way.x, way.y, way.z, 1 + 0.11 * push];
+    if (!waits) return;
+    if (leads > 0.3 && hush > 0.5) sign = { x, y, r };
+    // The light of her voice is larger in a small bubble.
+    const { value } = u.number;
+    value[1] = mix(value[1], 1, leads);
+    value[2] = mix(value[2], 0.8 + (still ? 0 : 0.05 * Math.sin(t * 2.4)), leads);
+    ahead.mesh.position.copy(mesh.position).addScaledVector(way, 0.95 * size);
+    ahead.mesh.scale.setScalar(size);
+    ahead.mesh.quaternion.copy(camera.quaternion);
+    ahead.mesh.rotateZ(Math.atan2(dy, dx));
+    if (hailed && !hailed.shone && hush > 0.5 && age > (hailed.arrives ? 1.7 : 0.3)) {
+      hailed.shone = true;
+      shine(mesh.position);
+    }
   }
 
   // ---- The camera ----------------------------------------------------------
@@ -517,15 +596,18 @@ export function createBubbles(stage) {
       }
       const waits = signs.waiting && signs.waiting !== heard;
       if (waits && !hers.is) {
-        // It was here before her, or it arrives, when she has time for it.
-        const first = signs.waiting === stage.early;
-        if (first || (!take && !letter && !scenery && mine.is !== 'fly')) {
+        // It was here before her, or it arrives, when she has time for it. Where
+        // the station is in the picture she sees it arrive there.
+        const first = signs.waiting === stage.early,
+          there = beholds();
+        if ((there || stage.free()) && (first || (!take && !letter && !scenery && mine.is !== 'fly'))) {
           hers.at.copy(home.above);
           hers.r = resting;
           hers.clear = 0;
           to(hers, first || still ? 'wait' : 'come');
-          say(first ? 'מחכה לך בועה מ' + sister + ', ליד הגשר' : 'הגיעה בועה מ' + sister + '! היא מחכה לך ליד הגשר', 6);
+          hailed = first || !there ? { since: t, arrives: !first } : null;
           if (!first) sing([5, 7, 4, 7]);
+          else if (!still) hers.film.kick(-1.1, 0.7, 0.5, 0.9);
         }
       } else if (!waits && ['wait', 'come', 'back'].includes(hers.is)) vanish(hers);
       // Her own one, as long as it waits over there and can be seen.
@@ -539,7 +621,6 @@ export function createBubbles(stage) {
       if (mine.is) outgoing(dt);
       if (hers.is) incoming(dt);
       mine.film.mesh.visible = !!mine.is && (mine.is !== 'there' || !!stage.land(guest)?.world.visible);
-      hers.film.mesh.visible = !!hers.is && !!stage.land(player)?.world.visible;
       stain.visible = mine.is === 'fly' && stain.material.opacity > 0.01;
       drops.set(t - popped, t - popped < 2.2 ? 0.9 : 0);
       glitter.set(t - shone, t - shone < 2.2 ? 1 : 0);
@@ -558,6 +639,7 @@ export function createBubbles(stage) {
       }
     },
     view,
+    frame: lead,
     // What her button at the station says while something is on its way.
     offer() {
       if (letter) return letter.busy || letter.kept || letter.next < Infinity ? ['wait', 'רגע'] : ['bubble', 'לנסות שוב'];
@@ -605,10 +687,10 @@ export function createBubbles(stage) {
       return voice ? 'לעצור' : 'לבטל';
     },
     get state() {
-      return { mine: mine.is, hers: hers.is };
+      return { mine: mine.is, size: mine.r, hers: hers.is, sign };
     },
     remove() {
-      for (const mesh of [mine.film.mesh, hers.film.mesh, drops.mesh, glitter.mesh, trail.mesh, stain]) release(mesh);
+      for (const mesh of [mine.film.mesh, hers.film.mesh, drops.mesh, glitter.mesh, ahead.mesh, trail.mesh, stain]) release(mesh);
     },
   };
 }

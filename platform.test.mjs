@@ -92,7 +92,7 @@ test('the game page asks for exactly the modules that the game imports, all at o
   // station knows of it, and asks for it in the middle of the game. So it is
   // with the magic of Chapter Three, which only the wand knows of.
   const later = {
-      'public/game/bubbles.js': ['public/game/bubbles.js', 'public/game/soap.js', 'public/game/voice-rules.js', 'public/game/voice.js'],
+      'public/game/bubbles.js': ['public/game/beckon.js', 'public/game/bubbles.js', 'public/game/soap.js', 'public/game/voice-rules.js', 'public/game/voice.js'],
       'public/game/spells.js': ['public/abilities.js', ...['fan', 'lightwork', 'spells-cat', 'spells-dragon', 'spells-phoenix', 'spells-rabbit', 'spells', 'voices'].map((name) => 'public/game/' + name + '.js')],
     },
     asks = [];

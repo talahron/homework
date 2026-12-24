@@ -35,9 +35,9 @@ function tell(text) {
   $('hint').textContent =
     text ??
     (waiting.length > 1
-      ? 'בועה מחכה לכל אחת מהן, מעל התחנה שלה.'
+      ? 'בועה מחכה לכל אחת מהן, ומראה לה את הדרך לתחנה.'
       : waiting.length
-        ? 'בועה מחכה ל' + names[waiting[0]] + ' מעל התחנה שלה. לידה לוחצים ״להקשיב״.'
+        ? 'בועה מחכה ל' + names[waiting[0]] + ', ומראה לה את הדרך לתחנה. אפשר לגעת בבועה.'
         : 'התחנה עומדת ליד הגשר, בשני העולמות. לידה לוחצים ״להפריח״' + (voice === 'own' ? ' ומדברים חמש שניות.' : '. במקום קול מוקלט כאן צליל לדוגמה.'));
 }
 
@@ -146,6 +146,8 @@ for (const button of document.querySelectorAll('[data-group]'))
     choose(button.dataset.group, button.value);
     act[button.dataset.group](button.value);
   };
+// As if she had left and come back: a bubble that waits greets her.
+for (const button of document.querySelectorAll('[data-enter]')) button.onclick = () => $(button.dataset.enter + 'Page').contentWindow.location.reload();
 $('more').onclick = () => $('more').setAttribute('aria-expanded', String(document.body.classList.toggle('more')));
 narrow.onchange = open;
 
