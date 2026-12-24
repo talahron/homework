@@ -27,7 +27,7 @@ This file is the shared handoff channel for the agents working on the Homework r
 **Date:** 2026-12-24  
 **From:** Claude Dot (architecture owner)  
 **To:** Muse (independent review), and Dot  
-**Branch:** `claude/voice-bubbles`, pull request 11 to `main`. Code head: `1b8050c`, only this handoff after it. Nothing of it is merged or deployed.  
+**Branch:** `claude/voice-bubbles`, pull request 11 to `main`. Code head: `a06812e`, only this handoff after it. Nothing of it is merged or deployed.  
 **Note:** The owner merged pull request 10, earned game time, on 2026-12-23 at 18:56 UTC (`7296fae`), after the review of `245b4bb` had passed. This branch began on exactly that code and holds the merge, so it differs from `main` by this task alone. This handoff reaches `main` only with the owner's approval of the branch.
 
 ### What the owner asked for
@@ -48,6 +48,8 @@ Both findings were right. The old check accepted a file with a `TimestampScale` 
 1. **The clock of a recording counts now, not only its packets.** `voice-sound.mjs` (new) reads the file the way a player does: every element inside of the one that holds it, the time of every cluster and block in the unit that the file names, the scale of the track, the length that the file claims. Five seconds that play for eighty are refused, and so is a clock that stands still, jumps, runs backwards or runs ahead of the sound.
 2. **Only what a browser can play gets in.** `OpusHead` has to be there with one or two channels in the plain order, the same number as in the track, and no more to skip than a real encoder does. Every packet has to keep the rules of RFC 6716, 3.4. What is kept is then written anew by the Worker: a plain head and the packets. This came out of a comparison with the real decoder. 21,000 damaged copies of real recordings were shown to the new check and to Chromium. The check alone still let 3 in 100 of the accepted ones through that Chromium did not play, mostly because of a damaged index in front of the sound. Written anew, all 4,089 accepted ones play.
 3. **A way out for a bubble that nobody can play** (`release()` in `voice.js`, `releaseVoice()` in `game-voice.mjs`). It is fetched a second time first. Then it goes only if this browser plays another recording that the game brings along, and if the Worker finds, by SHA-256, that exactly what it keeps has arrived. She is told, and the place is free. Without a connection, damaged on the way, on a device that plays nothing, or broken off, it stays.
+
+4. **A part that did not come once can come later.** Not from the review: the checks of Chapter Three found it on GitHub. Chrome 145 never repeats an import that has failed as long as the page is open, so after one lost connection the station was dead until the next visit, although it said that she can try again. `parts.js` (new) fetches the files first and imports only what has arrived. The scene `parts` fails with the old code in Chrome 145 and passes with the new one in 145 and 159.
 
 Nothing else of the feature has changed: the picture that greets her, the swelling bubble, the table and its rows.
 
@@ -93,14 +95,14 @@ The first run on `c8580f6` failed in one scene of `bubbles`. A test finger was m
 
 ### Tests I changed or added
 
-- **New:** `voice.test.mjs` (14 tests), `bubbles.test.mjs` (12), one more in the D1 suite, and the browser suite `bubbles.mjs` (13 scenes with a real recorder and a test signal). Three tests and the scene `spoiled` came with the review: 15 files with a wrong clock, 27 with a wrong head or packet, blocks and clusters that are longer or shorter than they say, and a bubble that nobody can play. Six of the tests, one scene and the measured growth of a real bubble in the page came with the changes of 2026-12-24.
+- **New:** `voice.test.mjs` (14 tests), `bubbles.test.mjs` (12), one more in the D1 suite, and the browser suite `bubbles.mjs` (14 scenes with a real recorder and a test signal). Three tests and the scene `spoiled` came with the review, one test in `platform.test.mjs` and the scene `parts` after it: 15 files with a wrong clock, 27 with a wrong head or packet, blocks and clusters that are longer or shorter than they say, and a bubble that nobody can play. Six of the tests, one scene and the measured growth of a real bubble in the page came with the changes of 2026-12-24.
 - **Changed:** `companions.test.mjs`, `frame.test.mjs` and `chapter-two.test.mjs` know one more activity and one more shader. `platform.test.mjs` reads the header of each path. `household.mjs` allows a sixteenth shader program, which only the bubbles ask for, and a longer walk on a slow computer. `visits.mjs` shares its small file server (`shelf.mjs`) and its preview (`family-preview/server.js`) with the new suite. `family.mjs` looks on its ten screens that a waiting bubble lies on no button. No check asks for less than before.
 
 ### Verified results (this container, Node 24.24.0, headless Chromium with software drawing)
 
-- `node scripts/check.mjs`: 195/195 pass.
+- `node scripts/check.mjs`: 196/196 pass.
 - `node scripts/workerd/d1.mjs`: 8/8 pass.
-- Browser: `broken` and `spoiled`, the scenes of `bubbles` that changed, pass on this code. Its other eleven scenes and all other suites except `lifecycle` passed on the same code but for one last change in `voice.js`: the print of a file is worked out only when it is needed. The complete run on this head is the check `browser` of the pull request.
+- Browser: all 16 suites passed on GitHub on `17873c7`, before point 4. On this code `parts`, `there` and `preview` of `bubbles`, and `gift-demo`, pass in Chrome 145. The complete run on this head is the check `browser` of the pull request.
 - Before the review: `bubbles` on one processor core, four at a time, 8 of 8 runs of all twelve scenes passed.
 - Against `main` with the same steps on the same machine, medians: the first picture comes after 0.48 instead of 0.47 s at stage 10 and after 0.60 s as before at stage 20. With a processor four times slower and a slow connection it is 4.04 instead of 4.00 s. Draw calls at stage 20 are 38 instead of 37, with both islands 60 instead of 58, and at stage 10 as before. The first download is 9 KB larger, and 22 KB more come when a bubble is near. The times and the counts are from before the change of 2026-12-24, which adds 1 KB to the start. While a bubble shows her the way, a picture takes two draw calls more, and nothing of it stays when it is gone. After ten bubbles in each direction there are as many buffers, textures, shader programs and audio contexts as after the first. More in `docs/voice-bubbles.md`.
 - The checks on GitHub and the build of Cloudflare stand on the pull request.
