@@ -38,6 +38,17 @@
 - בגינה, לפי שלבי השפה: אורות בשביל (11), ערוגה מוגבהת (12), עץ פלא ועצי עונות (13), בריכה גדולה ורפסודה (14), נקרה עם סמל נסתר (15), כניסה מוארת לגשר (16), נדנדה (17), מצפה עם שלושה מראות (18), גן גחליליות (19), וביתן עם מזרקה (20).
 - מהרפסודה יוצאים בקפיצה למים, מהנדנדה ומהמצפה בלחיצה נוספת או בהליכה. כל צד של הגשר משתדרג לפי השפה של בעלת האי, והמעבר נשאר אותו מעבר.
 
+## הפרק השלישי: קסמים (שלבים 21–40)
+
+- כשחשבון, אנגלית ושפה מגיעים **כולם** ל־21 נפתח הקסם הראשון. מכאן כל שלב משותף מלמד קסם אחד: שלב אי־זוגי את החברה הראשונה (הדרקונית, החתולה), ושלב זוגי את השנייה (הפניקסית, ארנבת הירח). המקצוע הנמוך מבין השלושה הוא שקובע, ולא משנה באיזה יום או סדר הגיעו האישורים.
+- כפתור המטה מעל הג׳ויסטיק, או C, פותח מניפה עם הקסמים של מי שמשחקים איתה עכשיו. בוחרים בנגיעה, או בחצים ו־Enter. יש עד חמישה קסמים בעמוד, והחץ בציר המניפה עובר לעמוד השני. × , נגיעה מחוץ למניפה או Escape סוגרים אותה.
+- המטה מנצנץ כשיש קסם חדש, גם אם הוא נפתח כשהמשחק היה סגור, עד שמסתכלים במניפה. אם החברה השנייה למדה אותו, כתוב השם שלה: נוגעים בתמונה שלה, והמטה מחכה שם.
+- באמצע קסם הכפתור הזהוב אומר ״לסיים״. גם הליכה, נגיעה בקרקע או מעבר לחברה השנייה עוצרים אותו מיד. כל קסם נגמר מעצמו, ואפשר לחזור עליו כמה שרוצים.
+- עם מתנה ביד אין מטה: קודם מניחים אותה. מתוך הבית או מהגשר היא יוצאת קודם למקום פתוח.
+- הקסמים 21 ו־22 הם הקול של כל אחת מהארבע. עד שקובצי הקול מגיעים הן מופיעות בלי קול. כפתור התו משתיק גם את הקסמים.
+
+ארבעים הקסמים, איך מתקינים את הקולות ואיך מוסיפים קסם מתוארים ב־[Chapter Three](chapter-three.md).
+
 ## פרח במתנה
 
 1. התקרבי לפרח או לפטריות בגינה שלך ולחצי ״לקחת״ (E או רווח). הכפתור הקטן (G) מאפשר לנגן, לקטוף זר זמני, להשקות או לקפוץ על הפטריות. ״כבר יש״ מגלה איפה המתנה. לגביש, נגני בו ואז בחרי ״לקחת״.
@@ -80,7 +91,7 @@
 
 ## הדגמה ובדיקת שלבים
 
-פתחו את קובץ ה־HTML העצמאי בדפדפן תומך WebGL. הוא מכיל נתוני דמה בלבד. כפתור ״הדגמה · שלבים״ מאפשר לבחור ילדה, לכוון כל מקצוע בנפרד מ־0 עד 20 ולהציג את האיור המקורי. הסדר בקיצור 2 / 7 / 0 הוא חשבון, אנגלית, שפה. סגרו את הלוח ב־× או ב־Escape. אין צורך בקישור אישי בהדגמה. כדי לנסות מסירה בחרי ביובל, קחי פרח והניחי אותו באי של שקד. בחרי בשקד באותו קובץ. מתנות הדמה נשמרות בדפדפן כשאחסון מקומי זמין. הן אינן משותפות בין מכשירים. במשחק האישי שתי הילדות מקבלות את המתנות מאותו מסד נתונים.
+פתחו את קובץ ה־HTML העצמאי בדפדפן תומך WebGL. הוא מכיל נתוני דמה בלבד. כפתור ״הדגמה · שלבים״ מאפשר לבחור ילדה, לכוון כל מקצוע בנפרד מ־0 עד 40 ולהציג את האיור המקורי. הסדר בקיצור 2 / 7 / 0 הוא חשבון, אנגלית, שפה. סגרו את הלוח ב־× או ב־Escape. אין צורך בקישור אישי בהדגמה. כדי לנסות מסירה בחרי ביובל, קחי פרח והניחי אותו באי של שקד. בחרי בשקד באותו קובץ. מתנות הדמה נשמרות בדפדפן כשאחסון מקומי זמין. הן אינן משותפות בין מכשירים. במשחק האישי שתי הילדות מקבלות את המתנות מאותו מסד נתונים.
 
 [מטריצת הפריטים והמעברים](matrix.md) נגזרת מקטלוג המשחק. המודל התלת־ממדי מפרש את צורות המקור בעומק. אפשר לסובב את המצלמה כדי לראות חפצים שמסתירים זה את זה. בחדר המצלמה מתקרבת, הגג או הקומה שמעל השחקנית מוסתרים זמנית והדמות מותאמת לגודל הרהיטים.
 
@@ -104,6 +115,10 @@ The game requests bypass worksheet setup, migration and pruning. They read the t
 - Conditional updates and stable IDs protect against duplicate requests. A lost reply prompts a read. Both clients merge by increasing version on the existing 20-second poll. Gift-only changes update meshes in place. There is no presence transport. At most 28 rows are shared, containing only source and creator IDs, the current holder or placement, and a revision.
 - `music.js` renders the two original 16-bar scores locally into mono Web Audio buffers at 22,050 Hz. Tails wrap across the loop. Arrival cues a 2.05-second fade between the 39-second mountain theme and the 60-second space theme. The game reuses one audio context. Muting and hiding the tab suspend it. Music, effects and gift models require no external service.
 
+### Magical abilities
+
+Everything about them follows from the three raw totals that the snapshot already carries. The server stores nothing for them, and no request is added. Only the browser keeps one number for each companion, so that the wand can shine for what is new. See [chapter-three.md](chapter-three.md).
+
 ### Voice bubbles
 
 `voice_bubbles` holds one recording at most for each child, until she has heard it, and `voice_receipts` the keys that a repeated request needs. Only `/api/game/voice` reads or writes a recording, for the child whose link is used and while her visit runs. Rules, privacy, failures and limits are in [voice-bubbles.md](voice-bubbles.md).
@@ -123,6 +138,7 @@ CHROMIUM=/path/to/chromium node scripts/game/browser.mjs review
 CHROMIUM=/path/to/chromium node scripts/game/family.mjs review
 CHROMIUM=/path/to/chromium node scripts/game/visits.mjs review
 CHROMIUM=/path/to/chromium node scripts/game/bubbles.mjs review
+CHROMIUM=/path/to/chromium node scripts/game/abilities.mjs review
 CHROMIUM=/path/to/chromium node scripts/game/tour.mjs review
 CHROMIUM=/path/to/chromium node scripts/game/gallery.mjs game-preview.html review
 CHROMIUM=/path/to/chromium node scripts/game/offline.mjs game-preview.html review
@@ -147,6 +163,7 @@ The browser harness listens only on loopback and uses a new in-memory SQLite dat
 | Two companions | Arrival, hatching, the picture of every stage as it appears on her button, switching by button and key, playing together, celebration, a present in flight while switching, unlocks while playing, the egg, visits, the buttons on ten screens (inside, apart, and right under a finger that lands beside the middle) and reduced motion |
 | A visit and its end | Asleep and awake, the direct address, the countdown of the parent, one way of the sun for fifteen minutes, reload, second device, more time, sunset in the middle of an activity or with a present, a night that draws back, no connection, a page in the background, and the family preview |
 | Voice bubbles | With a real recorder and a test signal: both directions with one of them away, both at once, a microphone that is refused, late, missing or in use, a recording that is broken off, a lost answer, no connection, listening that is broken off, two devices, the last seconds and the night, a present in her hands, another companion, from stage 10 to 11, reduced motion, and the preview with both worlds |
+| Magical abilities | All forty in the real page from the tap to the end, with the buffers and textures counted afterwards, and the last one of each companion cut short at four moments; the unlock rule while playing, the fan on six screens and with keys, everything that ends a show, on the bridge, in the house, in the sister's world and in a younger one, sound, a voice that is there, missing or late, no connection, sunset, reduced motion, the worksheet and the parent page |
 | Movement and bridge | Walkable area, unchanged outdoor speed, edge probes, both seams, no movement on open, pause, rail limits, keyboard and touch round trips, taps on the offline file |
 | Contextual actions | Stage gates, stale targets, repeated use, effect sizes, keyboard and touch cancellation, drink, read, sit, nap, pick, water, swim and opening the bridge while asleep |
 | Gifts | Token and stage checks, conditional races, loss of a write reply, delivery with the other profile closed, pickup, reload, relocation, stale snapshots, bridge continuity and standalone crystal transfer |
@@ -162,7 +179,7 @@ The suites have to be right on a slow computer as well: with software drawing, t
 
 One storybook look covers the worksheet picture and the game: an alpine dawn for שקד and a violet nebula for יובל. Colours are written in display space, so a hex value in a 3D builder is the colour on the screen and matches the same value in the SVG. Both draw the same castle and saucer, the same flower kinds (daisy, rose, bell, star, tulip) and the same faces at every stage. Sizes, positions, routes, touch areas and every unlock range are unchanged by the artwork.
 
-Performance budget for a fully grown island, measured by `lifecycle.mjs`: it opens about as fast as stage 10 did before the second chapter, in at most 40 draw calls (`frame.test.mjs`) and with 15 shader programs in the whole game, plus one for the soap of a [voice bubble](voice-bubbles.md) once it is needed. Grass, petals and leaves that the camera never sees from behind have one side only. Only what a companion or a visitor sets in motion is animated on the processor: wind, water, clouds, drops and lights move in the shaders, and stand still with reduced motion. How this is done and what it costs is described in [Chapter Two](chapter-two.md#loading-and-drawing).
+Performance budget for a fully grown island, measured by `lifecycle.mjs`: it opens about as fast as stage 10 did before the second chapter, in at most 40 draw calls (`frame.test.mjs`) and with 15 shader programs in the whole game, plus one for the soap of a [voice bubble](voice-bubbles.md) and two for the light of an [ability](chapter-three.md) once they are needed (a third or fourth for a twin of light). Grass, petals and leaves that the camera never sees from behind have one side only. Only what a companion or a visitor sets in motion is animated on the processor: wind, water, clouds, drops and lights move in the shaders, and stand still with reduced motion. How this is done and what it costs is described in [Chapter Two](chapter-two.md#loading-and-drawing).
 
 ### Extension points
 
@@ -172,4 +189,5 @@ Performance budget for a fully grown island, measured by `lifecycle.mjs`: it ope
 - `daylight.js` is the clock of a visit, and `sundial.js` moves the sun and lets the evening and the night come. The hour of the day is one factor on the light of every shader (`daytime()` and `dusk` in `shape.js`), so a new shader has to use it too. Where there is no server, it is always `noon`.
 - `route.js` defines the walkable ellipses before and after math 12, the bridge corridor and walking routes. `bridge.js` builds its 24 planks along the same height curve. Crossing never reloads the scene. The bridge stays open across progress updates in the same session.
 - `activities.js` checks the current island's unlocked objects and reuses temporary models for drinks, books, bouquets, watering, sleep and swimming. `routines.js` is the table of the activities of the second chapter; a new one is a new row. `blower.js` builds the bubble blower and decides when `bubbles.js` (the life of a bubble, the camera), `soap.js` (the film) and `voice.js` (microphone, requests, playing) are loaded. Actions run locally, finish or fade on movement, and never change progress. Only the existing stage-nine butterfly responds to watering.
+- `wand.js` is the button of the abilities. It loads `spells.js` (the engine of a show) with `fan.js` (the menu), `lightwork.js` (strokes, sprays, waves and rays of light), `voices.js` (the four voices) and one `spells-*.js` for each companion when it is touched. A new ability is a new row there, a name in `../abilities.js` and a sign in `fan.js`.
 - `play.js` separates the controlled actor and visiting-island resident. A future family-only presence transport could feed the resident position, heading and action through an authenticated Worker connection. Keep all rewards and access checks on the existing server and discard movement on disconnect. No live transport is active in this branch.

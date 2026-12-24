@@ -149,3 +149,30 @@ ID | Child | Stage | Appearance and replacements | Action
 `fireflies` | Both | 19–20 | Ring of glowing flowers around a glass lily, with floating lights that follow a visitor. | release the lights
 `pavilion` | Both | 20 | Star pavilion / blossom pavilion at the back, raised on two steps. | —
 `fountain` | Both | 20 | Floating starlight fountain / enchanted spring in the pavilion. | start the show of light, water and sound
+
+## כל המקצועות יחד · abilities
+
+One for every stage that all three subjects have reached, so the lowest of the three raw totals counts. Odd stages teach the dragon and the winged cat, even stages the phoenix and the moon rabbit. What each of them is: [chapter-three.md](chapter-three.md).
+
+Shared stage | שקד | יובל
+---|---|---
+21 | קול הדרקונית | קול החתולה
+22 | קול הפניקס | קול ארנבת החלל
+23 | מכחול הזנב | חוט הכוכבים
+24 | נוצת המשאלה | קפיצת אפס כבידה
+25 | משב כנפיים קסום | הליכה על חוט ירח
+26 | מראת האגם | אוזני הסקייטרית
+27 | הד הרים | אלופת שיווי המשקל
+28 | שירת השחר | אוריגמי האוזניים
+29 | תעופה דרך הקשת | הצלת כוכב נופל
+30 | גלימת השמש | ארנבת השביט
+31 | פסל האור | חתולת העננים
+32 | קליגרפיית הנוצות | תזמורת האוזניים
+33 | מגן הכנפיים | קרקס החישוקים
+34 | מקלעת המפל | הקפת כוכבי לכת
+35 | קסם הקריסטלים | פסנתר הכפות
+36 | קן של זהב | שער הירח
+37 | נשימת האביב | רקדנית האגם
+38 | מרוץ השמש | גלישה על טבעת שבתאי
+39 | מלכת הרי הדרקונים | קרקס הכוכבים המלכותי
+40 | לידת השחר | רקדנית הגלקסיות
