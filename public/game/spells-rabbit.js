@@ -152,12 +152,14 @@ export const scores = {
     hush: [[0.4, 5.6, 'whirl'], [6.3, 1.8, 'whirl']],
     tune: [[0.4, 0, 0.9, 0.35], [1.1, 4, 0.9, 0.35], [1.8, 7, 0.9, 0.35], [2.5, 11, 0.9, 0.35], [3.2, 12, 0.9, 0.35], [3.9, 11, 0.9, 0.35], [4.6, 7, 0.9, 0.35], [5.3, 4, 0.9, 0.35], [6.4, 12, 0.7, 0.4], [6.9, 14, 0.7, 0.4], [7.4, 16, 0.7, 0.4], [7.9, 19, 1.8, 0.5]],
     stage(kit) {
-      const long = 5.9,
-        // One big eight, drawn once and a bit slower at both ends.
-        share = (s) => clamp((s - 0.35) / long, 0, 1),
+      const long = 6.2,
+        // One big eight, drawn once. She pushes off, and glides into the turn.
+        [off, brake] = [0.6, 0.7],
+        even = long - (off + brake) / 2,
+        share = (s) => { const x = clamp(s - 0.3, 0, long); return x < off ? x ** 2 / (2 * off * even) : x > long - brake ? 1 - (long - x) ** 2 / (2 * brake * even) : (x - off / 2) / even; },
         eight = (u) => [3.35 * Math.sin(u * tau), 1.75 * Math.sin(u * tau * 2)],
         path = (s) => { const u = share(s), [x, z] = eight(u + 0.06 * Math.sin(u * tau) * (1 - u) * u); return [x, z]; },
-        ice = kit.stroke(curve(120, (f) => { const [x, z] = path(0.35 + f * long); return [x, 0.09, z]; }), { width: 0.2, colors: ['#00b7ff', '#6a6cff', '#ff4fc4', '#00c8e8'], face: [0, 1, 0], core: 0.6, edge: 0.4, shimmer: 0.3, soft: 0.3 }),
+        ice = kit.stroke(curve(120, (f) => { const [x, z] = path(0.3 + f * long); return [x, 0.09, z]; }), { width: 0.2, colors: ['#00b7ff', '#6a6cff', '#ff4fc4', '#00c8e8'], face: [0, 1, 0], core: 0.6, edge: 0.4, shimmer: 0.3, soft: 0.3 }),
         whirl = kit.stroke(curve(90, (f) => { const a = f * tau * 3, r = 0.25 + 1.75 * f; return [Math.cos(a) * r, 0.1, Math.sin(a) * r]; }), { width: 0.15, colors: ['#ffb91f', '#ff4fc4', '#00b7ff'], face: [0, 1, 0], core: 0.5, edge: 0.4, soft: 0.3 }),
         flakes = kit.spray(36, { colors: ['#ffffff', '#8fe4ff', '#d8c8ff'], size: 0.2, spread: [0.6, 0.1, 0.5], dir: [0, 0.8, 0], scatter: [1.0, 0.5, 0.8], fall: 0.9, rate: 1.0 }),
         rings = [0, 1].map((i) => kit.ring(i ? ['#ffc83a', '#ffffff'] : ['#ffffff', '#00b7ff'], { width: 0.1 })),
@@ -182,8 +184,9 @@ export const scores = {
           // In the pirouette the star stays where it is and she goes round it.
           const h = Math.atan2(...((a, b) => [b[0] - a[0], b[1] - a[1]])(path(6.05), path(6.2))),
             a = h + spin(s) + (kit.front - h) * step(s, 7.4, 8.3),
-            on = step(s, 6.2, 6.7) * (1 - step(s, 8.0, 8.6));
-          return { x: on * behind * Math.sin(a), y: high, z: on * behind * Math.cos(a) - 0.0, heading: a, free: s < 8.5, walk: 0 };
+            on = behind * step(s, 6.2, 6.7) * (1 - step(s, 8.0, 8.6)),
+            [x, z] = path(s);
+          return { x: x + on * Math.sin(a), y: high, z: z + on * Math.cos(a), heading: a, free: s < 8.5, walk: 0 };
         },
         act(s) {
           const go = span(s, 0.35, 0.8, 5.9, 6.3),
@@ -214,8 +217,8 @@ export const scores = {
           ears(kit, k * Math.max(go, turning), (d) => ({ open: clamp(go * (0.4 + 0.45 * d * lean) + 0.55 * turning, 0, 1), droop: 0.1, flop: 0, wave: 0.14 * Math.sin(s * 5 + d) + 0.3 * turning, back: 0.4 * go + 0.1 }));
         },
         light(s, k) {
-          const u = share(s);
-          ice.set(k * (1 - step(s, 6.9, 8.2)), clamp(u - 0.75, 0, 1), u);
+          const f = clamp((s - 0.3) / long, 0, 1);
+          ice.set(k * (1 - step(s, 6.9, 8.2)), clamp(f - 0.75, 0, 1), f);
           kit.on(kit.parts.tail, 0, 0, 0, at);
           flakes.mesh.position.set(at.x, 0.25, at.z);
           flakes.set(s, k * span(s, 0.4, 0.8, 8, 8.5));

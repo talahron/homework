@@ -97,6 +97,7 @@ export function compose(score, stage, sing) {
     show = null,
     heading = front,
     resting = null,
+    tune = [[0.3, 0, 1.4, 0.4], [0.5, 4, 1.4, 0.4], [0.7, 7, 1.6, 0.5]],
     sung = 0,
     said = false,
     // By how much a still picture is moved to where she stands.
@@ -174,6 +175,8 @@ export function compose(score, stage, sing) {
         loud: () => voice?.level(now - score.before) ?? 0,
       });
       show = score.stage(kit);
+      // A melody and what goes with it may be written one after the other.
+      if (!still) tune = [...(show.tune ?? score.tune ?? [])].sort((p, q) => p[0] - q[0]);
       // Whoever prefers reduced motion sees one moment of it. She stays where
       // she is, and everything around her comes to that place instead. Just
       // above the ground she is standing on it, and so are the drawings there.
@@ -238,7 +241,6 @@ export function compose(score, stage, sing) {
         if (!said && held - way >= score.before) said = sing.sing(pet.kind) || true;
         return;
       }
-      const tune = still ? [[0.3, 0, 1.4, 0.4], [0.5, 4, 1.4, 0.4], [0.7, 7, 1.6, 0.5]] : (show.tune ?? score.tune ?? []);
       while (sung < tune.length && tune[sung][0] + way <= held) {
         const [, tone, long, loud] = tune[sung++];
         sing.chime(tone, long, loud);
