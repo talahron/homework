@@ -18,6 +18,7 @@ import {
   origin,
   west,
   east,
+  midpoint,
   span,
   walkingSpeed,
   arrival,

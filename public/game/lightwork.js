@@ -357,17 +357,31 @@ const ghosts = (inner, outer) => ({
   time: clock,
 });
 
-// The programs of drawn and of gathered light are asked for when the menu opens
-// and stay until the world is left: thrown away with the last stroke, they
-// would have to be prepared again for the next one.
+// The programs of drawn and of gathered light are asked for when the menu opens,
+// those of a twin when the show begins that she appears in. They stay until the
+// world is left: thrown away with the last stroke, they would have to be
+// prepared again for the next one.
+let ask = () => {};
 export function primeLight(renderer, camera) {
-  const box = new T.Scene(),
-    kept = [new T.Mesh(spot(1, '#ffffff', [0, 1, 0], 3), light(inkVertex, inkFragment, inks())), new T.Mesh(gathered([[0, 0, 0]]), light(moteVertex, moteFragment, dust()))];
-  box.add(...kept);
-  renderer.compile(box, camera);
-  // Send the request off now, not together with the first picture.
-  renderer.getContext().flush();
-  return () => release(box);
+  const kept = new T.Scene(),
+    asked = new Set();
+  ask = (name, make) => {
+    if (asked.has(name)) return;
+    asked.add(name);
+    const box = new T.Scene(),
+      mesh = new T.Mesh(gathered([[0, 0, 0]]), make());
+    box.add(mesh);
+    renderer.compile(box, camera);
+    // Send the request off now, not together with the first picture.
+    renderer.getContext().flush();
+    kept.add(mesh);
+  };
+  ask('ink', () => light(inkVertex, inkFragment, inks()));
+  ask('motes', () => light(moteVertex, moteFragment, dust()));
+  return () => {
+    ask = () => {};
+    release(kept);
+  };
 }
 function gathered(points, { from = [0, 0, 0], colors = ['#ffffff'], size = 0.16, seed = 1 } = {}) {
   let s = seed * 7919 + 13;
@@ -547,8 +561,11 @@ export function workshop(stage, g, more = {}) {
       pet.root.traverse((m) => m.isMesh && (m.userData.rig?.startsWith('paint') || (m.parent.userData.loose && m.userData.baked)) && list.push(m));
       const meshes = list.map((m) => {
         const { pose } = m.userData.rig ? m.material.uniforms : {},
-          material = light(auraVertex, auraFragment, pose ? { ...uniforms, pose: later ? tape(pose) : pose } : uniforms, { depthWrite: true, defines: pose ? { PARTS: joints.most } : {} }),
+          aura = (all) => light(auraVertex, auraFragment, pose ? { ...all, pose: { value: pose.value } } : all, { depthWrite: true, defines: pose ? { PARTS: joints.most } : {} }),
+          material = aura(uniforms),
           mesh = new T.Mesh(m.geometry, material);
+        if (pose) material.uniforms.pose = later ? tape(pose) : pose;
+        ask(pose ? 'moving twin' : 'twin', () => aura(ghosts('#ffffff', '#ffffff')));
         mesh.frustumCulled = false;
         mesh.renderOrder = 5;
         mesh.matrixAutoUpdate = false;

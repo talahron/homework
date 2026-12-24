@@ -180,11 +180,12 @@ function dragonFace(head, baby, has, blink) {
     diamond(gem, { c: ['#ffbe4f', '#fff8d0'], glow: 0.5, shine: 1 }, 0, 0, 0.014, k * 0.85, k * 1.3, 0.03);
     if (!baby) halo(gem, '#ffd77a', 0, 0, 0.1, 0.45, 0.2);
   }
-  // Round the front of the jaw, as wide as a small call opens it.
+  // Round the front of the jaw, as wide as a small call opens it. The corners
+  // stay on the line of her smile.
   const round = (k) =>
-    [0, 0.3, 0.62, 0.92].map((a) => {
+    [0, 0.28, 0.54, 0.7].map((a) => {
       const out = [Math.sin(a), 0, Math.cos(a)],
-        hit = find([0, -0.112 - 0.1 * k + (0.096 * k - 0.006) * (a / 0.92) ** 2.4, 0.4], out, true);
+        hit = find([0, -0.115 - 0.0145 * a - 0.095 * k * (1 - (a / 0.7) ** 3.4), 0.4], out, true);
       return hit.point.map((q, j) => q + out[j] * 0.005);
     });
   return { happy, lips: baby ? null : gape(round) };
