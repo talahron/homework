@@ -47,6 +47,26 @@ const counting = () => {
   }
   wrap(OscillatorNode.prototype, 'start', () => window.sounds.tones++);
   const { start, stop } = AudioBufferSourceNode.prototype;
+  // The clock of the game (play.js): a picture that comes late counts for no
+  // more than this, so on a busy computer everything takes longer.
+  window.played = 0;
+  let last = 0;
+  requestAnimationFrame(function tick(now) {
+    requestAnimationFrame(tick);
+    const delta = (now - last) / 1000;
+    if (document.hidden) last = 0;
+    else if (!last || delta >= 1 / 46) {
+      if (last) window.played += Math.min(0.085, delta);
+      last = now;
+    }
+  });
+  // Every line that she is told, from the moment it appears. It is gone after a
+  // few seconds, and a busy computer may look too late.
+  window.lines = [];
+  addEventListener('DOMContentLoaded', () => {
+    const toast = document.getElementById('toast');
+    if (toast) new MutationObserver(() => toast.textContent && window.lines.push(toast.textContent)).observe(toast, { childList: true });
+  });
   // The wind and the water of the game are loops of noise; a voice is not.
   AudioBufferSourceNode.prototype.start = function (...args) {
     if (!this.loop) window.sounds.files++;
@@ -82,13 +102,21 @@ async function family(stages, options) {
     page.setDefaultTimeout(90000);
     const { until } = page,
       patient = (key, value, timeout = 90000) => until(key, value, timeout),
-      told = (text) => page.waitForFunction((text) => document.getElementById('toast').textContent === text, text),
+      // She is told this, or has been since the last line that was waited for.
+      told = (text) =>
+        page.waitForFunction((text) => {
+          const at = window.lines.indexOf(text);
+          return at >= 0 && window.lines.splice(0, at + 1);
+        }, text),
       // The files of this chapter that have arrived.
       parts = () =>
         page.evaluate((chapter) => [...new Set(performance.getEntriesByType('resource').map((r) => r.name.split('/').pop().replace(/\.(js|css)$/, '')))].filter((name) => chapter.includes(name)).sort(), chapter),
       held = () => page.evaluate(() => ({ ...window.held })),
       sounds = () => page.evaluate(() => ({ ...window.sounds })),
-      wand = () => page.isVisible('#wand');
+      wand = () => page.isVisible('#wand'),
+      // How long she has played, in seconds of the game, and so much longer.
+      played = () => page.evaluate(() => window.played),
+      live = async (seconds) => page.waitForFunction((end) => window.played >= end, (await played()) + seconds);
     // The fan, and what is on both of its pages.
     async function open() {
       await page.click('#wand');
@@ -108,13 +136,13 @@ async function family(stages, options) {
     // Until the last light has faded, a moment after she is free again.
     const over = async () => {
       await patient('activity', '');
-      await Promise.all([page.waitForTimeout(450), frames(page, 5)]);
+      await live(0.45);
     };
     const lead = async (kind, second = Number(['phoenix', 'rabbit'].includes(kind))) => {
       await page.click('#pet' + second);
       await patient('pet', kind);
     };
-    return Object.assign(page, { until: patient, told, parts, held, sounds, wand, open, blades, choose, cast, over, lead });
+    return Object.assign(page, { until: patient, told, parts, held, sounds, wand, played, live, open, blades, choose, cast, over, lead });
   }
   // What only a parent does on purpose.
   async function grown(act) {
@@ -157,30 +185,30 @@ const ten = (girl, kind) => async () => {
   // What is sent to the card once and stays: the whole island, her voice, and
   // the light behind her in flight.
   await page.click('#camera');
-  await page.waitForTimeout(1500);
+  await page.live(1.5);
   await page.click('#camera');
   await page.cast(second + 21);
   await page.over();
   await page.click('#flight');
   await page.step('ArrowRight');
-  await page.waitForTimeout(700);
+  await page.live(0.7);
   await page.click('#flight');
-  await page.waitForTimeout(1500);
+  await page.live(1.5);
   const before = await page.held();
   for (const stage of abilityStages(40, second)) {
     const row = books[kind][stage],
       sounds = await page.sounds(),
       asked = page.asked.length;
     await page.cast(stage);
-    const started = Date.now(),
+    const started = await page.played(),
       now = await page.state();
     assert.deepEqual([now.pet, now.label, await page.wand()], [kind, 'לסיים', false], kind + ' ' + stage);
     // Her most beautiful moment, about.
-    await page.waitForTimeout(Math.max(0, (row.still + 0.7) * 1000 - 400 - (Date.now() - started)));
+    await page.live(row.still + 0.3);
     if ((await page.state()).activity === 'spell') await page.photo(out + '/ability-' + girl + '-' + stage + '.png');
     await page.over();
-    const took = (Date.now() - started) / 1000;
-    assert(took < (row.seconds ?? 5) + 14, kind + ' ' + stage + ' ends by itself: ' + took);
+    const took = (await page.played()) - started;
+    assert(took < (row.seconds ?? 5) + 3.5, kind + ' ' + stage + ' ends by itself: ' + took);
     assert.deepEqual(await page.held(), before, kind + ' ' + stage + ' gives everything back');
     // Its music was heard, and nobody but the world was asked.
     if (!row.voice) assert((await page.sounds()).tones > sounds.tones, kind + ' ' + stage + ' has music');
@@ -636,7 +664,6 @@ async function offline() {
     await page.click('#wand');
     await page.told(sorry);
     assert.deepEqual([await page.$('#fan'), await page.wand()], [null, true]);
-    await page.waitForFunction(() => !document.getElementById('toast').textContent);
   }
   // The next tap asks for it again, without loading the page, also in a browser
   // that never repeats an import that has failed.
@@ -664,6 +691,30 @@ async function offline() {
   await page.context().setOffline(false);
   await end();
   console.log('A menu that does not come, a book that is missing and no connection, passed');
+}
+
+// A phone that draws four pictures a second. She opens the menu before the game
+// has had a quiet moment to get everything ready, and the first show is over
+// before that moment comes: nothing is made twice.
+async function early() {
+  const { girl, end } = await family({ beginner: all(23) }),
+    page = await girl('beginner', {
+      init: (page) =>
+        page.addInitScript(() => {
+          const soon = window.requestAnimationFrame;
+          window.slow = true;
+          window.requestAnimationFrame = (next) => (window.slow ? setTimeout(soon, 230, next) : soon(next));
+        }),
+    });
+  await page.cast(23);
+  // Her stars have begun to shine.
+  await page.live(0.9);
+  await page.keyboard.press('KeyE');
+  await page.over();
+  await page.evaluate(() => (window.slow = false));
+  await frames(page, 60);
+  await end();
+  console.log('A show before the game has got everything ready, passed');
 }
 
 // A book that takes its time, while she has already gone on.
@@ -700,13 +751,14 @@ const calm = (name) => async () => {
     if (second) await page.lead(name === 'advanced' ? 'phoenix' : 'rabbit');
     for (const stage of abilityStages(40, second)) {
       await page.cast(stage);
-      const started = Date.now();
+      const started = await page.played();
       if (stage > 38) {
-        await page.waitForTimeout(1500);
+        await page.live(1.5);
         await page.photo(out + '/ability-' + name + '-' + stage + '-calm.png');
       }
       await page.until('activity', '');
-      assert(Date.now() - started < 14000, stage + ' is one short picture');
+      const took = (await page.played()) - started;
+      assert(took < 6, stage + ' is one short picture: ' + took);
     }
   }
   await end();
@@ -787,6 +839,7 @@ const scenarios = {
     fan,
     offline,
     evening,
+    early,
     late,
     pages,
   },

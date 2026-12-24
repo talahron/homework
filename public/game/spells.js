@@ -290,6 +290,7 @@ export function compose(score, stage, sing) {
 // `stage` is what the game lends (play.js), `learned` answers with the stages of
 // all that the companion in the lead can do.
 export function createSpells(stage, learned) {
+  stage.prime();
   const scores = {},
     sing = singer(stage.note),
     unprime = primeLight(stage.renderer, stage.camera);

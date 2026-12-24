@@ -989,6 +989,9 @@ export function createGame(sendGift, picture = (name) => './faces/' + name + '.s
     note,
     still: reduced,
     say: toast,
+    // The shows are drawn with the lights of a flight and of the activities.
+    // Whoever is quick opens the menu before the quiet moment for them comes.
+    prime: () => prime('play'),
     get scene() {
       return scene;
     },

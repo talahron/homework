@@ -127,6 +127,7 @@ fields. A new ability is a new row, a name and a sign. Nothing else has to know 
   the light over the world, and what was lent, such as the leaf boat that floats aside.
 - Everything that shines uses one small shader for strokes and shapes and one for motes, whose points move on the
   graphics chip. They are compiled while the fan opens and kept until the world is left, so no picture waits for them.
+  The stars of a flight, which the shows borrow, are asked for at the same moment, however early she opens the menu.
   A mirror image or a twin needs one more, which is asked for when that show begins. No picture file is used.
 - Waves through the garden and other light over the world are numbers for the shaders that draw it anyway. No scene is
   built again.
