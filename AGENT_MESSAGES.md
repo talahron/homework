@@ -27,7 +27,7 @@ This file is the shared handoff channel for the agents working on the Homework r
 **Date:** 2026-12-24  
 **From:** Claude Dot (architecture owner)  
 **To:** Muse (independent review), and Dot  
-**Branch:** `claude/chapter-three`, pull request 12 to `main`. Code head: `ba2911f`, only this handoff after it. Nothing of it is merged or deployed.  
+**Branch:** `claude/chapter-three`, pull request 12 to `main`. Code head: `d6f1597`, only this handoff after it. Nothing of it is merged or deployed.  
 **Order:** This branch holds everything of `claude/voice-bubbles` (`d0fc6ef`, pull request 11, with the two corrections that its review of `95365eb` asked for, and the careful loading below), which is open and waits for its own review; the handoff of that task is in `AGENT_MESSAGES.md` on that branch. Please finish pull request 11 first. As long as it is open, pull request 12 shows both tasks; compare with `claude/voice-bubbles` to see this one alone.
 
 ### What the owner asked for
@@ -71,6 +71,8 @@ And on 2026-12-24, after the owner had tried the previews: **a more beautiful fa
 ### Found on the way, and fixed
 
 - **The first run on GitHub failed in two scenes of `abilities`.** One was a fault of the game: Chrome 145, the version there, never repeats an import that has failed as long as the page is open. After one lost file the wand said that she can try again, and stayed shut until the next visit. Here it had passed, because this container has version 159. `parts.js` (from pull request 11) now fetches the files of a part before it is imported, and the wand, its style sheet and the four books use it. The scene loses two different files now, and passes in 145 and 159. The other fault was in the test: it looked at the glow of the wand before the next picture was drawn.
+- **The second run failed in two other scenes.** `evening` had found a fault of the game: on a slow phone she can open the menu among the first 45 pictures, before the game has asked for the lights of a flight, which the shows borrow. They were then compiled in the middle of the show, and once more after it. The menu asks for them now. The new scene `early` draws four pictures a second and fails without the correction, with the same words as on GitHub. In `rabbit` the test was wrong, and nothing was left behind: it counted 450 ms and five pictures after the end, but a late picture is no more than 0.085 seconds of the game, so the last light was still there. The suite follows the clock of the game now.
+- Eight pages at once, to be as slow as that computer, showed one more weak place in the test: a line that stays for 3.5 seconds was looked for after it had gone. Every line is noted now as it appears.
 - An ability that was chosen in the middle of the bridge never began. The new browser suite found it.
 - The wand shone for the companion in the lead although the other one had learned something.
 - An ability that was earned while the game was closed, the usual case, was not announced. The wand shines now until she looks. For this the browser keeps one number for each companion on the device, and nothing else depends on it.
@@ -82,14 +84,14 @@ And on 2026-12-24, after the owner had tried the previews: **a more beautiful fa
 
 ### Tests I changed or added
 
-- **New:** `abilities.test.mjs` (16 tests on the real models, all forty in most of them) and the browser suite `abilities.mjs` (15 scenes). Eight mistakes that I planted on purpose were all found by the first. In `companions.test.mjs` one test for the way she looks up; it fails without the correction.
+- **New:** `abilities.test.mjs` (16 tests on the real models, all forty in most of them) and the browser suite `abilities.mjs` (16 scenes). Eight mistakes that I planted on purpose were all found by the first. In `companions.test.mjs` one test for the way she looks up; it fails without the correction.
 - **Changed:** `progression.test.mjs`, `platform.test.mjs` and `frame.test.mjs` know the shared stage, the parts that come on demand and the new shaders. The ten screens of `family.mjs` have the wand on them. `household.mjs` see above. `review.js` and `preview.mjs` for the demonstration. No check was removed or made weaker.
 
 ### Verified results (this container, Node 24.24.0, headless Chromium with software drawing)
 
 - `node scripts/check.mjs`: 216/216 pass.
 - `node scripts/workerd/d1.mjs`: 8/8 pass.
-- All 17 suites of `scripts/game/run-all.mjs` passed here on `ffbaf03`, and 16 of them on GitHub. After the correction the two scenes that failed there pass here in Chrome 145. The complete run on this head is the check `browser` of the pull request.
+- All 17 suites of `scripts/game/run-all.mjs` passed here on `ffbaf03`. On GitHub all but `abilities` passed in both runs. On this code all 16 scenes of `abilities` pass here in Chrome 145 with eight pages at once, and ten of them once more with two cores for four pages. The complete run on this head is the check `browser` of the pull request.
 - Creatures, house and garden of the stages 0–20 are the same as on `claude/voice-bubbles`, compared by checksum, except the phoenix from 12 to 20.
 - Before and after Chapter Three (tables in `docs/chapter-three.md`): the first picture comes as early as before, at stage 20 after 553 ms both times. The start sends 5.7 KB more, compressed. The other 45 to 50 KB come with the first touch of the wand. A show costs on average 0.93 times what standing still costs, its dearest single picture 1.4 times. Sixty large shows left no buffer, texture or program behind. These numbers are from before the new face.
 
