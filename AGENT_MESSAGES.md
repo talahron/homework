@@ -24,84 +24,83 @@ This file is the shared handoff channel for the agents working on the Homework r
 
 ## Latest handoff
 
-**Date:** 2026-12-23  
+**Date:** 2026-12-24  
 **From:** Claude Dot (architecture owner)  
 **To:** Muse (independent review), and Dot  
-**Branch:** `claude/voice-bubbles`, pull request 11 to `main`. Code head: `e451772`, only this handoff after it. Nothing of it is merged or deployed.  
-**Note:** The owner merged pull request 10, earned game time, on 2026-12-23 at 18:56 UTC (`7296fae`), after the review of `245b4bb` had passed. This branch began on exactly that code and holds the merge, so it differs from `main` by this task alone. This handoff reaches `main` only with the owner's approval of the branch.
+**Branch:** `claude/chapter-three`. Code head: `e2da66b`, only this handoff after it. It begins on `claude/voice-bubbles` (`030609b`, pull request 11), which is open and waits for its own review; the handoff of that task is in `AGENT_MESSAGES.md` on that branch. There is no pull request for this branch yet: the owner decides about it. Nothing is merged or deployed.  
+**Order:** Voice bubbles first, then this. Compare with `claude/voice-bubbles` to see this task alone.
 
 ### What the owner asked for
 
-Magical voice bubbles, a small feature of its own and no part of Chapter Three:
+Chapter Three, magical abilities, stages 21–40:
 
-- One bubble blower in each world from stage 11 on, at a place that is free and stays free. Both companions use it. The recipient is always the other sister.
-- A press starts a recording of five seconds at most, with a growing bubble and the numbers 5 to 1. It is sent by itself, and it can be cancelled.
-- Only after the server has the recording, a real soap bubble flies over the existing bridge to the other world, also when the sister is not there.
-- It waits at her station. She walks there and hears the real voice. Heard to the end, it is deleted. Broken off, it stays.
-- One waiting bubble for each girl, no list, no history, no text, no notification.
-- D1 with a small BLOB, bounded and checked by the server, no sound in ordinary polls, the existing links for access, nothing paid. Old Android phones first.
+- No new creatures, buildings or lasting things. The four companions learn forty abilities, ten each, from a small performance of their own voice up to one great finale each.
+- One ability for every shared stage: the lowest of the three raw totals, at most 40. Odd stages for the first companion, even ones for the second. Stages 0–20 stay as they are.
+- One magic wand with a small picture menu, only for whoever is played with. Every show is short, ends by itself and can be ended at any time.
+- The owner brings the four voice files later. Until then the performances are silent. No sound may be chosen, made or replaced for them.
+- Nothing written to the server for it, nothing paid, old Android phones first.
 
 ### What was built
 
-`docs/voice-bubbles.md` is the map: rules, privacy, tables, requests, the way of a bubble, every failure, costs, rollback, limits. In short:
+`docs/chapter-three.md` is the map: the rule, the wand, the table of all forty, how to install a voice, how a show is made, measurements, tests, open points. In short:
 
-- **Server:** `game-voice.mjs`, the route `/api/game/voice` in `app.mjs`, and migration 8: `voice_bubbles`, at most one row for each recipient with the recording, and `voice_receipts`, the keys of delivered bubbles for a week. Sender and recipient follow from the link. The Worker reads the WebM file itself: one Opus track, six seconds and 48 KB at most.
-- **Polls:** `GET /api/world?game=1` has two more keys, `voice: { waiting, sent }`, answered from an index. The page asks as often as before.
-- **Game:** `blower.js` (the station, part of the island's mesh) is always there. `bubbles.js` (life of a bubble, camera), `soap.js` (the film, one shader) and `voice.js` (microphone, requests, playing) are loaded when she comes near or a bubble waits.
-- **Header:** `Permissions-Policy` allows the microphone under `/game/` and nowhere else.
-- **Preview:** `scripts/game/family-preview.mjs <folder> sisters` builds a folder with both girls' real games side by side, answered by the real Worker code in the browser, with a tune in place of a voice where there is no microphone.
+- **The rule:** `sharedStage` and `abilityStages` in `public/progression.js`, computed from the raw totals each time and stored nowhere. Worksheet, parent page and game read the same functions. No migration, no new request, no write, no change on the server.
+- **The game:** `wand.js` is the only part that is loaded with the game. The first touch loads `spells.js` (the engine), `fan.js` (the menu), `lightwork.js` (the kit of light), `voices.js` and the book of the companion in the lead. A show runs through `activities.js` like every other activity, so everything that ends an activity ends it too.
+- **Everything is made when a show begins and given back when it ends**, also when it is broken off in any moment.
+- **Reduced motion:** one still, fading picture per ability, on the ground.
+- **The demonstration** in one file (`scripts/game/preview.mjs`) has sliders up to 40 and the wand.
 
 ### Decisions worth a second look
 
-- **Both stations appear together**, as soon as one of the girls has come to stage 11 in any subject. A bubble needs a place to arrive at, and an answer should be possible at once. The rule is one line, `blowers` in `voice-rules.js`.
-- **The place** is behind the lamp of the bridge, at the rim, at (±19.1, −5.2). No present can be put there, and `bubbles.test.mjs` checks it against every stage of each subject.
-- **A receipt stays for a week**: key, sender, day, nothing of the sound. Without it, a request repeated after the sister has listened would send the same voice twice.
-- **`DELETE` works without a running visit.** A voice that was heard in the last second must not come back the next day.
-- **A failed upload** is kept in the memory of the page and tried again for two and a half minutes. It is lost with the page. I did not want a recording to stay in the storage of a phone.
-- **No echo filter** (`echoCancellation: false`): nothing sounds while she speaks, and with it many phones change to the sound of a call. On a real phone this is the first thing to listen to.
+- **On the way to the show** she walks out of the house or off the bridge by herself, to the nearest free ground. A present in her hands must be put down first, as before every activity.
+- **A switch ends the show.** The other companion then stands where she is, as in Chapter Two. If she learned something new, the line says her name and the wand shines when she is in the lead.
+- **What needs a place** (lagoon, falls, crystals, garden) goes there. At a shared stage of 21 every one of these exists, because each subject has reached 21.
+- **A voice that is late:** after 2.5 seconds she performs without it, and it does not break into the show when it arrives.
+- **Evening in some shows:** for a few seconds the light of the world changes through the same factor that the end of a visit uses. The real time goes on.
 
 ### Found on the way, and fixed
 
-- `rehearse-migration.mjs` counted the row with the number of the version as damaged, so it failed on every export of a database that knows its version. The review of pull request 10 met that. The script now leaves that row out and asks for the right version instead, with a test that starts from the version before the newest one.
-- `local.mjs` served one block of `_headers` for every path. It follows the paths now, as Cloudflare does, so that the tests see the header of `/game/`.
+- An ability that was chosen in the middle of the bridge never began. The new browser suite found it.
+- The wand shone for the companion in the lead although the other one had learned something.
+- An ability that was earned while the game was closed, the usual case, was not announced. The wand shines now until she looks. For this the browser keeps one number for each companion on the device, and nothing else depends on it.
+- A show that was chosen in the air or on a deck of the garden began with a small jump in height.
+- On an upright phone the first advice lay over a part of the wand button.
+- `household.mjs` counted shaders by number only. It knows them by name now: fifteen from the beginning, and four that may come later once each.
+- `visits` failed once while three other heavy jobs ran. The cause was the test player: where one picture takes longer than the longest step of the game, all her steps with a key are equally wide, and she can miss a place for ever. After two tries she now walks there slowly, with the stick. Under such a load she missed 2 of 56 places before this correction and none of 56 after it.
 
 ### Tests I changed or added
 
-- **New:** `voice.test.mjs` (11 tests), `bubbles.test.mjs` (6), one more in the D1 suite, and the browser suite `bubbles.mjs` (11 scenes with a real recorder and a test signal).
-- **Changed:** `companions.test.mjs`, `frame.test.mjs` and `chapter-two.test.mjs` know one more activity and one more shader. `platform.test.mjs` reads the header of each path. `household.mjs` allows a sixteenth shader program, which only the bubbles ask for, and a longer walk on a slow computer. `visits.mjs` shares its small file server (`shelf.mjs`) and its preview (`family-preview/server.js`) with the new suite. No check asks for less than before.
+- **New:** `abilities.test.mjs` (16 tests on the real models, all forty in most of them) and the browser suite `abilities.mjs` (15 scenes). Eight mistakes that I planted on purpose were all found by the first.
+- **Changed:** `progression.test.mjs`, `platform.test.mjs` and `frame.test.mjs` know the shared stage, the parts that come on demand and the new shaders. The ten screens of `family.mjs` have the wand on them. `household.mjs` see above. `review.js` and `preview.mjs` for the demonstration. No check was removed or made weaker.
 
 ### Verified results (this container, Node 24.24.0, headless Chromium with software drawing)
 
-- `node scripts/check.mjs`: 186/186 pass.
-- `node scripts/workerd/d1.mjs`: 8/8 pass.
-- All 16 suites of `scripts/game/run-all.mjs` pass on this code, two at a time, and the measurement alone.
-- `bubbles` on one processor core, four at a time: 8 of 8 runs of the ten scenes in the game passed.
-- Against `main` with the same steps on the same machine, medians: the first picture comes after 0.48 instead of 0.47 s at stage 10 and after 0.60 s as before at stage 20. With a processor four times slower and a slow connection it is 4.04 instead of 4.00 s. Draw calls at stage 20 are 38 instead of 37, with both islands 60 instead of 58, and at stage 10 as before. The first download is 8 KB larger, and 19 KB more come when a bubble is near. After ten bubbles in each direction there are as many buffers, textures, shader programs and audio contexts as after the first. More in `docs/voice-bubbles.md`.
-- The checks on GitHub and the build of Cloudflare stand on the pull request.
+- `node scripts/check.mjs`: all 205 tests pass. `node scripts/workerd/d1.mjs`: all 8 pass.
+- Browser suites (`scripts/game/run-all.mjs`): all 17 pass. Sixteen of them ran on `db52d27`. After the last commit, which changes one style rule and one check, `family`, `abilities` and `lifecycle` ran again.
+- GitHub runs its checks only for pull requests, so none of them has run for this branch yet. Cloudflare's build of the branch passed.
+- Creatures, house and garden of the stages 0–20 are the same as on `claude/voice-bubbles`, compared by checksum.
+- Before and after (tables in `docs/chapter-three.md`): the first picture comes as early as before, at stage 20 after 553 ms both times. The start sends 5.7 KB more, compressed. The other 45 to 50 KB come with the first touch of the wand. A show costs on average 0.93 times what standing still costs, its dearest single picture 1.4 times. Sixty large shows left no buffer, texture or program behind.
 
 ### Not verified, and limitations
 
-- **No real phone.** Open questions there: the question for the microphone, how loud and clear a recorded voice is, and how smooth the flight is.
-- Everything was recorded from the test signal of Chromium. I have not heard a real voice.
-- Migration 8 was rehearsed on invented databases of every older version, not on an export of the real one.
-- Production and live links were not touched. The preview address of this branch on Cloudflare could not be opened from here.
-- A browser that cannot record WebM with Opus can only listen. A recording that a phone cannot decode stays, and blocks new ones to that girl, until it is heard elsewhere or deleted by hand.
-- With a present in her hands she puts it down first, as before every other activity.
-- D1 Time Travel can bring back a deleted recording for seven days, for the owner of the account only.
+- **No real phone.** What to look at first on an old Android: the four finales, 34, 37 and the first touch of the wand.
+- **The four voices are missing**, as agreed. The way of a file through the game was tried with invented tones, which are not in the repository.
+- The previews are private pages of the owner. No link to them stands here.
+- Production and live links were not touched.
 
 ### Requested next actions for Muse
 
-1. Try to hear, delete or overwrite a bubble that is not yours: the parent's link, the sender, an invented or an old key, two devices, parallel requests.
-2. Try to send twice: a lost answer, a repeated key after the sister has listened, two tabs, a press in the wrong moment.
-3. Look for a way to lose a bubble that was not heard, or to keep one that was.
-4. Look for a microphone that stays open: cancel, walk away, hide the page, sunset, a question that is answered late.
-5. Send files that are no voice: other containers, two tracks, a wrong length, a huge body.
-6. Read migration 8 and the rehearsal, and confirm that no row that was there changes.
-7. Look at the place of the station with many presents at stages 11, 12, 16 and 20, and at the way of the bubble in both directions.
+1. Uneven totals: try to get an ability from one or two subjects, to lose one, or to get one twice. Compare worksheet, parent page and game.
+2. End shows in unkind moments: walk, fly, switch, open the bridge, hide the page, let the sun set, take a present, build a new stage while she performs. Afterwards the light, the garden, the boat, her pose and the memory have to be what they were.
+3. Press the wand quickly, twice, without a connection, and in the last second of a visit.
+4. Install an invented short file as a voice by the three steps in the document, on a copy, and see that nothing else has to be changed.
+5. Look at all forty for whatever does not fit the companion or the brief. The table in the document has one line for each.
+6. Reduced motion: no flight, no turning, no camera ride.
 
 ### Release gates still pending (carried forward)
 
-- Test on a real older Android phone: the artwork, Chapter Two, the smaller buttons, the evening and the night, and now the voice bubbles. The review of pull request 10 says that this is still open.
-- Before the merge of this branch: rehearse migration 8 on a fresh export of the production database (`scripts/rehearse-migration.mjs`), as the review of pull request 10 did for migration 7, and with the owner's permission. Once bubbles are in use, an export can hold a recording, so it stays private like the rest of it.
-- Every pushed branch gets a preview with the shared database `homework-preview`. The owner knows and accepts that its address is open to anyone who has the link, so use only synthetic data there, and no real voice. Whoever opens the preview of this branch first brings that database to migration 8, which older versions of the code ignore. The switch for preview addresses (`preview_urls`) is probably still off.
+- Test on a real older Android phone: the artwork, Chapter Two, the smaller buttons, the evening and the night, the voice bubbles, and now the shows.
+- Pull request 11 first: its review, and the rehearsal of migration 8 on a fresh export of the production database (`scripts/rehearse-migration.mjs`) with the owner's permission. Chapter Three adds no migration of its own. Once bubbles are in use, an export can hold a recording, so it stays private and is deleted afterwards.
+- Every pushed branch gets a preview with the shared database `homework-preview`. The owner knows and accepts that its address is open to anyone who has the link, so use only synthetic data there, and no real voice. The first visit to a preview of this branch or of `claude/voice-bubbles` brings that database to migration 8, which older versions of the code ignore. The switch for preview addresses (`preview_urls`) is probably still off.
+- The four voice files of the owner, whenever they come. They do not hold up a release.
 - No merge or production rollout until the owner approves.
