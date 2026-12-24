@@ -893,6 +893,13 @@ async function preview() {
   await page.click('[data-group=stage][value="20"]');
   const grown = await world('advanced');
   await until(grown, 'letter', 'wait');
+  // She comes in again, and the bubble greets her.
+  await page.evaluate(() => (document.getElementById('advancedPage').contentDocument.body.dataset.left = 'yes'));
+  await page.click('[data-enter=advanced]');
+  await page.waitForFunction(() => {
+    const { contentDocument: inner } = document.getElementById('advancedPage');
+    return !inner.body?.dataset.left && inner.querySelector('canvas')?.dataset.sign;
+  });
   // On a phone one of them plays, and then the other one.
   await page.setViewportSize({ width: 390, height: 780 });
   assert.equal(await page.isVisible('#beginner'), false);
