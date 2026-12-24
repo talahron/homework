@@ -65,11 +65,12 @@ export function friends({ n1, C, E, P, L, G, flip, url, sparkle, lin, rad }, ite
   const shade = (id, x, w, h) => E(x, 1, w, h, url('shade', id));
 
   // ---- The phoenix -------------------------------------------------------------
-  const teal = { ring: '#0d4a5c', pupil: '#0a2740', lash: '#6b2a35' };
+  const teal = { ring: '#0a3b49', pupil: '#06202c', lash: '#5e2036' };
   const sunrise = (id, grown) =>
     '<defs>' +
     lin('iris', id, ['#12808f', ['#2dbdb8', 0.55], '#b8ffea']) +
-    lin('beak', id, ['#ffdf8c', '#ef8f35']) +
+    lin('beak', id, ['#ffe6a6', ['#ffc862', 0.4], '#e0842f'], 0.3, 0, 0.5, 1) +
+    lin('brow', id, grown ? ['#f0805f', ['#ffa873', 0.22], ['#ffe6c8', 0.4], ['#fff8ec', 0.58], '#fff3e2'] : ['#ffc98f', ['#ffd9ac', 0.26], ['#fff1da', 0.46], ['#fffaf0', 0.7], '#ffeccf']) +
     lin('silk', id, ['#ffbe74', ['#ff8c55', 0.3], ['#f56a5a', 0.68], '#e25d78'], 0, 0, 1, 0.3) +
     (grown
       ? rad('ember', id, ['#ffe6b4', ['#ffb97e', 0.5], '#f28a62'], 0.36, 0.24, 0.9) +
@@ -128,23 +129,28 @@ export function friends({ n1, C, E, P, L, G, flip, url, sparkle, lin, rad }, ite
     );
   }
 
-  // Her eyes are almonds under one soft line that ends in two curved lashes. `d`
-  // points to the outer corner, `look` moves the glance, `bold` grows with age.
-  function almond(id, x, y, w, h, d, look, bold = 1) {
-    const p = (...list) => list.map(([a, b]) => at(x + d * w * a, y + h * b)).join(' '),
+  // Her eyes are long and calm, with a lifted outer corner. The upper lid rests
+  // on the iris, a fine dark line runs out into a small wing, and one of gold, as
+  // fine as a hair, lies over it. `d` points to the outer corner, `look` moves the
+  // glance, `iris` is the share of it and `wing` how far the line runs out.
+  function almond(id, x, y, w, h, d, look, { iris, tilt = 0.1, wing = 1 }) {
+    const p = (...list) => list.map(([a, b]) => at(x + d * w * a, y + h * b - w * tilt * a)).join(' '),
       c = x + look,
-      lash = (a, b, u, v) => L('M' + p([a, b]) + 'Q' + p([(a + u) / 2 + 0.14, (b + v) / 2 + 0.16], [u, v]), teal.lash, n1(w * (0.1 + 0.05 * bold)));
+      m = y - h * 0.12,
+      r = w * iris,
+      v = Math.min(r, h * 0.76);
     return (
-      E(x + d * w * 0.3, y - h * 1.02, n1(w * 0.9), n1(h * 0.36), '#f7936a', 'transform="rotate(' + d * 8 + ' ' + at(x, y - h) + ')" opacity="' + n1(0.2 + 0.4 * bold) + '"') +
-      P('M' + p([-1, 0.26]) + 'C' + p([-0.86, -0.92], [0.28, -1.3], [1.02, -0.42]) + 'C' + p([1.04, 0.42], [0.5, 1.02], [-0.18, 0.98]) + 'C' + p([-0.66, 0.94], [-0.98, 0.66], [-1, 0.26]) + 'Z', '#fffaf2') +
-      E(c, y - h * 0.04, n1(w * 0.82), n1(h * 0.94), teal.ring) +
-      E(c, y, n1(w * 0.73), n1(h * 0.85), url('iris', id)) +
-      E(c, y - h * 0.08, n1(w * 0.42), n1(h * 0.52), teal.pupil) +
-      C(c - w * 0.32, y - h * 0.42, n1(w * 0.26), '#ffffff') +
-      C(c + w * 0.34, y + h * 0.38, n1(w * 0.13), '#ffffff', 'opacity=".95"') +
-      P('M' + p([-0.94, -0.18]) + 'C' + p([-0.7, -1.04 - 0.08 * bold], [0.3, -1.34 - 0.18 * bold], [1.06, -0.46 - 0.06 * bold]) + 'C' + p([0.3, -1.12], [-0.56, -0.96], [-0.94, -0.18]) + 'Z', teal.lash) +
-      lash(0.96, -0.46, 1.5, -0.86 - 0.1 * bold) + lash(0.64, -0.86, 1.08, -1.34 - 0.14 * bold) +
-      L('M' + p([-0.3, -1.8]) + 'Q' + p([0.36, -2.24], [1.02, -1.78]), '#e79468', n1(w * 0.11))
+      P('M' + p([-0.98, 0.04]) + 'C' + p([-0.7, -1.4], [0.42, -1.84], [1.04, -0.24]) + 'C' + p([0.42, -1.2], [-0.6, -0.92], [-0.98, 0.04]) + 'Z', '#f7a184', 'opacity=".6"') +
+      P('M' + p([-1, 0.1]) + 'C' + p([-0.64, -0.98], [0.36, -1.3], [1, -0.12]) + 'C' + p([0.66, 0.58], [-0.34, 0.88], [-1, 0.1]) + 'Z', '#fffdf9') +
+      E(n1(c), n1(m), n1(r), n1(v), teal.ring) +
+      E(n1(c), n1(m + v * 0.06), n1(r * 0.88), n1(v * 0.88), url('iris', id)) +
+      E(n1(c), n1(m), n1(r * 0.46), n1(v * 0.52), teal.pupil) +
+      C(n1(c - r * 0.36), n1(m - v * 0.34), n1(r * 0.27), '#ffffff') +
+      C(n1(c + r * 0.36), n1(m + v * 0.44), n1(r * 0.14), '#ffffff', 'opacity=".95"') +
+      P('M' + p([-0.93, -0.12]) + 'C' + p([-0.6, -1.12], [0.36, -1.42], [1.02, -0.26]) + 'Q' + p([1.16, -0.3], [1.12 + 0.3 * wing, -0.46 - 0.2 * wing]) + 'Q' + p([1.2, -0.02], [0.98, 0]) + 'C' + p([0.42, -1.1], [-0.52, -1], [-0.93, -0.12]) + 'Z', teal.lash) +
+      P('M' + p([0.6, -0.86]) + 'Q' + p([0.86, -0.98], [0.92 + 0.08 * wing, -1.24]) + 'Q' + p([0.92, -0.86], [0.76, -0.7]) + 'Z', teal.lash) +
+      L('M' + p([-0.6, 0.48]) + 'Q' + p([0.1, 0.84], [0.94, 0.06]), '#a8566a', n1(Math.max(0.3, w * 0.05)), 'opacity=".6"') +
+      L('M' + p([-0.72, -0.74]) + 'C' + p([-0.3, -1.6], [0.5, -1.74], [1.16, -0.74]), '#ffdc98', n1(Math.max(0.35, w * 0.07)))
     );
   }
   // The sun drop between the brows.
@@ -153,19 +159,26 @@ export function friends({ n1, C, E, P, L, G, flip, url, sparkle, lin, rad }, ite
 
   // Feathers that lie on each other like roof tiles: one path each.
   const pile = (list, c, rim, w) => '<g fill="' + c + '" stroke="' + rim + '" stroke-width="' + w + '">' + list.map((d) => '<path d="' + d + '"/>').join('') + '</g>';
-  // The chick: a ball of down with big eyes, around the middle of its head.
+  // A slender beak that bends down a little, with a highlight on its ridge.
+  const beak = (id, x, y, s) =>
+    G(x, y, s, P('M.2 -.6C1.8 0 2.5 1.7 2.1 3.4C1.5 5.8 -.3 7.8 -1.8 8.8C-2 7 -2.5 5.2 -2.4 3.2C-2.3 1 -1.2 -.8 .2 -.6Z', url('beak', id)) + P('M.1 .3C.8 2 .2 4.9 -1.2 6.8C-1 4.6 -1 2.1 .1 .3Z', '#fff4c8', 'opacity=".85"') + L('M1.9 3.8Q.2 5.2 -2.2 4.5', '#c8602c', 0.35, 'opacity=".5"'));
+  // The chick: a small egg of down with a fine face, round its middle.
   function chickFace(id, stage) {
-    const tuft = (d) => (stage > 12 ? quill(d * 25, 5, d * 34.4, 3.4, 3.2, -d) + quill(d * 24, 11, d * 32.4, 13, 3, -d) : '');
+    const soft = stage > 12 ? 1 : 0,
+      // Short down lies round the root of her tuft.
+      cap = (n, far, low, w) => Array.from({ length: n }, (_, i) => {
+        const f = (i / (n - 1)) * 2 - 1;
+        return quill(f * 4.4, -20.8 + 0.8 * f * f, f * far, low + 3.4 * f * f, w, f * 0.6, 0.8);
+      }).join('');
     return (
-      P(tuft(-1) + tuft(1), '#ffd9a6', 'stroke="#f2b27c" stroke-width=".5"') +
-      P('M0 -26.6C-17 -26.6 -28 -15 -28 1C-28 16 -17 25.4 0 25.4S28 16 28 1C28 -15 17 -26.6 0 -26.6Z', url('down', id)) +
-      E(-9.6, -17, 11, 5, '#ffffff', 'transform="rotate(-22 -9.6 -17)" opacity=".5"') +
-      P('M-1 -4C-8 -14 -24 -9 -24 5C-23.6 16 -12 21.6 -1 21.6S23.4 16 24 5C24 -9 7 -14 -1 -4Z', '#fffaf1', 'opacity=".7"') +
-      E(-18.6, 13, 5.2, 3.6, '#ff9a90', 'opacity=".5"') + E(17.6, 13, 5.2, 3.6, '#ff9a90', 'opacity=".5"') +
-      almond(id, -12.8, 0.8, 8.8, 10.2, -1, 0.6, 0.2) + almond(id, 11, 0.8, 9.2, 10.2, 1, -0.6, 0.2) +
-      L('M-7.6 15Q-4.8 17.6 -2 15.8M5.4 15Q2.8 17.6 .2 15.8', '#cf7350', 1.1) +
-      P('M-.9 6.6C2.4 6.6 4 8.8 3.8 11C3.4 14 1 16.8 -.9 17.4C-2.8 16.8 -5.2 14 -5.6 11C-5.8 8.8 -4.2 6.6 -.9 6.6Z', url('beak', id)) + E(-2, 9.2, 1.5, 1.2, '#fff8d8', 'opacity=".9"') + L('M-4.6 12Q-.9 13.8 2.8 12', '#d2742a', 0.7, 'opacity=".6"') +
-      drop(-0.9, -12.6, 0.8, stage > 13)
+      P('M0 -22C-12.2 -22 -20.4 -13 -20.6 -1.8C-20.8 9.2 -12.4 18.4 -.4 18.4S20.8 9.2 20.6 -1.8C20.4 -13 12.2 -22 0 -22Z', url('brow', id)) +
+      P('M-20.4 2C-19 11.4 -11.4 18.4 -.4 18.4S19.4 11.4 20.4 2C18 9.8 10.4 15.6 -.4 15.6S-18 9.8 -20.4 2Z', '#f7b98a', 'opacity=".4"') +
+      P(cap(7, 12 + soft, -14.8, 2.1), '#ffdcae', 'stroke="#f6bf8d" stroke-width=".3"') + P(cap(4, 6.4, -15.4, 1.9), '#ffeed0', 'stroke="#f8cfa0" stroke-width=".3"') +
+      E(-13.4, 8, 3.8, 2.4, '#ff9a90', 'opacity=".42"') + E(12.8, 8.2, 4.2, 2.4, '#ff9a90', 'opacity=".42"') +
+      almond(id, -10, -0.4, 6, 7, -1, 0.6, { iris: 0.78, tilt: 0.06, wing: 0.4 }) + almond(id, 8.4, -0.4, 6.6, 7.2, 1, -0.6, { iris: 0.75, tilt: 0.06, wing: 0.4 }) +
+      L('M-6.2 9.6Q-4.8 11.4 -3 10.6M1.6 10.6Q3.6 11.8 5.6 9.6', '#cf7350', 0.7) +
+      beak(id, -0.9, 4.4, 0.86) +
+      drop(-0.9, -10, 0.56, stage > 13)
     );
   }
   // A plume of a crest: it rises, bends to its own side and curls at the end,
@@ -176,27 +189,26 @@ export function friends({ n1, C, E, P, L, G, flip, url, sparkle, lin, rad }, ite
       path = curve([x, y], [x + f * l * 0.05, y - l * 0.46], [x + g * l * 0.4, y - l * (1 - 0.1 * g * g)], [x + g * l * 0.96, y - l * (0.98 - 0.5 * g * g)]);
     return { path, d: ribbon(path, (q) => wide * (q < 0.56 ? 0.14 + (0.86 * q) / 0.56 : 1 - ((q - 0.56) / 0.44) ** 1.7) + 0.06, 8) };
   };
-  function crest(id, { n, tall, wide, open, top = -13, drops }) {
+  function crest(id, { n, tall, wide, open, top = -14, drops }) {
     const list = Array.from({ length: n }, (_, i) => (i / (n - 1)) * 2 - 1)
       .map((f, i) => ({ f, short: n > 3 && Math.abs(i - (n - 1) / 2) % 2 > 0 }))
       .sort((a, b) => b.short - a.short || Math.abs(b.f) - Math.abs(a.f));
     let out = '';
     for (const { f, short } of list) {
       const { path, d } = flame(f, tall * (1 - 0.08 * f * f) * (short ? 0.72 : 1), wide, top, open),
-        [x, y] = path(0.66),
-        [u, v] = path(0.98);
-      // A drop of teal hangs under the long ones.
-      if (drops && !short) out += P(quill(x - f * 2, y, u + f * 0.6, v + 4.6, wide * 0.56), '#58d2c1');
-      out += P(d, url('flame', id), 'stroke="' + (top < -20 ? '#f3a970' : '#ee8350') + '" stroke-width=".45"') + L(trace(path, 0.12, 0.78, 3), '#fff0bd', n1(wide * 0.26));
+        eye = drops && !short;
+      out += P(d, url('flame', id), 'stroke="' + (top < -16 ? '#f3a970' : '#ee8350') + '" stroke-width=".45"') + L(trace(path, 0.12, eye ? 0.6 : 0.78, 3), '#fff0bd', n1(wide * 0.26));
+      // The long ones carry an eye of teal at the end, as her train does.
+      if (eye) out += P(ribbon((q) => path(0.58 + 0.37 * q), (q) => wide * 0.62 * Math.sin(Math.PI * Math.min(1, q) ** 0.8) ** 0.7 + 0.02, 6), '#3dbfb3');
     }
     return out;
   }
   function chick(stage, id) {
     const soft = stage > 12,
       big = stage > 13,
-      head = big ? -80 : soft ? -69 : -60,
+      head = big ? -77 : soft ? -66 : -57,
       hip = big ? -15 : soft ? -10 : -7,
-      top = head + 20;
+      top = head + 17;
     let q = sunrise(id) + shade(id, 0, 44, 9);
     if (stage === 12)
       q += item('secondShell', [[-38, 1], [38, -1]].map(([x, d]) => {
@@ -212,15 +224,15 @@ export function friends({ n1, C, E, P, L, G, flip, url, sparkle, lin, rad }, ite
     if (big) for (const [x, y, c] of [[33, -33, -6], [39, -23, -5], [36, -12, -3]]) q += plume(id, curve([12, -20], [22, -14], [x - 4, y + 12], [x, y + c]), 3.4, false);
     for (const x of [-9, 9]) q += L('M' + x + ' ' + n1(hip + 1) + 'V-6', '#ea9238', 3.2) + foot(x, 0, big ? 1.1 : 0.98);
     // A soft pear for a body, with a pale belly.
-    q += P('M0 ' + (top - 8) + 'C-13 ' + (top - 8) + ' -21.6 ' + n1(hip - 21) + ' -21.6 ' + n1(hip - 11) + 'C-21 ' + hip + ' -11 ' + (hip + 4) + ' 0 ' + (hip + 4) + 'S21 ' + hip + ' 21.6 ' + n1(hip - 11) + 'C21.6 ' + n1(hip - 21) + ' 13 ' + (top - 8) + ' 0 ' + (top - 8) + 'Z', url('down', id));
-    q += E(-1, hip - 12, 19, 18, url('belly', id));
+    q += P('M0 ' + (top - 8) + 'C-11 ' + (top - 8) + ' -18.4 ' + n1(hip - 21) + ' -18.4 ' + n1(hip - 11) + 'C-18 ' + hip + ' -10 ' + (hip + 4) + ' 0 ' + (hip + 4) + 'S18 ' + hip + ' 18.4 ' + n1(hip - 11) + 'C18.4 ' + n1(hip - 21) + ' 11 ' + (top - 8) + ' 0 ' + (top - 8) + 'Z', url('down', id));
+    q += E(-1, hip - 12, 16, 18, url('belly', id));
     // Small round wings that already carry the teal row.
     const y = top + 2,
       long = big ? 25 : soft ? 23 : 20,
       wing = (n, l, w, from, to) => Array.from({ length: n }, (_, i) => {
         const f = i / (n - 1),
           a = from + (to - from) * f;
-        return quill(-15, y + f * 3, -15 - cos(a) * l * (1 - 0.12 * f), y + f * 3 + sin(a) * l * (1 - 0.12 * f), w, 0, 1);
+        return quill(-12.4, y + f * 3, -12.4 - cos(a) * l * (1 - 0.12 * f), y + f * 3 + sin(a) * l * (1 - 0.12 * f), w, 0, 1);
       }).reverse(),
       w = pile(wing(5, long, 5, 0.12, 1.22), '#ffbd84', '#ffe9bf', 0.7) + (soft ? pile(wing(4, long * 0.68, 4.4, 0.12, 1.2), '#62d2c3', '#eafff4', 0.6) : '') + pile(wing(3, long * (soft ? 0.46 : 0.58), 4.8, 0.1, 1.15), '#ffedca', '#fffaf0', 0.6);
     q += w + flip(w);
@@ -229,16 +241,16 @@ export function friends({ n1, C, E, P, L, G, flip, url, sparkle, lin, rad }, ite
       const f = (i / (n - 1)) * 2 - 1;
       return quill(f * wide * 0.8, from, f * wide, to - 3.4 * f * f, 4.4, 0, 0.9);
     }).join(''), c, 'stroke="#f6d3a8" stroke-width=".5"');
-    q += soft ? item('chickDown', bib(8, 18.4, top - 6, top + (big ? 17 : 13), '#fff1da') + bib(7, 16.4, top - 8, top + (big ? 9.6 : 7), '#fffaf0')) : bib(7, 15.4, top - 7, top + 4, '#fff1da');
+    q += soft ? item('chickDown', bib(8, 15.4, top - 6, top + (big ? 17 : 13), '#fff1da') + bib(7, 13.6, top - 8, top + (big ? 9.6 : 7), '#fffaf0')) : bib(7, 12.6, top - 7, top + 4, '#fff1da');
     // Her tuft: three curls, a whole brush, and then the first real feathers.
     const tuft =
       stage === 12
-        ? crest(id, { n: 3, tall: 25, wide: 3.4, open: 1.02, top: -23 })
+        ? crest(id, { n: 3, tall: 25, wide: 3.1, open: 1.02, top: -19.6 })
         : stage === 13
-          ? crest(id, { n: 5, tall: 31, wide: 4.2, open: 0.94, top: -22 })
-          : item('chickCrest', crest(id, { n: 3, tall: 42, wide: 3.7, open: 0.66, top: -22 }));
+          ? crest(id, { n: 5, tall: 31, wide: 3.7, open: 0.94, top: -19 })
+          : item('chickCrest', crest(id, { n: 3, tall: 42, wide: 3.5, open: 0.66, top: -19 }));
     q += '<g transform="translate(0 ' + head + ')">' + tuft + chickFace(id, stage) + '</g>';
-    if (big) q += sparkle(-47, -119, 0.7, '#fff0b5') + sparkle(47, -108, 0.5, '#fff0b5');
+    if (big) q += sparkle(-47, -116, 0.7, '#fff0b5') + sparkle(47, -108, 0.5, '#fff0b5');
     return q;
   }
 
@@ -298,24 +310,27 @@ export function friends({ n1, C, E, P, L, G, flip, url, sparkle, lin, rad }, ite
       P(tip(1.8, 2.2, 0.95), eyed ? '#8a55c8' : '#ffb45e') + P(tip(1.25, 1.6, 0.7), '#35bdb0') + P(tip(0.6, 1.1, 0.42), '#c9fff2')
     );
   }
-  // The slender face, turned a little to the left.
+  // The slender face, turned a little to the left: a coral cap of small feathers
+  // over pearl.
   function phoenixFace(id, stage) {
-    const side = (d, l) => quill(d * 12, -2.6, d * (13 + l), -7.6, 1.7, d * 1.5) + quill(d * 12.6, 1, d * (12.6 + l * 0.86), 0.4, 1.6, d * 1.2);
+    const cap = (n, far, low, w) => Array.from({ length: n }, (_, i) => {
+      const f = (i / (n - 1)) * 2 - 1;
+      return quill(f * 3.4, -16.4 + 0.6 * f * f, f * far, low + 2.6 * f * f, w, f * 0.5, 0.8);
+    }).join('');
     return (
-      P(side(-1, 8.4) + side(1, 13), '#ffc187', 'stroke="#e78d5c" stroke-width=".45"') +
-      P('M0 -16.6C9.8 -16.6 15.8 -10 15.6 -1.8C15.4 4.8 11 9.6 6 12.6C3.6 14 1 15 -1.4 15C-4 15 -6.4 14 -8.4 12.2C-12.6 8.8 -15.2 4.6 -15.2 -1.8C-15.2 -10.2 -9.8 -16.6 0 -16.6Z', url('ember', id)) +
-      E(-5.4, -11.4, 6.4, 2.8, '#ffffff', 'transform="rotate(-20 -5.4 -11.4)" opacity=".42"') +
-      P('M-1.4 -4C-5 -10 -13.4 -7.4 -13.8 .6C-13.4 7 -7.4 12.4 -1.4 13.8C5.6 12.6 13.4 7.4 14 .6C13.8 -7.4 3.4 -10.4 -1.4 -4Z', '#fff9ee', 'opacity=".82"') +
-      E(-10.4, 7.4, 2.8, 2, '#ff8886', 'opacity=".5"') + E(9.2, 7.8, 3.4, 2.2, '#ff8886', 'opacity=".5"') +
-      almond(id, -8.2, -0.6, 5.5, 6.7, -1, 0.3) + almond(id, 6.2, -0.6, 6.6, 6.9, 1, -0.5) +
-      L('M-6.4 9.2Q-5 10.6 -3.4 9.8M2.8 9.8Q4.6 10.6 6.2 9', '#cf7350', 0.8) +
-      P('M-1.4 3.6C.6 3.6 1.6 5 1.5 6.4C1.3 8.6 -.2 11 -1.6 11.9C-3 11 -4.2 8.6 -4.3 6.4C-4.3 5 -3.2 3.6 -1.4 3.6Z', url('beak', id)) + E(-2, 5.2, 0.9, 0.8, '#fff8d8', 'opacity=".9"') +
-      drop(-1.2, -9.4, 0.72, true) +
+      P('M.2 -17.4C8.8 -17 13.3 -11.4 13.1 -4.2C12.9 1.6 9.6 5.8 5.6 8.8C3.2 10.6 1 11.4 -1.2 11.4C-3.4 11.4 -5.6 10.5 -7.6 8.8C-11 5.7 -13 1.6 -13 -4C-13 -11.4 -8.4 -17.6 .2 -17.4Z', url('brow', id)) +
+      P('M13.1 -4.4C12.9 1.6 9.6 5.8 5.6 8.8C3.2 10.6 1 11.4 -1.2 11.4C2.8 9.4 7.8 6.4 9.9 .8C10.9 -1.9 11.8 -3.4 13.1 -4.4Z', '#f2a378', 'opacity=".5"') +
+      P(cap(5, 8.2, -11.6, 1.9), '#f98f68', 'stroke="#ffbd8a" stroke-width=".3"') + P(cap(4, 4.4, -12.4, 1.7), '#ffa273', 'stroke="#ffcf9c" stroke-width=".3"') +
+      E(-8.9, 2.8, 2.2, 1.3, '#ff8886', 'opacity=".36"') + E(8.2, 3, 2.7, 1.5, '#ff8886', 'opacity=".36"') +
+      almond(id, -6.9, -3.2, 4.4, 4.5, -1, 0.35, { iris: 0.7 }) + almond(id, 5.6, -3.2, 5.4, 4.7, 1, -0.45, { iris: 0.62 }) +
+      L('M-4.9 5.5Q-3.9 6.5 -2.7 6M.7 6Q2.4 6.9 4.1 5.4', '#cf7350', 0.5) +
+      beak(id, -1.1, 0.5, 0.74) +
+      drop(-1.2, -9.4, 0.48, true) +
       (stage > 19
-        ? item('phoenixCrown', [-2, 2, -1, 1, 0].map((i) => {
-            const x = i * 4.6 - 0.4,
-              y = -13.4 + i * i * 0.95;
-            return P(quill(x, y + 2.4, x + i * 0.9, y - 6.4 + Math.abs(i), 2, 0, 0.7), '#ffdc82', 'stroke="#e9a645" stroke-width=".45"') + E(x + i * 0.2, y, 0.95, 1.3, i % 2 ? '#52d3c0' : '#ff9f45');
+        ? item('phoenixCrown', L('M-10.9 -10Q-1 -16.2 11 -10.2', '#f0ae4a', 1.4) + L('M-10.9 -10.2Q-1 -16.4 11 -10.4', '#ffe9a6', 0.7) + [-2, 2, -1, 1, 0].map((i) => {
+            const x = i * 4.3 - 0.2,
+              y = -13.2 + i * i * 0.72;
+            return P(quill(x, y + 1.4, x + i * 0.9, y - 6.6 + Math.abs(i), 1.7, 0, 0.7), '#ffdc82', 'stroke="#e9a645" stroke-width=".4"') + E(n1(x + i * 0.2), n1(y - 0.6), 0.8, 1.2, i % 2 ? '#52d3c0' : '#ff9f45');
           }).join(''))
         : '')
     );

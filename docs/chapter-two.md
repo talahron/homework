@@ -15,7 +15,7 @@ adapted. What appears at each stage, with its action, is listed in the generated
 
 - `phoenix.js` and `rabbit.js` each build ten stages: egg (11), hatchling (12–14), juvenile (15–16), young adult (17–19) and mature (20). Proportions change between these groups, and every stage also adds feathers, fur, markings or light of its own. Both expose the interface of `creature.js`.
 - The rabbit has no wings. Her two ears are the wings: soft ears on the ground, and see-through sails with visible ribs when she glides.
-- The phoenix keeps one face through all her ages: large teal eyes, a sun drop between the brows and one teal row in the wing. A round chick turns into a slender bird with almond eyes and the neck of a swan.
+- The phoenix keeps one face through all her ages: calm teal eyes under a soft lid with a hair-fine line of gold, a small bent beak, a sun drop between the brows and one teal row in the wing. A chick of down turns into a slender bird with the neck of a swan, whose brow runs into her beak in one line. `heads` in `phoenix.js` holds both ages, and the size of the head per stage stands in the list above it. She looks up with her neck, so that the camera, which looks down at her, always sees her face.
 - Each of her wings is one `fan` in `anatomy.js`: five rows of broad feathers that open, trail behind the beat, and lie flat in layers of their own when they are folded. `phoenix.js` mixes two flights. On the spot she hovers upright and faces the player; on her way she stretches out, banks and glides between the beats.
 - `wake` in `effects.js` draws the light she leaves behind: a ribbon from both wing tips and from the end of the train, and a ring over the grass where she takes off and lands. It uses the shader of the rabbit's comet, so nothing new has to be compiled. With reduced motion there is no such light, as before.
 - `companions.js` runs the two friends of one girl. The two small pictures (from math 12), or X on a keyboard, hand the controls and the camera to the other one. Whoever is left behind lands, rests, looks around and joins in when asked. The choice lives in memory only.
@@ -99,11 +99,15 @@ beside it. Medians; Shaked's world. These numbers compare versions. They are not
 | Download, gzip | 232 KB | 330 KB | 338 KB |
 
 Before the work on loading, stage 20 opened in 949 ms and needed 175 draw calls for one island.
-The opening was measured once more on the finished phoenix, with her new face, wings and flight: 698 ms
+The opening was measured once more when the phoenix had got her new wings and flight: 698 ms
 for the old stage 10, 552 ms at stage 10 and 691 ms at stage 20 now. With a processor four times slower
 it is 2.55, 1.86 and 2.48 s. She opens as fast as the version just before her (641 ms both, in one
 session). Her flight takes the same draw calls and no new shader program, and about 1 ms more of our own
 code per picture on that slower processor.
+
+Her finer head came last, on 2026-12-24. It takes the same draw calls, 2 to 5 % more triangles on her and
+2 KB more to download. The game opens as fast as before it: 544 ms before and 524 ms after at stage 12,
+599 and 619 ms at stage 20 (medians of nine runs that differ by more than 100 ms among themselves).
 
 What stays heavier at stage 20: twice the triangles, because there is twice as much to see, and
 106 KB more to download the first time. Software drawing charges far more for triangles than a

@@ -1,4 +1,4 @@
-import { almond, balance, calm, closed, coat, fan, gold, lids, ovum, plume, sides, skin, trailing } from './anatomy.js';
+import { balance, calm, closed, coat, fan, foils, form3, gold, lids, ovum, plume, sides, skin, socketOf, trailing } from './anatomy.js';
 import { rig } from './rig.js';
 import { batch, blend, clamp, diamond, group, halo, leaf, lit, oval, pi, sculpt, shadow, spark, sweep, tau, vec } from './shape.js';
 
@@ -11,22 +11,21 @@ const warm = {
   young: { shade: '#ee7a55', body: '#ffb878', light: '#ffe8b8', belly: '#fffaf0', blush: '#ff9189' },
   grown: { shade: '#e65f52', body: '#ffa468', light: '#ffe0a4', belly: '#fff9ec', blush: '#ff8886' },
 };
-const teal = { pupil: [0.5, 0.66], white: ['#fffdf8', '#f6d2bd'], ring: '#0d4a5c', honey: ['#b4ffe9', '#149aa6'], dark: '#0a2740', lash: '#6b2a35', under: '#e59a72', rise: [1.62, 1.84, 1.7, 1.3] };
 const beakGold = { c: ['#f09436', '#ffe08a'], shine: 0.6 };
 const mix = (a, b, f) => a + (b - a) * f;
 
 // One set of proportions per stage: every step changes the build, not only the
 // size. `tips` lights the feather ends, `eyes` puts a jewel on every plume.
 const forms = {
-  12: { size: 1.5, body: 0.86, head: 1.06, leg: 0.1, tuft: 3, quills: 5 },
-  13: { size: 1.56, body: 0.93, head: 1.04, leg: 0.13, tuft: 5, quills: 6, down: 1 },
-  14: { size: 1.6, body: 0.98, head: 1, leg: 0.2, crest: 3, quills: 7, down: 1, tail: 3 },
-  15: { size: 1.42, leg: 0.36, neck: 0.3, slim: 0.92, head: 1.44, wing: 0.7, crest: 3, tall: 0.5, plumes: 3, train: 0.98 },
-  16: { size: 1.46, leg: 0.38, neck: 0.37, slim: 0.95, head: 1.38, wing: 0.78, crest: 5, tall: 0.58, plumes: 5, train: 1.25, tips: 1 },
-  17: { size: 1.48, leg: 0.4, neck: 0.46, slim: 0.98, head: 1.32, wing: 0.94, crest: 5, tall: 0.66, plumes: 5, train: 1.7, tips: 1, bib: 2 },
-  18: { size: 1.5, leg: 0.42, neck: 0.54, slim: 1, head: 1.28, wing: 1, crest: 7, tall: 0.7, plumes: 7, train: 2.1, tips: 1, bib: 2, mane: 1 },
-  19: { size: 1.52, leg: 0.42, neck: 0.58, slim: 1.01, head: 1.26, wing: 1.05, crest: 7, tall: 0.76, plumes: 7, train: 2.4, tips: 1, bib: 2, mane: 1, eyes: 1 },
-  20: { size: 1.56, leg: 0.43, neck: 0.62, slim: 1.02, head: 1.26, wing: 1.14, crest: 9, tall: 0.84, plumes: 9, train: 2.75, tips: 1, bib: 2, mane: 1, eyes: 1, crown: 1 },
+  12: { size: 1.5, body: 0.86, head: 1.28, leg: 0.1, tuft: 3, quills: 5 },
+  13: { size: 1.56, body: 0.93, head: 1.22, leg: 0.13, tuft: 5, quills: 6, down: 1 },
+  14: { size: 1.6, body: 0.98, head: 1.17, leg: 0.2, crest: 3, quills: 7, down: 1, tail: 3 },
+  15: { size: 1.42, leg: 0.36, neck: 0.3, slim: 0.92, head: 1.95, wing: 0.7, crest: 3, tall: 0.42, plumes: 3, train: 0.98 },
+  16: { size: 1.46, leg: 0.38, neck: 0.37, slim: 0.95, head: 1.91, wing: 0.78, crest: 5, tall: 0.48, plumes: 5, train: 1.25, tips: 1 },
+  17: { size: 1.48, leg: 0.4, neck: 0.46, slim: 0.98, head: 1.87, wing: 0.94, crest: 5, tall: 0.55, plumes: 5, train: 1.7, tips: 1, bib: 2 },
+  18: { size: 1.5, leg: 0.42, neck: 0.54, slim: 1, head: 1.83, wing: 1, crest: 7, tall: 0.59, plumes: 7, train: 2.1, tips: 1, bib: 2, mane: 1 },
+  19: { size: 1.52, leg: 0.42, neck: 0.58, slim: 1.01, head: 1.81, wing: 1.05, crest: 7, tall: 0.64, plumes: 7, train: 2.4, tips: 1, bib: 2, mane: 1, eyes: 1 },
+  20: { size: 1.56, leg: 0.43, neck: 0.62, slim: 1.02, head: 1.79, wing: 1.14, crest: 9, tall: 0.7, plumes: 9, train: 2.75, tips: 1, bib: 2, mane: 1, eyes: 1, crown: 1 },
 };
 
 // The sunrise egg: dusk coral at the foot, dawn gold at the crown, feathers of
@@ -99,83 +98,154 @@ function foot(leg, y, k, c) {
     sweep(leg, c, [[0, y + 0.05 * k, 0], [x * 0.55, y + 0.042 * k, z * 0.55], [x, y + 0.02 * k, z], [x * 1.28, y + 0.006, z * 1.28]], [0.028 * k, 0.025 * k, 0.02 * k, 0.002], 6, 2);
   }
 }
-// The two ages of her head: a round ball of down with low cheeks, and later a
-// slender face that runs in one line from the brow into the beak.
+// Her head at two ages: an egg of down that runs out into a small beak, and
+// later a slender one, in one line from the crown over the brow into the beak,
+// as a swan's is. `unit` says how much larger than the grown one it is built.
 const heads = {
   chick: {
-    masses: [[0, 0.05, -0.02, 0.37, 0.355, 0.36], [-0.135, -0.075, 0.1, 0.185, 0.16, 0.19], [0.135, -0.075, 0.1, 0.185, 0.16, 0.19], [0, -0.1, 0.17, 0.15, 0.1, 0.14]],
-    cell: 0.05,
-    soft: 0.075,
-    eye: { x: 0.18, y: 0.04, w: 0.136, h: 0.148, turn: 0.5, iris: 0.88, tilt: 0.05, line: 0.62, brow: '#f2ab78' },
-    mask: [0.17, 0.05, 0.2, 0.19, 0.3],
-    blush: [0.25, -0.085, 0.22, 0.085, 0.6],
-    drop: 0.25,
-    mouth: -0.035,
+    unit: 2.35,
+    masses: [
+      [0, 0.08, -0.05, 0.226, 0.215, 0.25],
+      [0, 0.06, 0.03, 0.192, 0, -0.004, 0.25, 0.068],
+      [0, -0.04, -0.01, 0.15, 0.145, 0.19],
+      [-0.095, 0.02, 0.04, 0.125, 0.12, 0.16],
+      [0.095, 0.02, 0.04, 0.125, 0.12, 0.16],
+    ],
+    cell: 0.045,
+    soft: 0.09,
+    eye: { x: 0.14, y: 0.086, w: 0.092, h: 0.068, turn: 0.58, iris: 0.76, tilt: 0.09, wing: 0.7 },
+    drop: 0.212,
+    mouth: 0.004,
+    beak: 1.2,
+    lash: 1.35,
+    cap: 0.07,
+    blush: 0.62,
   },
   grown: {
-    masses: [[0, 0.07, -0.035, 0.222, 0.208, 0.238], [0, 0.0, 0.06, 0.18, 0.155, 0.165], [-0.1, -0.012, 0.05, 0.12, 0.115, 0.135], [0.1, -0.012, 0.05, 0.12, 0.115, 0.135], [0, 0.12, 0.1, 0.1, 0, -0.008, 0.222, 0.05], [0, -0.1, 0.06, 0.085, 0.066, 0.095]],
-    cell: 0.033,
-    soft: 0.05,
-    eye: { x: 0.13, y: 0.05, w: 0.116, h: 0.1, turn: 0.58, iris: 0.76, tilt: 0.2, line: 0.74, brow: '#e98a5a' },
-    mask: [0.12, 0.05, 0.135, 0.125, 0.21],
-    blush: [0.165, -0.055, 0.13, 0.055, 0.6],
-    drop: 0.185,
-    mouth: -0.022,
+    unit: 1,
+    masses: [
+      [0, 0.077, -0.062, 0.126, 0.11, 0.148],
+      [0, 0.07, 0.0, 0.104, 0, 0.026, 0.172, 0.031],
+      [0, 0.0, -0.03, 0.08, 0.08, 0.128],
+      [0, 0.036, -0.08, 0.082, 0, -0.03, -0.045, 0.05],
+      [0, 0.148, 0.01, 0.034, 0, 0.18, -0.07, 0.036],
+      [-0.062, 0.032, 0.026, 0.06, 0.056, 0.092],
+      [0.062, 0.032, 0.026, 0.06, 0.056, 0.092],
+    ],
+    cell: 0.024,
+    soft: 0.045,
+    eye: { x: 0.09, y: 0.066, w: 0.065, h: 0.037, turn: 0.66, iris: 0.6, tilt: 0.16, wing: 1 },
+    drop: 0.138,
+    mouth: 0.026,
+    beak: 0.95,
+    lash: 1,
+    cap: 0.095,
+    blush: 0.36,
   },
 };
-// A pale heart round the eyes, rose gold on the lids, a small fine beak and the
-// sun drop between the brows.
+// Her eyes are long and calm, with a lifted outer corner. The upper lid rests
+// on the iris, and a hair-fine line of gold runs over it.
+function gaze(head, find, blink, d, eye, k) {
+  const { w, h } = eye,
+    { seat, place } = socketOf(find, d, eye),
+    socket = group(head, ...seat, true),
+    along = (u) => clamp((u / w + 1) / 2, 0, 1),
+    top = (u) => h * Math.sin(pi * along(u) ** 0.92) ** 0.72,
+    low = (u) => -0.62 * h * Math.sin(pi * along(u) ** 1.12) ** 0.85,
+    fold = (u) => top(u) + 0.037 * k * (0.08 + 0.26 * Math.sin(pi * along(u) ** 0.8)),
+    r = w * eye.iris,
+    x = -w * 0.04,
+    y = h * 0.12,
+    line = (g, c, points, radii, sides = 6, glow = 0.9) => sweep(g, { c, glow }, points, radii.map((v) => v * k), sides, 3),
+    fixed = (u, v, lift) => place(u, v, lift * k).map((q, i) => q + seat[i]);
+  // Her lid stays on the face, the rest closes with a blink.
+  foils(group(head, ...seat), place, { w, low: top, top: fold }, d)((px, py) => blend('#ef8f7c', '#ffd3a8', clamp((py - top(px)) / (0.016 * k), 0, 1)), 0, h, w * 1.3, h * 1.3, 0.003 * k, 0.25, 26);
+  line(head, ['#f0a04a', '#ffe9a8'], [-0.98, -0.55, 0, 0.55, 1.02].map((q) => fixed(q * w, fold(q * w), 0.005)).concat([fixed(w * (1 + 0.6 * eye.wing), top(0) * 0.92, 0.006)]), [0.0006, 0.0018, 0.0024, 0.0026, 0.0024, 0.0004], 5, 0.4);
+  blink.push(socket);
+  const sheet = foils(socket, place, { w, low, top }, d);
+  sheet((px, py) => blend('#fffdf9', '#ecc9b8', clamp((py / h - 0.2) * 1.1, 0, 1)), 0, 0, w * 1.3, h * 1.6, 0.004 * k, 0.8, 26);
+  sheet('#0a3b49', x, y, r * 1.06, r * 1.06, 0.007 * k, 0.85, 26);
+  sheet((px, py) => blend('#a4ffe8', '#0f7c90', clamp(0.5 + (py - y) / (r * 1.4), 0, 1)), x, y, r * 0.95, r * 0.95, 0.0095 * k, 0.85, 26);
+  sheet((px, py) => blend('#fff0ae', '#2f9f9c', clamp(0.6 + (py - y) / (r * 0.8), 0, 1)), x, y, r * 0.64, r * 0.64, 0.0115 * k, 0.8, 20);
+  sheet('#06202c', x, y + h * 0.04, r * 0.47, r * 0.5, 0.0135 * k, 1, 18);
+  sheet('#ffffff', x - r * 0.36 * d, y + r * 0.34, r * 0.24, r * 0.24, 0.0175 * k, 1, 12);
+  sheet('#e4fff8', x + r * 0.34 * d, y - r * 0.4, r * 0.13, r * 0.13, 0.0175 * k, 1, 8);
+  // The line of her lashes grows towards the outer corner and runs out in a wing.
+  const at = (u, v, lift) => place(u, v, lift * k);
+  line(socket, '#5e2036', [...[-1, -0.72, -0.25, 0.25, 0.7, 1].map((q) => at(q * w, top(q * w) + 0.001, 0.009)), at(w * (1 + 0.26 * eye.wing), 0.0126 * k, 0.009), at(w * (1 + 0.62 * eye.wing), 0.0274 * k, 0.007)], [0.0012, 0.0034, 0.0048, 0.006, 0.007, 0.0066, 0.004, 0.0004]);
+  line(socket, '#a8566a', [-0.8, -0.2, 0.5, 1].map((q) => at(q * w, low(q * w) - 0.001, 0.005)), [0.0008, 0.0022, 0.0034, 0.0045], 5);
+  line(socket, '#5e2036', [at(0.62 * w, top(0.62 * w), 0.01), at(0.82 * w, top(0.62 * w) + 0.0133 * k, 0.019), at(1.06 * w, top(0.62 * w) + 0.0185 * k, 0.02)], [0.0032, 0.002, 0.0003], 5);
+}
+// A slender beak: a fine ridge on top, soft sides, and a tip that bends down a
+// little. `spine` lists [y, z, half its width, height over the edge].
+function bill(g, c, spine, under = 0) {
+  const half = under ? [[0, -1], [0.55, -0.72], [0.92, -0.22], [1, 0.05], [0, 0.12]] : [[0, 1], [0.24, 0.86], [0.62, 0.5], [0.94, 0.1], [1, -0.12], [0, -0.16]],
+    ring = [...half, ...half.slice(1, -1).reverse().map(([x, y]) => [-x, y])],
+    n = ring.length,
+    pos = [],
+    index = [];
+  for (const [y, z, w, h] of spine) for (const [a, b] of ring) pos.push(a * w, y + b * h, z);
+  for (let i = 0; i < spine.length - 1; i++)
+    for (let j = 0; j < n; j++) {
+      const [a, b] = [i * n + j, i * n + ((j + 1) % n)];
+      index.push(a, a + n, b, b, a + n, b + n);
+    }
+  return form3(g, pos, index, c);
+}
 function face(head, { tones, age, stage, blink }) {
-  const { masses, cell, soft, eye, mask, blush, drop: high, mouth } = heads[age],
-    baby = age === 'chick',
-    wash = coat(tones);
-  const paint = (p, n, c) => {
-    const x = Math.abs(p[0]),
-      [, y, z] = p,
-      near = ([px, py, pz, r]) => Math.exp(-((x - px) ** 2 + (y - py) ** 2 + (z - pz) ** 2) / (r * r)),
-      lobe = 1 - ((x - mask[0]) / mask[2]) ** 2 - ((y - mask[1]) / (y > mask[1] ? mask[3] : mask[4])) ** 2;
-    let out = wash(p, n, c);
-    if (!baby) out = blend(out, tones.shade, 0.5 * clamp((y - 0.1) * 5, 0, 1) * clamp((0.12 - z) * 4, 0, 1));
-    out = blend(out, tones.belly, clamp(lobe * 2.4, 0, 1) * clamp((z - 0.01) * 8, 0, 1));
-    out = blend(out, '#f79a74', (baby ? 0.36 : 0.62) * near([eye.x + eye.w * 0.42, eye.y + eye.h * 1.02, baby ? 0.27 : 0.165, eye.w * 0.62]));
-    return blend(out, tones.blush, blush[4] * near(blush));
-  };
-  const skull = sculpt(head, masses.map((m) => [...m, tones.body]), { cell, soft, paint }),
+  const { unit, masses, cell, soft, eye, drop: high, mouth, beak: long, lash, cap: line, blush } = heads[age],
+    skull = sculpt(head, masses.map((m) => [...m, tones.body]), {
+      cell,
+      soft,
+      paint: (p, n) => {
+        const [x, y, z] = [Math.abs(p[0]) / unit, p[1] / unit, p[2] / unit],
+          near = (right, up, r) => clamp(z * 24, 0, 1) * Math.exp(-((x - (eye.x + right * eye.w) / unit) ** 2 + (y - eye.y / unit - up) ** 2) / (r * r)),
+          // A coral cap over gold cheeks, and pearl from the beak over the eyes
+          // down to the throat.
+          cap = clamp((y - line - 0.2 * Math.max(0, z)) * 11, 0, 1),
+          pearl = clamp((0.085 - y + 0.55 * z - 0.5 * Math.max(0, -z - 0.02)) * 9, 0, 1) * clamp((z + 0.085) * 8, 0, 1);
+        let out = blend(tones.body, tones.light, clamp(0.25 + n.y * 0.3, 0, 0.5));
+        out = blend(out, tones.shade, 0.8 * cap);
+        out = blend(out, tones.belly, pearl);
+        out = blend(out, '#f58d78', 0.6 * near(0.45, 0.034, 0.036));
+        return blend(out, tones.blush, blush * near(0.35, -0.072, 0.042));
+      },
+    }),
     find = skin(skull);
-  for (const d of sides) almond(head, find, blink, d, { ...teal, ...eye });
-  const [happy, dream] = [1, -1].map((bend) => closed(head, find, { ...eye, lash: teal.lash }, bend));
-  // The beak, small and slender, with a smile in its corners.
-  const at = find([0, mouth, 1.4], [0, 0, -1]).point,
-    beak = group(head, 0, at[1], at[2] - 0.03);
-  let jaw = null;
-  if (baby) {
-    beak.scale.set(1.04, 0.9, 0.88);
-    sweep(beak, { c: ['#dd7a2c', '#f6b04c'], shine: 0.4 }, [[0, -0.045, -0.01], [0, -0.056, 0.055], [0, -0.05, 0.1]], [0.046, 0.032, 0.003], 9, 3);
-    sweep(beak, beakGold, [[0, 0.012, -0.02], [0, 0.004, 0.06], [0, -0.03, 0.112], [0, -0.062, 0.128]], [0.06, 0.052, 0.032, 0.003], 10, 4);
-  } else {
-    beak.scale.set(0.94, 1, 1);
-    // The lower half opens when she sings.
-    jaw = group(beak, 0, -0.022, -0.01, true);
-    sweep(jaw, { c: ['#d9702c', '#f3a445'], shine: 0.4 }, [[0, 0, 0], [0, -0.009, 0.055], [0, -0.008, 0.096]], [0.034, 0.024, 0.002], 9, 3);
-    sweep(beak, { c: (x, y, z) => blend('#ffdf92', '#ee8f35', clamp(z * 9 - 0.1, 0, 1)), shine: 0.7 }, [[0, 0.022, -0.035], [0, 0.017, 0.035], [0, 0.002, 0.088], [0, -0.026, 0.12]], [0.045, 0.039, 0.024, 0.002], 10, 4);
-  }
+  for (const d of sides) gaze(head, find, blink, d, eye, lash);
+  const [happy, dream] = [1, -1].map((bend) => closed(head, find, { ...eye, line: 0.5 * lash, lash: '#5e2036' }, bend));
+  // The beak, small and slender. A grown one opens its lower half when she sings.
+  const beak = group(head, 0, ...find([0, mouth, 1.4], [0, 0, -1]).point.slice(1));
+  beak.position.z -= 0.03 * long;
+  beak.scale.set(long, long, age === 'chick' ? long * 0.84 : long);
+  const jaw = group(beak, 0, -0.008, -0.03, age !== 'chick');
+  bill(jaw, { c: ['#c8602c', '#f2a650'], shine: 0.5 }, [[0, 0, 0.022, 0.022], [0, 0.045, 0.0205, 0.017], [-0.003, 0.082, 0.014, 0.011], [-0.008, 0.115, 0.003, 0.003]], 1);
+  bill(beak, { c: (x, y, z) => (z < 0.03 ? blend(tones.belly, '#ffcf74', clamp((z + 0.012) * 26, 0, 1)) : blend('#ffcf74', '#e08434', clamp((z - 0.055) * 13, 0, 1))), shine: 0.8 }, [[0.003, -0.06, 0.016, 0.036], [0.002, -0.025, 0.0235, 0.036], [0.001, 0.005, 0.0255, 0.033], [0, 0.034, 0.0235, 0.028], [-0.003, 0.064, 0.0185, 0.022], [-0.009, 0.092, 0.012, 0.0155], [-0.018, 0.112, 0.0058, 0.009], [-0.03, 0.12, 0.001, 0.0015]]);
+  // A soft smile runs from the corners of the beak into her cheeks.
   for (const d of sides) {
-    const k = baby ? 1 : 0.62,
-      line = [[0.052, -0.062], [0.084, -0.068], [0.112, -0.052], [0.126, -0.03]].map(([x, y]) => {
-        const hit = find([d * x * k, y * k + (baby ? 0 : 0.004), 1.4], [0, 0, -1]);
-        return [hit.point[0], hit.point[1], hit.point[2] + 0.002];
-      });
-    sweep(head, lit('#cf7350', 0.4), line, [0.003, 0.006, 0.005, 0.001].map((r) => r * (baby ? 1 : 0.8)), 5, 3);
+    const line = [[0.026, -0.012], [0.036, -0.02], [0.048, -0.021], [0.057, -0.013]].map(([x, y]) => {
+      const { point } = find([d * x * long, mouth + y * long, 1.4], [0, 0, -1]);
+      return [point[0], point[1], point[2] + 0.002];
+    });
+    sweep(head, lit('#cf7350', 0.4), line, [0.0013, 0.0025, 0.0021, 0.0004].map((r) => r * lash), 5, 3);
   }
   // The sun drop.
   const brow = find([0, high, 1.4], [0, 0, -1]),
     drop = group(head, ...brow.point),
-    s = 0.05 * (stage > 15 ? 1.05 : 0.86);
+    s = 0.034 * (stage > 15 ? 1.05 : 0.9) * long;
   drop.rotation.x = -Math.asin(clamp(brow.normal.y, -1, 1));
   for (const [x, l, w] of stage > 13 ? [[-0.62, 1.25, 0.34], [0.62, 1.25, 0.34], [0, 2, 0.5]] : [[0, 1.5, 0.5]])
-    leaf(drop, { c: ['#ffb13d', '#fff4bd'], glow: 0.55, shine: 1 }, [x * s * 0.35, -s * 0.5, 0.008], [x * s * 1.35, s * l * 0.8, 0.004], s * w, { steps: 4, shape: 0.62, single: true, cup: 0.3 });
-  diamond(drop, { c: ['#ff9a3c', '#fff6cc'], glow: 0.6, shine: 1 }, 0, -s * 0.62, 0.012, s * 0.34, s * 0.42, 0.018);
-  return { find, happy, dream, jaw };
+    leaf(drop, { c: ['#ffb13d', '#fff4bd'], glow: 0.55, shine: 1 }, [x * s * 0.35, -s * 0.5, s * 0.24], [x * s * 1.35, s * l * 0.8, s * 0.12], s * w, { steps: 4, shape: 0.62, single: true, cup: 0.3 });
+  oval(drop, { c: ['#ff8f3a', '#fff2b8'], glow: 0.5, shine: 1 }, 0, -s * 0.62, s * 0.2, s * 0.24, s * 0.36, s * 0.2, 12);
+  return {
+    find,
+    happy,
+    dream,
+    jaw,
+    // Where the beak ends, and the ball of her head: middle and radius.
+    tip: [0, beak.position.y - 0.03 * beak.scale.y, beak.position.z + 0.12 * beak.scale.z],
+    ball: masses[0].slice(0, 4),
+  };
 }
 // Down that hides every seam: small soft locks laid round a neck or a cheek.
 function down(g, c, { r, y, z = 0, from = -2.5, to = 2.5, n = 13, l = 0.16, w = 0.075, out = 0.06 }) {
@@ -195,26 +265,23 @@ function chick(o) {
   sculpt(
     body,
     [
-      [0, base + 0.31 * k, 0, 0.325 * k, 0.33 * k, 0.33 * k, c],
-      [0, base + 0.235 * k, -0.02, 0.345 * k, 0.25 * k, 0.35 * k, c],
-      [0, base + 0.3 * k, -0.26 * k, 0.15, 0, base + 0.46 * k, -0.46 * k, 0.05, c],
-      [0, base + 0.5 * k, 0.02, 0.24 * k, 0, base + 0.72 * k, 0.03, 0.2 * k, c],
+      [0, base + 0.32 * k, 0, 0.27 * k, 0.32 * k, 0.29 * k, c],
+      [0, base + 0.235 * k, -0.02, 0.29 * k, 0.24 * k, 0.32 * k, c],
+      [0, base + 0.3 * k, -0.24 * k, 0.14, 0, base + 0.46 * k, -0.44 * k, 0.045, c],
+      [0, base + 0.5 * k, 0.02, 0.19 * k, 0, base + 0.8 * k, 0.035, 0.125 * k, c],
     ],
     { cell: 0.06, soft: 0.11, paint: coat(tones, (p, n) => n.z * 1.9 - 0.62 - Math.abs(p[0]) * 2.6) },
   );
-  head.position.set(0, base + (stage === 14 ? 1.0 : 0.88) * k, 0.06);
-  head.scale.setScalar(h);
+  head.position.set(0, base + (stage === 14 ? 1.06 : 0.95) * k, 0.055);
+  // Every stage her face gets a little finer.
+  head.scale.set(h * (1.04 - 0.05 * (stage - 12)), h, h);
   o.face = face(head, { tones, age: 'chick', stage, blink });
   // A soft collar hides the join between the head and the body.
-  down(body, [tones.belly, '#ffeac4'], { r: 0.215 * k, y: base + (stage === 14 ? 0.8 : 0.7) * k, z: 0.035, n: soft ? 15 : 11, l: soft ? 0.21 : 0.15, w: soft ? 0.085 : 0.07, out: 0.075 });
-  if (soft) down(body, ['#fff5dc', tones.belly], { r: 0.2 * k, y: base + (stage === 14 ? 0.72 : 0.63) * k, z: 0.06, from: -1.15, to: 1.15, n: 7, l: 0.26, w: 0.085, out: 0.1 });
+  down(body, [tones.belly, '#ffeac4'], { r: 0.15 * k, y: base + (stage === 14 ? 0.8 : 0.72) * k, z: 0.035, n: soft ? 15 : 11, l: soft ? 0.19 : 0.15, w: soft ? 0.062 : 0.056, out: 0.075 });
+  if (soft) down(body, ['#fff5dc', tones.belly], { r: 0.16 * k, y: base + (stage === 14 ? 0.72 : 0.64) * k, z: 0.06, from: -1.15, to: 1.15, n: 7, l: 0.25, w: 0.066, out: 0.09 });
   for (const d of sides) {
-    // Two small tufts of down on her cheeks.
-    if (soft)
-      for (const [y, dx, dy, w] of [[-0.05, 0.075, 0.0, 0.05], [-0.115, 0.07, -0.045, 0.045]])
-        leaf(head, { c: [c, '#fff4d6'], glow: 0.2 }, [d * 0.31, y, 0.03], [d * (0.33 + dx), y + dy, -0.06], w, { steps: 5, shape: 1, face: [d * 0.5, 0.1, 0.85], bow: [0, 0.014, 0], cup: 0.35 });
     // Small round wings that already carry the teal row.
-    const joint = group(body, d * 0.26 * k, base + 0.55 * k, 0.02, true);
+    const joint = group(body, d * 0.225 * k, base + 0.55 * k, 0.02, true);
     joint.rotation.order = 'YXZ';
     const rows = [],
       row = (n, long, w, z, c, open, fold, deep) => {
@@ -227,7 +294,7 @@ function chick(o) {
     if (soft) row(quills - 1, 0.25 + (stage - 13) * 0.02, 0.062, 0.035, { dye: (f) => blend('#36b3a6', '#8ff0d8', f), rim: '#effff2', glow: 0.25, edge: 0.7 }, (f) => [0.07 + 0.08 * (1 - f), 0.03 - f * 0.05, 0.42 - f * 1.5], (f) => [0.03, -0.04 + f * 0.06, -0.7 - f * 0.4], 0.055);
     row(4, 0.19, 0.064, 0.07, { dye: (f) => blend(c, tones.light, f), rim: '#fffaf0', glow: 0.15, edge: 0.6 }, (f) => [0.02 + 0.08 * (1 - f), 0.03 - f * 0.03, 0.3 - f * 1.4], (f) => [0.0, -0.02 + f * 0.05, -0.62 - f * 0.45], 0.1);
     o.wings.push({ joint, d, ready: fan(joint, rows, d) });
-    const leg = group(body, d * 0.145 * k, base + 0.09, 0.03, true);
+    const leg = group(body, d * 0.125 * k, base + 0.09, 0.03, true);
     o.legs.push({ leg, d });
     sweep(leg, beakGold, [[0, 0.04, 0], [0, -0.03, 0.012], [0, -base - 0.05, 0]], [0.05, 0.034, 0.028], 7, 3);
     foot(leg, -base - 0.09, 0.95, beakGold);
@@ -240,9 +307,16 @@ function chick(o) {
       const f = i / (tuft - 1) - 0.5,
         l = 0.2 + 0.09 * (1 - Math.abs(f) * 2) + (soft ? 0.05 : 0),
         curl = f || 0.12;
-      plume(o.crest, { c: (x, y, z, q) => (q < 0.3 ? blend(tones.light, '#ffb97c', q / 0.3) : blend('#ffb97c', '#fff3c4', (q - 0.3) / 0.7)), glow: 0.2, flow: 0.06, phase: 0.1 * i }, [[f * 0.07, -0.08, 0.02 - Math.abs(f) * 0.05], [f * 0.15, l * 0.42, 0.04], [f * 0.3 + curl * 0.06, l * 0.88, 0.0], [f * 0.4 + curl * 0.34, l * 0.96, -0.08]], (q) => 0.046 * Math.sin(pi * Math.min(1, 0.05 + q * 0.95) ** 1.2) + 0.002, { steps: 8, cup: 0.35 });
+      plume(o.crest, { c: (x, y, z, q) => (q < 0.3 ? blend(tones.light, '#ffb97c', q / 0.3) : blend('#ffb97c', '#fff3c4', (q - 0.3) / 0.7)), glow: 0.2, flow: 0.06, phase: 0.1 * i }, [[f * 0.07, -0.08, 0.02 - Math.abs(f) * 0.05], [f * 0.15, l * 0.42, 0.04], [f * 0.3 + curl * 0.06, l * 0.88, 0.0], [f * 0.4 + curl * 0.34, l * 0.96, -0.08]], (q) => 0.031 * Math.sin(pi * Math.min(1, 0.05 + q * 0.95) ** 1.3) + 0.002, { steps: 13, cup: 0.35 });
     }
-  o.crest.position.set(0, 0.4, 0.02);
+  o.crest.position.set(0, 0.315, 0.0);
+  // A cap of short down lies round the root of what grows on top.
+  for (const [r, l, n, y] of [[0.05, 0.13, 7, -0.028], [0.02, 0.1, 5, -0.008]])
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * tau + r * 9,
+        [q, z] = [Math.sin(a), Math.cos(a)];
+      leaf(head, { c: [blend(tones.shade, c, 0.45), tones.light], glow: 0.16 }, [q * r, 0.315 + y, z * r], [q * (r + l), 0.285 + y - r * 0.5, z * (r + l)], 0.036, { steps: 4, shape: 0.9, face: [q * 0.4, 1, z * 0.4], bow: [0, 0.022, 0], cup: 0.3 });
+    }
   if (crests) crest(o.crest, { n: 3, tall: 0.46, tones, tips: 0.8 });
   if (plumes) o.tail.add(...train({ n: 3, long: 0.52, tones, tips: 1, sway: 0.4, wide: 0.08, low: 0.5 }).children);
   else
@@ -253,30 +327,32 @@ function chick(o) {
 }
 // A crest like a flame in a light wind: slender plumes that spread like the
 // rays of a rising sun, sweep back in one curve and curl at the ends. Long and
-// short ones take turns. In a crown the long ones carry a drop of teal.
+// short ones take turns. In a crown the long ones carry an eye of teal.
 function crest(g, { n, tall, tones, tips, crown }) {
   const mid = (n - 1) / 2;
   for (let i = 0; i < n; i++) {
     const f = (i - mid) / mid,
       short = n > 3 ? Math.abs(i - mid) % 2 : 0,
       l = tall * (1 - 0.24 * f * f) * (short ? 0.7 : 1),
-      a = f * (0.42 + 0.03 * n),
+      a = f * (0.5 + 0.03 * n),
       phase = 0.1 * i,
       flow = (q) => 0.16 * q * q,
-      reach = [0, 0.1, 0.25, 0.48, 0.84, 1.3],
-      path = [0, 0.3, 0.57, 0.79, 0.92, 0.94 - 0.14 * Math.abs(f)].map((up, k) => [
-        f * 0.05 + l * Math.sin(a) * reach[k],
-        -0.05 + l * Math.cos(a * 0.8) * up,
-        0.07 - 0.05 * Math.abs(f) + (short ? 0.03 : 0) - l * [0, 0, 0.1, 0.3, 0.6, 0.98][k] * (short ? 0.8 : 1),
+      wide = (q) => (0.02 + tall * 0.03) * (0.16 + 0.84 * Math.sin(pi * q ** 1.9)) * Math.min(1, (1 - q) * 3.4 + 0.02),
+      end = crown && !short ? 0.605 : 0.92,
+      quill = (q) => 0.0068 * Math.min(1, (q - 0.1) * 5, (end - q) * 9 + 0.03) * (1.3 - q),
+      eye = (q) => 0.68 * wide(q) * Math.sqrt(Math.max(0, Math.sin((pi * (q - 0.58)) / 0.37))),
+      // How high the roof of the feather is under the edges of what lies on it.
+      on = (w, over) => (q) => over + 0.3 * (wide(q) - w(q)),
+      reach = [0, 0.1, 0.27, 0.5, 0.8, 1.1],
+      path = [0, 0.32, 0.6, 0.81, 0.92, 0.92].map((up, k) => [
+        f * 0.018 + l * Math.sin(a) * reach[k],
+        -0.05 + l * (Math.cos(a * 0.9) * up - f * f * [0, 0, 0.01, 0.05, 0.15, 0.34][k]),
+        0.02 - 0.03 * Math.abs(f) + (short ? -0.026 : 0) - l * [0, 0.05, 0.18, 0.42, 0.76, 1.14][k],
       ]),
       face = [Math.sin(a) * 0.3, 0.3, 0.9];
-    plume(g, { c: (x, y, z, q) => (q < 0.45 ? blend(tones.shade, '#ff8d58', q / 0.45) : q < 0.8 ? blend('#ff8d58', '#ffc873', (q - 0.45) / 0.35) : blend('#ffc873', '#fff3bf', (q - 0.8) / 0.2)), glow: (q) => 0.14 + 0.5 * tips * q * q, flow, phase }, path, (q) => (0.026 + tall * 0.038) * (0.24 + 0.76 * Math.sin(pi * q ** 1.55)) * Math.min(1, (1 - q) * 3.4 + 0.02), { face, steps: 11, cup: 0.3 });
-    plume(g, { c: ['#ffcf7c', '#fffbe0'], glow: 0.55, flow, phase }, path.slice(0, 5).map(([x, y, z]) => [x + face[0] * 0.016, y + 0.005, z + 0.015]), (q) => 0.0095 * (1.12 - q), { face, steps: 7, cup: 0.5 });
-    if (crown && !short) {
-      const [p, q] = [path[3], path[5]],
-        at = (k) => p.map((v, j) => v + (q[j] - v) * k + face[j] * 0.024);
-      leaf(g, { c: ['#17a3a0', '#a9ffe6'], glow: 0.5, shine: 0.6, flow: () => 0.11, phase }, at(0.12), at(0.72), 0.026, { face, steps: 5, shape: 1.1, cup: 0.15 });
-    }
+    plume(g, { c: (x, y, z, q) => (q < 0.45 ? blend(tones.shade, '#ff8d58', q / 0.45) : q < 0.8 ? blend('#ff8d58', '#ffc873', (q - 0.45) / 0.35) : blend('#ffc873', '#fff3bf', (q - 0.8) / 0.2)), glow: (q) => 0.14 + 0.5 * tips * q * q, flow, phase }, path, wide, { face, steps: 18, cup: 0.3 });
+    plume(g, { c: (x, y, z, q) => (q < 0.34 ? blend(tones.shade, '#ffbe92', (q - 0.12) * 4.5) : blend('#ffbe92', '#fff6cc', (q - 0.34) * 1.9)), glow: 0.4, flow, phase }, path, quill, { face, steps: 10, cup: 0.5, part: [0.12, end], lift: on(quill, 0.005) });
+    if (crown && !short) plume(g, { c: (x, y, z, q) => blend('#17a3a0', '#a9ffe6', (q - 0.6) * 2.8), glow: 0.5, shine: 0.6, flow, phase }, path, eye, { face, steps: 9, cup: 0.3, part: [0.58, 0.95], lift: on(eye, 0.003) });
   }
 }
 // The train leaves the back as one stem and opens like a bouquet of long
@@ -351,10 +427,10 @@ function bird(o) {
   o.neck = neck;
   // The neck of a swan: forward out of the breast, back, and forward again
   // under the chin.
-  const curve = [[0, -0.02, 0.02], [0, 0.13 + n * 0.16, 0.105 + n * 0.05], [0, 0.17 + n * 0.45, 0.065 - n * 0.02], [0, 0.19 + n * 0.74, 0.01 - n * 0.02], [0, 0.22 + n, 0.045 + n * 0.02]],
-    r = [0.19 * w, 0.138, 0.102, 0.088, 0.09],
+  const curve = [[0, -0.02, 0.02], [0, 0.13 + n * 0.16, 0.105 + n * 0.05], [0, 0.17 + n * 0.45, 0.065 - n * 0.02], [0, 0.19 + n * 0.74, 0.01 - n * 0.02], [0, 0.22 + n, 0.03 + n * 0.02], [0, 0.31 + n, 0.012 + n * 0.02]],
+    r = [0.19 * w, 0.136, 0.098, 0.082, 0.08, 0.075],
     middle = (y) => {
-      const i = Math.max(0, Math.min(3, curve.findIndex((p) => p[1] > y) - 1));
+      const i = Math.max(0, Math.min(4, curve.findIndex((p) => p[1] > y) - 1));
       return curve[i][2] + ((curve[i + 1][2] - curve[i][2]) * (y - curve[i][1])) / (curve[i + 1][1] - curve[i][1]);
     };
   const throat = sculpt(neck, curve.slice(1).map((p, i) => [...curve[i], r[i], ...p, r[i + 1], c]), {
@@ -366,15 +442,6 @@ function bird(o) {
   head.position.set(0, 0.22 + n + 0.14, 0.09 + n * 0.02);
   head.scale.setScalar(h);
   o.face = face(head, { tones, age: 'grown', stage, blink });
-  const grown = (stage - 15) / 5;
-  for (const d of sides) {
-    // Golden feathers draw the corners of her eyes out, longer with age.
-    for (let i = 0; i < 2; i++) {
-      const l = (0.22 + 0.16 * grown) * (1 - i * 0.24),
-        y = 0.085 - i * 0.036;
-      plume(head, { c: ['#f8925e', i ? '#ffdc94' : '#fff0b4'], glow: (q) => 0.25 + 0.3 * q }, [[d * 0.184, y, 0.095], [d * 0.226, y + 0.01, 0.015], [d * (0.236 + 0.24 * l), y + 0.006 - l * (0.05 + 0.08 * i), -0.03 - l * 0.38], [d * (0.24 + 0.52 * l), y + 0.02 - l * (0.02 + 0.2 * i), -0.05 - l * 0.72]], (q) => 0.029 * Math.sin(pi * Math.min(1, 0.12 + q * 0.88) ** 0.9) + 0.001, { face: [d * 0.6, 0.25, 0.75], steps: 8, cup: 0.35 });
-    }
-  }
   // Soft breast feathers melt from the cream of the neck into the body.
   for (let row = bib; row >= 0; row--) {
     const count = 8 - (row % 2),
@@ -400,7 +467,7 @@ function bird(o) {
           z = middle(y) - 0.05,
           l = 0.44 + 0.1 * Math.sin(pi * f) + 0.03 * d,
           out = 0.022 + 0.008 * i;
-        plume(neck, { c: (p, q, r, u) => (u < 0.5 ? blend('#ff8a5c', '#ffb46e', u * 2) : blend('#ffb46e', '#fff2c0', u * 2 - 1)), glow: (q) => 0.25 + 0.4 * q, flow: (q) => 0.2 * q * q, phase: 0.12 * i + (d > 0 ? 0.05 : 0) }, [[d * out * 0.5, y, z + 0.02], [d * out, y + 0.01, z - l * 0.26], [d * (out + 0.04), y - l * 0.3, z - l * 0.56], [d * (out + 0.085), y - l * 0.52, z - l * 0.86], [d * (out + 0.14), y - l * 0.46, z - l * 1.18]], (q) => 0.042 * Math.sin(pi * Math.min(1, 0.1 + q * 0.9) ** 1.15) + 0.001, { face: [d * 0.9, 0.35, 0.2], steps: 10, cup: 0.3 });
+        plume(neck, { c: (p, q, r, u) => (u < 0.5 ? blend('#ff8a5c', '#ffb46e', u * 2) : blend('#ffb46e', '#fff2c0', u * 2 - 1)), glow: (q) => 0.25 + 0.4 * q, flow: (q) => 0.2 * q * q, phase: 0.12 * i + (d > 0 ? 0.05 : 0) }, [[d * out * 0.5, y + 0.01, z + 0.03], [d * out, y - 0.035, z - l * 0.2], [d * (out + 0.04), y - l * 0.3, z - l * 0.56], [d * (out + 0.085), y - l * 0.52, z - l * 0.86], [d * (out + 0.14), y - l * 0.46, z - l * 1.18]], (q) => 0.044 * Math.sin(pi * Math.min(1, 0.3 + q * 0.7) ** 1.15) + 0.001, { face: [d * 0.9, 0.35, 0.2], steps: 10, cup: 0.3 });
       }
   if (eyes) {
     // A fine gold torc with a teal drop, from nineteen on.
@@ -418,19 +485,24 @@ function bird(o) {
     diamond(gem, { c: gold, shine: 1 }, 0, 0, 0, 0.046, 0.07, 0.022);
     diamond(gem, { c: ['#1fa59b', '#c5fff0'], glow: 0.5, shine: 1 }, 0, 0, 0.014, 0.031, 0.049, 0.02);
   }
-  o.crest.position.set(0, 0.25, 0.02);
+  o.crest.position.set(0, 0.2, -0.03);
   crest(o.crest, { n: crests, tall, tones, tips: tips || 0.35, crown });
-  // Short down at the root of the crest.
-  for (const [x, l] of [[-0.085, 0.09], [-0.03, 0.13], [0.03, 0.13], [0.085, 0.09]]) leaf(o.crest, { c: [c, tones.light], glow: 0.15 }, [x * 0.7, -0.05, 0.085 - Math.abs(x) * 0.3], [x * 1.25, l, -0.01], 0.032, { steps: 4, shape: 0.8, bow: [0, 0.01, 0.03], cup: 0.35 });
-  if (crown)
-    for (let i = 0; i < 5; i++) {
-      // Regal: a low diadem of flame-shaped gold in front of the crest.
-      const f = i / 2 - 1,
-        q = group(o.crest, f * 0.125, -0.03 - 0.045 * f * f, 0.115 - 0.09 * f * f);
-      q.rotation.set(-0.3, f * 0.7, -f * 0.32);
-      leaf(q, { c: gold, glow: 0.3, shine: 1 }, [0, -0.02, 0], [0, 0.125 - 0.035 * Math.abs(f), -0.01], 0.03, { steps: 4, shape: 0.7 });
-      oval(q, { c: i % 2 ? '#58dcc6' : '#ffb347', glow: 0.55, shine: 1 }, 0, 0.03, 0.014, 0.014, 0.019, 0.011, 8);
+  if (crown) {
+    // Regal: a low diadem, a fine band with five small flames of gold.
+    const band = (a) => 0.15 + 0.022 * Math.cos(a * 2);
+    const lie = (a, y) => {
+      const { point } = o.face.find([Math.sin(a), y, Math.cos(a) - 0.06], [-Math.sin(a), 0, -Math.cos(a)]);
+      return [point[0] + Math.sin(a) * 0.003, y, point[2] + Math.cos(a) * 0.003];
+    };
+    sweep(head, { c: gold, glow: 0.3, shine: 1 }, Array.from({ length: 9 }, (_, i) => lie(i * 0.3 - 1.2, band(i * 0.3 - 1.2))), [0.001, 0.0036, 0.0048, 0.0054, 0.0062, 0.0054, 0.0048, 0.0036, 0.001], 6, 2);
+    for (let i = -2; i <= 2; i++) {
+      const a = i * 0.36,
+        q = group(head, ...lie(a, band(a)));
+      q.rotation.set(-0.5, a, -i * 0.12, 'YXZ');
+      leaf(q, { c: gold, glow: 0.3, shine: 1 }, [0, -0.004, 0], [0, 0.082 - 0.014 * Math.abs(i), -0.004], 0.017, { steps: 4, shape: 0.6 });
+      oval(q, { c: i % 2 ? '#58dcc6' : '#ffb347', glow: 0.55, shine: 1 }, 0, 0.016, 0.006, 0.0085, 0.012, 0.007, 8);
     }
+  }
   // Wings: long flight feathers along the hand and the arm, and shorter rows
   // over their roots on both faces, because in flight she shows her back. Folded,
   // they all lie on each other, so every feather then gets a layer of its own.
@@ -529,7 +601,7 @@ export function createPhoenix(parent, stage) {
     o.tail = group(body, 0, 0, 0, true);
     if (isChick) chick(o);
     else bird(o);
-    if (stage >= 16) for (const [x, y, z, s] of [[-0.62, 0.75, 0.1, 0.13], [0.6, 0.42, 0.2, 0.1]]) spark(o.head, x, y, z, s, '#fff0b0');
+    if (stage >= 16) for (const [x, y, z, s] of [[-0.44, 0.53, 0.07, 0.092], [0.42, 0.3, 0.14, 0.07]]) spark(o.head, x, y, z, s, '#fff0b0');
   }
   batch(root, 'actor');
   rig(root, [root], 4);
@@ -611,8 +683,12 @@ export function createPhoenix(parent, stage) {
         neck.rotation.z = sleep * -0.42;
         neck.rotation.y = act.look * 0.35 + sleep * 0.5 - (1 - sleep) * total * mix(0.25, 0.08, walk);
       }
-      const facing = isChick ? 0.1 : -total * mix(0.45, 0.2, walk);
-      head.rotation.set((isChick ? -0.2 : mix(-0.24, mix(0.06, -0.7, level), now.air)) + 0.04 * Math.sin(t * 1.3) + sleep * (neck ? 0.16 : 0.3) + act.nod * (neck ? 0.7 : 1) + sip * 0.3, facing * (1 - sleep) + 0.1 * Math.sin(t * 0.63) * (1 - walk) + act.look * 0.65, 0.06 * Math.sin(t * 0.9) + act.tilt - (isChick ? 0.05 * step : 0) + sleep * (neck ? -0.2 : 0.12));
+      const facing = isChick ? 0.1 : -total * mix(0.45, 0.2, walk),
+        nod = (isChick ? -0.2 : mix(-0.24, mix(0.06, -0.7, level), now.air)) + 0.04 * Math.sin(t * 1.3) + sleep * (neck ? 0.16 : 0.3) + act.nod * (neck ? 0.7 : 1) + sip * 0.3,
+        // The viewer looks down at her. Thrown back too far, her face would be
+        // behind her chin, so the rest of the way up is her neck's alone.
+        over = Math.max(0, -0.28 - nod - pitch - act.lean - (neck?.rotation.x ?? 0));
+      head.rotation.set(nod + over - 0.22 * Math.tanh(over / 0.22), facing * (1 - sleep) + 0.1 * Math.sin(t * 0.63) * (1 - walk) + act.look * 0.65, 0.06 * Math.sin(t * 0.9) + act.tilt - (isChick ? 0.05 * step : 0) + sleep * (neck ? -0.2 : 0.12));
       tuft.rotation.set(0.05 * breath - 0.12 * act.shine - now.air * mix(0.1, 0.42, level) - 0.2 * lift - 0.75 * sleep, 0, 0.04 * Math.sin(t * 1.9) + 0.05 * step);
       tuft.scale.set((1 + 0.12 * act.shine) * mix(1, 0.6, level), 1 + 0.12 * act.shine, 1);
       // The fan leans back a little, and on her other side it rolls over, so that
@@ -630,7 +706,7 @@ export function createPhoenix(parent, stage) {
       for (const { leg, d } of legs) {
         leg.rotation.x = (d * step * (isChick ? 0.75 : 0.55) * (1 - now.air) + now.air * (mix(0.78, 1.42, level) + d * 0.08 + 0.05 * push) + 0.35 * lift) * (1 - sit) - 1.25 * sit;
         leg.position.y = (isChick ? b + 0.11 : b + 0.05) + crouch * 0.72;
-        leg.scale.y = 1 - 0.45 * sit;
+        leg.scale.y = 1 - (isChick ? 0.7 : 0.45) * sit;
       }
       const wave = Math.sin(t * (isChick ? (lift ? 24 : 17) : 12)),
         power = Math.max(lift, act.flutter, isChick ? bounce * 0.7 : 0);
@@ -681,7 +757,7 @@ export function createPhoenix(parent, stage) {
       tail.localToWorld(spots[2].set(...o.end));
       return spots;
     };
-  const mouth = (out) => (isEgg ? body.localToWorld(out.set(0, 0.8, 0.5)) : head.localToWorld(out.set(0, isChick ? -0.1 : -0.05, isChick ? 0.46 : 0.35)));
+  const mouth = (out) => (isEgg ? body.localToWorld(out.set(0, 0.8, 0.5)) : head.localToWorld(out.set(...o.face.tip)));
   return {
     root,
     update,
@@ -698,7 +774,7 @@ export function createPhoenix(parent, stage) {
     height: o.height * size,
     long: 0,
     reach: isEgg ? 0.7 : clamp((o.height * size) / 4.4, 0.6, 1),
-    crown: isEgg ? [0, 1.02, 0, 0.42] : isChick ? [0, 0.05, -0.02, 0.37] : [0, 0.07, -0.035, 0.225],
+    crown: o.face?.ball ?? [0, 1.02, 0, 0.42],
     // How she jumps: a short fluttering hop, with her wings doing the work.
     leap: isEgg ? { seconds: 0.731, height: 0.5 } : isChick ? { seconds: 0.86, height: stage > 12 ? 1.15 : 0.7, flutter: true } : { seconds: 1.05, height: 1.5, flutter: true },
   };

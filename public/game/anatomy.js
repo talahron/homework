@@ -75,7 +75,7 @@ export function skin(mesh) {
 }
 // Where an eye sits on the skin, and place(u, v, lift): a point of it, measured
 // from there. `u` runs to the outer corner, which lies a little higher.
-function socketOf(find, d, { x, y, turn, tilt = 0 }) {
+export function socketOf(find, d, { x, y, turn, tilt = 0 }) {
   const seat = find([d * x, y, 1.4], [0, 0, -1]).point,
     right = vec(Math.cos(turn), 0, -d * Math.sin(turn)),
     out = vec(d * Math.sin(turn), 0, Math.cos(turn)),
@@ -89,16 +89,18 @@ function socketOf(find, d, { x, y, turn, tilt = 0 }) {
     };
   return { seat, place };
 }
-// An almond eye painted onto the skin. `d` is the side, `iris` the size of the
-// coloured ring, `tilt` how far the outer corner lifts.
-export function almond(head, find, blink, d, { x, y, w, h, turn, iris: k, tilt, pupil, white, ring, honey, dark, lash, under, brow, rise, line, star }) {
-  // ---- Eye: every layer is a thin sheet following the skin.
-  const { seat, place } = socketOf(find, d, { x, y, turn, tilt }),
-    socket = group(head, ...seat, true);
-  blink.push(socket);
-  const top = (u) => h * Math.max(0, 1 - Math.abs(u / w) ** 2.3) ** 0.62,
-    low = (u) => -h * 0.72 * Math.max(0, 1 - Math.abs(u / w) ** 2.1) ** 0.8;
-  const sheet = (c, cx, cy, rx, ry, lift, glow, steps = 22) => {
+// A shape from a list of points and triangles, shaded softly.
+export function form3(g, points, index, c) {
+  const geo = new T.BufferGeometry();
+  geo.setAttribute('position', new T.Float32BufferAttribute(points, 3));
+  geo.setIndex(index);
+  geo.computeVertexNormals();
+  return solid(g, geo, c);
+}
+// What an eye is painted with: thin sheets that follow the skin and end at the
+// lids. `low` and `top` say where those are for every place along the eye.
+export const foils = (socket, place, { w, low, top }, d) =>
+  function sheet(c, cx, cy, rx, ry, lift, glow, steps = 22) {
     const pos = [],
       index = [];
     pos.push(...place(cx, cy, lift));
@@ -125,6 +127,16 @@ export function almond(head, find, blink, d, { x, y, w, h, turn, iris: k, tilt, 
     geo.computeVertexNormals();
     solid(socket, geo, { c, glow });
   };
+// An almond eye painted onto the skin. `d` is the side, `iris` the size of the
+// coloured ring, `tilt` how far the outer corner lifts.
+export function almond(head, find, blink, d, { x, y, w, h, turn, iris: k, tilt, pupil, white, ring, honey, dark, lash, under, brow, rise, line, star }) {
+  // ---- Eye: every layer is a thin sheet following the skin.
+  const { seat, place } = socketOf(find, d, { x, y, turn, tilt }),
+    socket = group(head, ...seat, true);
+  blink.push(socket);
+  const top = (u) => h * Math.max(0, 1 - Math.abs(u / w) ** 2.3) ** 0.62,
+    low = (u) => -h * 0.72 * Math.max(0, 1 - Math.abs(u / w) ** 2.1) ** 0.8;
+  const sheet = foils(socket, place, { w, low, top }, d);
   const iris = w * k,
     look = -w * 0.06;
   sheet((px, py) => blend(white[0], white[1], clamp(py / h, 0, 1)), 0, 0, w * 1.3, h * 1.6, 0.005, 0.8);
@@ -190,9 +202,13 @@ export const gape = (line) =>
     return [...half.slice(1).map(([x, y, z]) => [-x, y, z]).reverse(), ...half];
   });
 // A long soft plume: a ribbon that follows a curve, with a raised quill and
-// a width of its own at every step. Seen from both sides.
-export function plume(g, c, points, width, { face = [0, 0, 1], steps = 14, cup = 0.16, single = false } = {}) {
-  const path = new T.CatmullRomCurve3(points.map((q) => vec(...q))).getPoints(steps),
+// a width of its own at every step. Seen from both sides. What lies on a plume,
+// its quill or an eye, takes the same curve, but only a `part` of it, and lies
+// `lift` above it.
+export function plume(g, c, points, width, { face = [0, 0, 1], steps = 14, cup = 0.16, single = false, part = [0, 1], lift = () => 0 } = {}) {
+  const curve = new T.CatmullRomCurve3(points.map((q) => vec(...q))),
+    far = Array.from({ length: steps + 1 }, (_, i) => part[0] + ((part[1] - part[0]) * i) / steps),
+    path = far.map((q) => curve.getPoint(q)),
     count = (steps + 1) * 3,
     faces = single ? 1 : 2,
     pos = new Float32Array(count * 3 * faces),
@@ -205,9 +221,10 @@ export function plume(g, c, points, width, { face = [0, 0, 1], steps = 14, cup =
     t.subVectors(path[Math.min(steps, i + 1)], path[Math.max(0, i - 1)]).normalize();
     s.crossVectors(t, f).normalize();
     n.crossVectors(s, t);
-    const w = width(i / steps);
+    const w = width(far[i]),
+      up = lift(far[i]);
     for (let k = 0; k < 3; k++) {
-      const rib = k === 1 ? cup * w : 0;
+      const rib = up + (k === 1 ? cup * w : 0);
       for (let back = 0; back < faces; back++) {
         const at = (back * count + i * 3 + k) * 3;
         pos[at] = path[i].x + s.x * (k - 1) * w + n.x * rib;
@@ -225,7 +242,7 @@ export function plume(g, c, points, width, { face = [0, 0, 1], steps = 14, cup =
   geo.setAttribute('position', new T.BufferAttribute(pos, 3));
   geo.setIndex(index);
   geo.computeVertexNormals();
-  geo.userData.along = Array.from({ length: count * faces }, (_, i) => Math.floor((i % count) / 3) / steps);
+  geo.userData.along = Array.from({ length: count * faces }, (_, i) => far[Math.floor((i % count) / 3)]);
   return solid(g, geo, c);
 }
 // One broad feather with a rounded end, painted point by point: deep where the

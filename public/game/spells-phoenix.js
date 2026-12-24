@@ -46,7 +46,8 @@ export const scores = {
             nod: 0.1 * arc(s, 0, 0.35) - 0.34 * up - 0.22 * call + 0.95 * bend,
             lean: -0.09 * up + 0.24 * bend,
             tilt: 0.16 * Math.sin((s - 0.95) * 4.2) * up + 0.12 * bend,
-            look: 0.12 * Math.sin((s - 0.95) * 2.4) * up,
+            // Half in profile, so that her beak is seen to open.
+            look: (0.12 * Math.sin((s - 0.95) * 2.4) - 0.55) * up,
             spread: 0.3 * up + 0.1 * call + 0.34 * bend,
             shine: up,
             lift: 0.05 * up,
@@ -260,7 +261,8 @@ export const scores = {
             bend = arc(s, 8.5, 9.7);
           return {
             nod: 0.1 * arc(s, 0, 0.4) - 0.24 * ready - 0.24 * call - 0.12 * full + 0.7 * bend,
-            look: 0.2 * Math.sin(s * 1.7) * ready * (1 - full) + 0.35 * full * Math.sin((s - 5.8) * 1.6),
+            // Half in profile while she sings alone, and to the viewer with the chord.
+            look: (0.16 * Math.sin(s * 1.7) - 0.5) * ready * (1 - full) + 0.35 * full * Math.sin((s - 5.8) * 1.6),
             tilt: 0.13 * Math.sin(s * 2.3) * ready,
             roll: 0.045 * Math.sin(s * 2.3) * ready,
             spread: 0.16 * ready + 0.22 * call + 0.75 * full,
@@ -354,7 +356,7 @@ export const scores = {
           return {
             spread: span(s, 0.15, 0.7, 1.2, 1.6) + 0.35 * span(s, 1.6, 2.0, 3.0, 3.6) + 0.7 * span(s, 8.3, 8.6, 9.1, 9.7),
             both: 0.45 * span(s, 0.2, 0.75, 1.1, 1.5),
-            nod: -0.3 * span(s, 0.2, 0.7, 1.1, 1.5) - 0.24 * robe + 0.4 * arc(s, 8.5, 9.6),
+            nod: -0.3 * span(s, 0.2, 0.7, 1.1, 1.5) - 0.04 * robe + 0.4 * arc(s, 8.5, 9.6),
             look: robe * 0.55 * Math.sin((s - 3.7) * 3.6),
             tilt: 0.1 * robe,
             squash: 0.1 * arc(s, 5.05, 5.4) + 0.08 * arc(s, 8.35, 8.7),
@@ -558,7 +560,7 @@ export const scores = {
             shake = span(s, 8.4, 8.55, 8.95, 9.2);
           return {
             look: 0.55 * span(s, 0.1, 0.4, 0.75, 1.0) + 0.1 * Math.sin(s * 34) * shake,
-            nod: -0.18 * span(s, 0.1, 0.4, 0.7, 0.95) - 0.2 * hold + 0.5 * span(s, 9.1, 9.35, 9.5, 9.9),
+            nod: -0.18 * span(s, 0.1, 0.4, 0.7, 0.95) + 0.06 * hold + 0.5 * span(s, 9.1, 9.35, 9.5, 9.9),
             tilt: 0.12 * span(s, 0.2, 0.5, 0.7, 1.0) + 0.16 * Math.sin(s * 34 + 1) * shake,
             lean: -0.3 * climb * air + 0.14 * span(s, 9.1, 9.35, 9.5, 9.9),
             roll: 0.55 * bank * air,
@@ -765,7 +767,7 @@ export const scores = {
             proud = span(s, 10.55, 10.95, 11.5, 11.9),
             bows = span(s, 11.7, 12.05, 12.3, 12.8);
           return {
-            nod: -0.4 * span(s, 0.15, 0.55, 1.0, 1.35) + 0.12 * up - 0.25 * proud + 0.55 * bows,
+            nod: -0.4 * span(s, 0.15, 0.55, 1.0, 1.35) + 0.12 * up - 0.1 * proud + 0.55 * bows,
             look: 0.35 * span(s, 0.15, 0.5, 0.9, 1.2),
             lean: -0.82 * climb * up,
             roll: 0.4 * bank * up,
@@ -905,8 +907,10 @@ export const scores = {
             asleep = hidden(s),
             bows = span(s, 18.0, 18.45, 18.9, 19.5);
           return {
-            nod: -0.3 * span(s, 0.15, 0.5, 0.9, 1.3) + 0.85 * asleep - 0.26 * regal(s) + 0.1 * up - 0.28 * proud(s) + 0.5 * bows,
-            look: 0.3 * Math.sin((s - 0.2) * 3.2) * span(s, 0.15, 0.4, 0.9, 1.2),
+            // The viewer is as high as she is. So she looks down on her world, first
+            // to one side and then to the other.
+            nod: -0.3 * span(s, 0.15, 0.5, 0.9, 1.3) + 0.85 * asleep + 0.1 * regal(s) + 0.1 * up - 0.16 * proud(s) + 0.5 * bows,
+            look: 0.3 * Math.sin((s - 0.2) * 3.2) * span(s, 0.15, 0.4, 0.9, 1.2) + 0.62 * (span(s, 5.6, 6.7, 7.7, 9.0) - span(s, 7.7, 9.0, 9.5, 10.1)),
             tilt: 0.07 * Math.sin((s - 5) * 1.6) * regal(s),
             lean: -0.7 * climb * up - 0.08 * regal(s),
             roll: 0.4 * bank * up,
