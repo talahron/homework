@@ -106,7 +106,7 @@ test('the game page asks for exactly the modules that the game imports, all at o
   };
   const found = follow('public/game/main.js');
   assert.deepEqual(asks, [['public/game/blower.js', true]]);
-  assert.deepEqual([...follow(later)].filter((path) => !found.has(path)).sort(), ['public/game/bubbles.js', 'public/game/soap.js', 'public/game/voice-rules.js', 'public/game/voice.js']);
+  assert.deepEqual([...follow(later)].filter((path) => !found.has(path)).sort(), ['public/game/beckon.js', 'public/game/bubbles.js', 'public/game/soap.js', 'public/game/voice-rules.js', 'public/game/voice.js']);
   const html = readFileSync('public/game/index.html', 'utf8'),
     ahead = [...html.matchAll(/<link rel="modulepreload" href="([^"]+)"/g)].map(([, href]) => new URL(href, 'file:///x/public/game/').pathname.replace('/x/', ''));
   assert.equal(new Set(ahead).size, ahead.length, 'a module is listed twice');

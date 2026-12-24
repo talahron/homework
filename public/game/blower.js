@@ -263,6 +263,8 @@ export function attendant(stage) {
     leave: () => lively?.leave(),
     sunset: () => lively?.sunset(),
     view: (aspect) => lively?.view(aspect),
+    // When the camera has its place for this picture.
+    frame: (dt) => lively?.frame(dt),
     // While she speaks or listens a stray touch changes nothing.
     get busy() {
       return !!lively?.busy;

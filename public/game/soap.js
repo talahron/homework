@@ -90,7 +90,7 @@ const fragmentShader = `
 uniform sampler2D map;
 uniform vec3 dusk, warm, cool, halo;
 uniform vec4 wob, loud, later, number;
-uniform float time, seed, fine, gone, power, shine, moment, voice, day;
+uniform float time, seed, fine, gone, power, shine, shade, moment, voice, day;
 varying vec2 vP;
 varying vec4 vCut, vPull;
 varying vec3 vUp, vSource;
@@ -160,7 +160,8 @@ void main() {
   // The light around it.
   float beyond = max(0.0, far - 0.94) / 0.68;
   float soft = (1.0 - beyond) * (1.0 - beyond) * smoothstep(1.0, 0.9, beyond);
-  vec4 all = vec4(halo * shine * soft * soft * (far > 0.94 ? 1.0 : smoothstep(0.35, 0.94, far)) * (1.0 - gone), 0.0);
+  soft *= soft * (far > 0.94 ? 1.0 : smoothstep(0.35, 0.94, far)) * (1.0 - gone);
+  vec4 all = vec4(halo * shine, 0.42 * shade) * soft;
   if (d > 0.0) {
     float root = sqrt(d);
     vec3 p0 = vec3(p, (root - b) / a), p1 = vec3(p, (-root - b) / a);
@@ -179,16 +180,20 @@ void main() {
       if (abs(cell.x) < 0.38 && abs(cell.y) < 0.5) {
         float ink = texture2D(map, vec2((number.x + 0.5 + cell.x * 1.23) / 6.0, 0.5 - cell.y)).r;
         ink -= number.w * (0.5 + 0.5 * streams(vec3(at * 2.0, 1.0)));
-        float body = smoothstep(0.78, 0.84, ink), glowing = smoothstep(0.15, 0.78, ink), core = smoothstep(0.80, 1.0, ink);
+        float heart = step(4.5, number.x), rim = 0.78 - 0.13 * heart;
+        float body = smoothstep(rim, rim + 0.06, ink), glowing = smoothstep(0.15, rim, ink), core = smoothstep(0.80, 1.0, ink);
         vec3 tint = mix(warm, cool, smoothstep(-0.55, 0.55, at.y + 0.3 * streams(vec3(at, 0.4))));
         vec3 pearl = mix(0.42 + 0.55 * tint, vec3(1.0), 0.35 + 0.65 * core);
-        // A number is of pearl. The heart is of light, and clearer within.
-        float full = number.x > 4.5 ? mix(1.0, 0.5 + 0.25 * at.y + 0.3 * voice, core) : 1.0;
+        // A number is of pearl. The heart is a rose light with a white rim.
+        float flesh = heart * smoothstep(0.80, 0.90, ink), full = mix(1.0, 0.8 + 0.25 * voice, flesh);
+        pearl = mix(pearl, mix(vec3(0.99, 0.36, 0.60), vec3(1.0, 0.66, 0.80), smoothstep(-0.4, 0.4, at.y) + 0.3 * voice), flesh);
         vec4 sign = vec4(pearl * body * full * 0.92 + halo * glowing * glowing * 0.7 * (1.0 - body), body * full * 0.86 + 0.13 * glowing * (1.0 - body)) * number.y;
         back = sign + back * (1.0 - sign.a);
       }
     }
     vec4 film = front + back * (1.0 - front.a);
+    // Where it is a sign it has to be seen before anything: deeper colours in it.
+    film += vec4(mix(vec3(0.72, 0.33, 0.66), vec3(0.33, 0.42, 0.86), smoothstep(-0.7, 0.6, dot(u0, vUp))), 1.0) * 0.36 * shade * (1.0 - film.a);
     // The clear line at the very edge of a bubble.
     float line = smoothstep(0.945, 0.992, round) * open0;
     film.rgb += line * 0.34 * mix(warm, cool, 0.5 + 0.5 * dot(u0, vUp));
@@ -216,6 +221,7 @@ const moods = {
 //   number  [which, how clear, how big, how far it has melted]
 //   gone    0 to 1, dissolving from the top
 //   power, shine          how visible it is, and the light around it
+//   shade   0 to 1, how much it stands out from a bright picture
 export function soap(parent, seed = 1) {
   const u = {
       map: { value: numbers() },
@@ -236,6 +242,7 @@ export function soap(parent, seed = 1) {
       gone: { value: 0 },
       power: { value: 1 },
       shine: { value: 0.35 },
+      shade: { value: 0 },
       day: { value: 1 },
       moment: { value: 0 },
       voice: { value: 0 },

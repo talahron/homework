@@ -10,7 +10,9 @@ import { chromium } from 'playwright-core';
 import { signature } from '../../public/game/gestures.js';
 import { freePoint } from '../../public/game/gift-rules.js';
 import { origin } from '../../public/game/route.js';
+import { silence } from '../voice-sample.mjs';
 import { all, household, island, vantage } from './household.mjs';
+import { frames } from './sparing.mjs';
 
 const out = resolve(process.argv[2] || 'review');
 mkdirSync(out, { recursive: true });
@@ -321,12 +323,19 @@ async function visit() {
 // Every button on every small screen: inside it, big enough, named and apart.
 async function screens() {
   const home = await household({ beginner: all(20), advanced: all(20) }),
+    // Her sister's bubble waits all the time, and shows her the way to it.
+    way = await home.enter('advanced').then(() => home.voice('advanced', 'POST', 'a1b2c3d4-0000-4000-8000-000000000001', silence(5))),
     page = await home.play(browser, 'beginner', { view: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }),
     sizes = [[320, 568], [360, 740], [390, 844], [430, 932], [568, 320], [740, 360], [844, 390], [700, 600], [768, 1024], [1280, 720]];
+  assert.equal(way.status, 200);
+  await page.waitForFunction(() => parseInt(document.querySelector('canvas').dataset.sign) < 60);
+  let led = 0;
   const look = async (name, hint = '') => {
     for (const [width, height] of sizes) {
       await page.setViewportSize({ width, height });
       await page.waitForTimeout(120);
+      // The game has seen the new size, and has told where the bubble is now.
+      await frames(page, 3);
       const faults = await page.evaluate((hint) => {
         document.getElementById('hint').textContent = hint;
         const wrong = [],
@@ -353,8 +362,14 @@ async function screens() {
             if (over && (!round || gap < (r.width + s.width) / 2)) wrong.push(b.id + ' covers ' + q.id);
           }
         }
-        return { wrong, seen: seen.map(([b]) => b.id) };
+        // The bubble that shows the way is no button. It lies on none of them.
+        const sign = (document.querySelector('canvas').dataset.sign || '').split(',').filter(Boolean).map(Number),
+          [x, y, r] = sign;
+        if (sign.length && (x - r < 0 || y - r < 0 || x + r > innerWidth || y + r > innerHeight)) wrong.push('the bubble leaves the screen at ' + sign);
+        if (sign.length) for (const [b, s] of seen) if (Math.hypot(Math.max(s.left - x, 0, x - s.right), Math.max(s.top - y, 0, y - s.bottom)) < r) wrong.push('the bubble covers ' + b.id + ' at ' + sign);
+        return { wrong, led: sign.length, seen: seen.map(([b]) => b.id) };
       }, hint);
+      led += !!faults.led;
       assert.deepEqual(faults.wrong, [], name + ' at ' + width + '×' + height + ' ' + faults.seen);
       if (process.env.PHOTOS) await page.photo(`${out}/screen-${name}-${width}x${height}.png`);
       look.most = Math.max(look.most ?? 0, faults.seen.length);
@@ -379,6 +394,7 @@ async function screens() {
   await page.until('bridge', 'open');
   await look('open bridge');
   assert(look.most >= 11);
+  assert(led >= 30, 'the bubble was to be seen only ' + led + ' times');
   assert.deepEqual(page.wrong, []);
   await page.close();
   home.close();

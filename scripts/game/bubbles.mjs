@@ -101,7 +101,30 @@ async function family(stages, options) {
     }
     // What the page tells her.
     const told = (text) => page.waitForFunction((text) => document.getElementById('toast').textContent === text, text);
-    return Object.assign(page, { near, speak, told, sister, until: patient, voices: () => page.asked.filter((r) => r.includes('/voice')).map((r) => r.replace(/\?.*/, '').replace('/api/game/', '')) });
+    // Her sister's bubble greets her in the middle of the picture. Then it waits
+    // at the rim, on the side where her station is, and nothing is said.
+    async function greeted(side) {
+      const silent = async () => assert.doesNotMatch((await page.state()).toast, /בועה/);
+      await page.waitForFunction(() => Math.abs(parseInt(document.querySelector('canvas').dataset.sign) - innerWidth / 2) < 4);
+      await silent();
+      await page.waitForFunction((side) => side * (parseInt(document.querySelector('canvas').dataset.sign) - innerWidth / 2) > innerWidth / 2 - 60, side);
+      await patient('letter', 'wait');
+      await silent();
+    }
+    // A finger on it there: only a way to go. Nothing is asked for and nothing
+    // is heard before she wants it.
+    async function follow() {
+      const before = page.voices(),
+        [x, y] = (await page.state()).sign.split(',').map(Number);
+      await page.touchscreen.tap(x, y);
+      await patient('item', 'blower');
+      await page.waitForTimeout(1200);
+      const then = await page.state();
+      assert.deepEqual([then.letter, then.activity, then.area, then.floor, then.sign], ['wait', '', name, '0', ''], 'it is in its own place');
+      assert.deepEqual(page.voices(), before);
+      return then;
+    }
+    return Object.assign(page, { near, speak, told, greeted, follow, sister, until: patient, voices: () => page.asked.filter((r) => r.includes('/voice')).map((r) => r.replace(/\?.*/, '').replace('/api/game/', '')) });
   }
   // What only a parent does on purpose, and what belongs to it.
   async function grown(act) {
@@ -122,12 +145,24 @@ async function family(stages, options) {
   return { home, rows, girl, grown, end };
 }
 
+// How large her own bubble is, from picture to picture, until it waits over
+// there.
+const watch = (page) =>
+  page.evaluate(() => {
+    const { dataset } = document.querySelector('canvas');
+    window.sizes = [];
+    (function look() {
+      if (dataset.bubble) window.sizes.push([dataset.bubble, +dataset.swell, performance.now()]);
+      if (dataset.bubble !== 'there') requestAnimationFrame(look);
+    })();
+  });
+
 // From one sister to the other and back again. The one who gets it was not
 // there, and the one who sent it is gone when it is heard.
 async function there() {
   const { home, rows, girl, end } = await family({ advanced: all(20), beginner: all(12) }),
     shaked = await girl('advanced'),
-    parts = (page) => page.evaluate(() => performance.getEntriesByType('resource').map((r) => r.name.split('/').pop()).filter((n) => /^(bubbles|soap|voice|voice-rules)\.js$/.test(n)).sort());
+    parts = (page) => page.evaluate(() => performance.getEntriesByType('resource').map((r) => r.name.split('/').pop()).filter((n) => /^(beckon|bubbles|soap|voice|voice-rules)\.js$/.test(n)).sort());
   // Nothing about voices is loaded before somebody comes near.
   assert.deepEqual(await parts(shaked), []);
   await shaked.near();
@@ -135,6 +170,7 @@ async function there() {
   await shaked.waitForFunction(() => performance.getEntriesByType('resource').some((r) => r.name.endsWith('/bubbles.js')));
   assert.deepEqual(await microphones(shaked), [], 'and nobody listens yet');
   const hers = home.visit('advanced');
+  await watch(shaked);
   await shaked.keyboard.press('KeyE');
   await shaked.until('bubble', 'speak');
   // Whoever taps twice does not end it, and there is only this one button.
@@ -162,6 +198,17 @@ async function there() {
   await shaked.photo(out + '/bubbles-fly.png');
   await shaked.until('bubble', 'there');
   await shaked.told('הבועה מחכה ליובל');
+  // She sees it grow as long as she speaks. With the last second it has the size
+  // that it keeps on its way.
+  const sizes = await shaked.evaluate(() => window.sizes),
+    grew = sizes.filter(([is]) => is === 'speak'),
+    size = (s) => grew.find(([, , t]) => t >= grew[0][2] + s * 1000)?.[1],
+    seconds = [0.5, 1.5, 2.5, 3.5, 4.5].map(size);
+  assert(seconds[0] < 0.66, 'small at first: ' + seconds);
+  for (let i = 1; i < 5; i++) assert(seconds[i] > seconds[i - 1] + 0.06, 'larger with every second: ' + seconds);
+  assert(grew.at(-1)[1] > 1.12, 'and as large as it gets with the last one: ' + grew.at(-1)[1]);
+  const kept = sizes.filter(([is], i) => ['close', 'send'].includes(is) || (is === 'fly' && sizes.slice(0, i).filter(([was]) => was === 'fly').length < 20)).map(([, r]) => r);
+  assert(kept.length > 5 && Math.min(...kept) > 1.12 && Math.max(...kept) < 1.24, 'then it keeps its size: ' + [Math.min(...kept), Math.max(...kept)]);
   await shaked.waitForFunction(() => document.getElementById('action').dataset.current === 'wait');
   const at = await shaked.state();
   assert.deepEqual([at.label, at.item, at.area], ['מחכה ליובל', 'blower', 'advanced']);
@@ -176,8 +223,8 @@ async function there() {
   const yuval = await girl('beginner', { hasTouch: true }),
     time = home.visit('beginner');
   assert.deepEqual(yuval.voices(), []);
-  await yuval.until('letter', 'wait');
-  await yuval.told('מחכה לך בועה משקד, ליד הגשר');
+  await yuval.greeted(-1);
+  await yuval.photo(out + '/bubbles-sign.png');
   // An ordinary look at the world tells that it waits, and nothing more.
   const look = await yuval.evaluate(async () => {
     const r = await fetch('/api/world?game=1', { headers: { Authorization: 'Bearer ' + new URLSearchParams(location.hash.slice(1)).get('key') } });
@@ -185,15 +232,17 @@ async function there() {
   });
   assert.deepEqual(JSON.parse(look).voice, { waiting: row.id, sent: null });
   assert(look.length < 2500 && !/audio|webm|Opus/i.test(look), look.length + ' characters');
-  // A finger on the bubble, seen from afar: that is only a way to go.
+  const there = await yuval.follow();
+  assert.deepEqual([there.label, there.icon], ['להקשיב', 'listen']);
+  // Over the whole island it stands above her station, and is the same.
+  await yuval.walk(origin.beginner + 4, 0);
   await yuval.click('#camera');
   await yuval.waitForTimeout(1500);
   await yuval.photo(out + '/bubbles-far.png');
-  await yuval.touchscreen.tap(41, 392);
+  await yuval.touchscreen.tap(...(await yuval.state()).sign.split(',').slice(0, 2).map(Number));
   await yuval.until('item', 'blower');
   await yuval.waitForTimeout(1200);
-  assert.deepEqual([(await yuval.state()).label, (await yuval.state()).icon], ['להקשיב', 'listen']);
-  assert.deepEqual([(await yuval.state()).activity, yuval.voices()], ['', []]);
+  assert.deepEqual([(await yuval.state()).label, (await yuval.state()).activity, yuval.voices()], ['להקשיב', '', []]);
   await yuval.click('#camera');
   await yuval.near();
   await yuval.waitForTimeout(1500);
@@ -234,9 +283,11 @@ async function together() {
   await Promise.all(
     [a, b].map(async (page) => {
       await page.ask();
+      // Here she stands before her station, and sees it arrive there.
       await page.until('letter', 'come');
-      await page.told('הגיעה בועה מ' + page.sister + '! היא מחכה לך ליד הגשר');
+      assert.equal((await page.state()).sign, '');
       await page.until('letter', 'wait');
+      assert.doesNotMatch((await page.state()).toast, /לך/);
       assert.deepEqual(page.voices(), ['POST voice']);
     }),
   );
@@ -252,6 +303,87 @@ async function together() {
   assert.equal((await a.state()).letter, 'wait');
   await end();
   console.log('Both at the same time, arriving while the other one plays, passed');
+}
+
+// It comes while she is somewhere else. There is no hurry, no word, and one
+// touch is enough to go there.
+async function called() {
+  const { home, rows, girl, end } = await family({ advanced: all(20), beginner: all(20) }),
+    letter = (from, n) => home.voice(from, 'POST', 'a1b2c3d4-0000-4000-8000-00000000000' + n, silence(5)),
+    [a, b] = await Promise.all([girl('advanced', { hasTouch: true }), girl('beginner', { hasTouch: true, reducedMotion: 'reduce' })]);
+  async function shaked() {
+    const goTo = async (id) => {
+      const land = island('advanced', all(20)),
+        at = vantage('advanced', land, land.spots.find((q) => q.id === id));
+      await a.walk(origin.advanced + at.x, undefined, 0.14);
+      await a.walk(origin.advanced + at.x, at.z, 0.14);
+      await a.until('item', id);
+    };
+    // On the swing nothing disturbs her. It comes when she gets off.
+    await goTo('swing');
+    await a.keyboard.press('KeyE');
+    await a.until('activity', 'swing');
+    assert.equal((await letter('beginner', 1)).status, 200);
+    await a.ask();
+    await a.waitForTimeout(1500);
+    const busy = await a.state();
+    assert.deepEqual([busy.activity, busy.letter, busy.sign], ['swing', '', '']);
+    await a.keyboard.press('KeyE');
+    await a.greeted(1);
+    // While she is in the middle of something it does not lead her away.
+    await a.keyboard.press('KeyE');
+    await a.until('activity', 'swing');
+    await a.until('sign', '');
+    await a.keyboard.press('KeyE');
+    await a.until('activity', '');
+    // From upstairs she goes down, and out of the door.
+    await a.walk(origin.advanced - 10.4, -3, 0.3);
+    await a.keyboard.press('KeyQ');
+    await a.until('floor', '1');
+    await a.waitForFunction(() => parseInt(document.querySelector('canvas').dataset.sign) > innerWidth - 60);
+    await a.photo(out + '/bubbles-upstairs.png');
+    await a.follow();
+    // A present stays in her hands.
+    await goTo('rose');
+    await a.keyboard.press('KeyE');
+    await a.until('holding', 'advanced.rose');
+    const held = home.gifts();
+    await a.walk(origin.advanced - 2, 0);
+    await a.follow();
+    assert.deepEqual([(await a.state()).holding, home.gifts()], ['advanced.rose', held]);
+  }
+  async function yuval() {
+    // On her sister's island. Without motion it is in the middle, and then it is
+    // at the rim, and never anywhere between.
+    await b.keyboard.press('KeyT');
+    await b.until('bridge', 'open');
+    await b.walk(undefined, 0, 0.3);
+    await b.keyboard.down('ArrowLeft');
+    await b.waitForSelector('canvas[data-area=advanced]');
+    await b.waitForFunction(() => +document.querySelector('canvas').dataset.x < 6);
+    await b.keyboard.up('ArrowLeft');
+    await b.waitForTimeout(1500);
+    await b.evaluate(() => {
+      const { dataset } = document.querySelector('canvas');
+      window.ways = [];
+      (function look() {
+        if (dataset.sign) window.ways.push(parseInt(dataset.sign));
+        if (dataset.area === 'advanced') requestAnimationFrame(look);
+      })();
+    });
+    assert.equal((await letter('advanced', 2)).status, 200);
+    await b.ask();
+    await b.greeted(1);
+    assert.deepEqual((await b.evaluate(() => window.ways)).filter((x) => Math.abs(x - 195) > 3 && x < 330), []);
+    await b.photo(out + '/bubbles-visit.png');
+    // Home again, over the bridge.
+    const then = await b.follow();
+    assert.deepEqual([then.label, then.bridge], ['להקשיב', 'open']);
+  }
+  await Promise.all([shaked(), yuval()]);
+  assert.equal(rows().length, 2);
+  await end();
+  console.log('On the swing, upstairs, with a present and on her sister’s island, passed');
 }
 
 // No microphone, no permission, and a question that takes long.
@@ -775,7 +907,7 @@ async function preview() {
   console.log('The preview with both worlds, on a wide and on a small screen, passed');
 }
 
-const scenarios = { there, together, denied, interrupted, lost, broken, tabs, evening, unlock, presents, preview },
+const scenarios = { there, together, called, denied, interrupted, lost, broken, tabs, evening, unlock, presents, preview },
   chosen = (process.env.SCENES?.split(',') ?? Object.keys(scenarios)).map((name) => [name, scenarios[name]]);
 let failed = 0;
 // Three at a time: a voice takes its five seconds however busy a computer is,

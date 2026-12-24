@@ -811,6 +811,9 @@ export function createGame(sendGift, picture = (name) => './faces/' + name + '.s
       stand();
       return;
     }
+    // Her sister's bubble shows her the way, and a touch on it is enough.
+    const { sign } = station.state;
+    if (sign && Math.hypot(sign.x - x, sign.y - y) < Math.max(26, sign.r * 1.2)) return toStation();
     let picked = null,
       best = Infinity;
     for (const s of gifts.held || gifts.pending ? [] : meeting.here ? [...land.spots, meeting] : land.spots) {
@@ -889,6 +892,34 @@ export function createGame(sendGift, picture = (name) => './faces/' + name + '.s
       else if (!onBridge(p)) aim({ x: land.x + clamp(point.x - land.x, -21, 21), z: point.z });
     }
   }
+  // What the buttons leave free of the picture, in pixels: from both sides, from
+  // above and from below. It changes only when the screen is turned.
+  const free = {};
+  function room() {
+    if (free.width === innerWidth && free.height === innerHeight) return free;
+    const box = (id) => $(id).getBoundingClientRect(),
+      stick = box('joystick'),
+      b = stick.height / 2.25,
+      ground = innerHeight - stick.bottom;
+    return Object.assign(free, {
+      width: innerWidth,
+      height: innerHeight,
+      side: Math.max(stick.left, innerWidth - box('actions').right) + 16,
+      above: box('audio').bottom + 12,
+      // Above the stick there may be one more button, and above the others the
+      // things to choose from.
+      below: ground + (innerWidth > 520 ? 3.5 * b + 20 : 5.2 * b + 24),
+    });
+  }
+  // To the bubble that waits for her, from wherever she is.
+  function toStation() {
+    const { x, blower } = islands[data.player],
+      [dx, dz] = footing(blower.spot, pet.long, false);
+    stand();
+    if (p.floor) goFloor(0);
+    fly = false;
+    aim({ x: x + blower.spot.x + dx, z: blower.spot.z + dz });
+  }
   // The bubble blower, and what it may ask of the game (bubbles.js).
   const station = attendant({
     renderer,
@@ -910,6 +941,8 @@ export function createGame(sendGift, picture = (name) => './faces/' + name + '.s
     // Quiet moments have come, after the first pictures.
     settled: () => shown > 45,
     idle: () => !target && !fly && !activities.current(t),
+    free: () => awake() && !activities.current(t) && !skyView,
+    room,
     // The width of one point of the picture.
     pixel: () => distance / canvas.width,
     tall: () => (pet.egg ? 0 : pet.height),
@@ -1298,9 +1331,11 @@ export function createGame(sendGift, picture = (name) => './faces/' + name + '.s
     offer(giftButton ? [] : list, chosen);
     show('gardenAction', giftButton?.garden);
     if (giftButton?.garden) button('gardenAction', near.id.startsWith('border') ? 'music' : icon, actionLabel);
-    const { mine = '', hers = '' } = station.state;
+    const { mine = '', size, hers = '', sign } = station.state;
     tell('bubble', mine);
+    tell('swell', mine && size.toFixed(2));
     tell('letter', hers);
+    tell('sign', sign ? [sign.x, sign.y, sign.r].map(Math.round).join() : '');
     if (giftButton) button('action', giftButton.icon, giftButton.label);
     else button('action', live ? (active === 'raft' ? 'splash' : 'exit') : icon || 'jump', live ? endLabel : actionLabel);
     tell('holding', gifts.held?.id || '');
@@ -1311,6 +1346,7 @@ export function createGame(sendGift, picture = (name) => './faces/' + name + '.s
     tell('floor', p.floor);
     tell('load', load ?? '');
     syncCamera(1 - Math.exp(-dt * 5.37));
+    station.frame(dt);
   }
   function frame(now) {
     requestAnimationFrame(frame);
