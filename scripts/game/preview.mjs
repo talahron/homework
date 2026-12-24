@@ -14,21 +14,26 @@ const js = await build({
   write: false,
   legalComments: 'none',
   // faces.mjs writes files only when it is run by itself.
-  define: { 'import.meta.main': 'false', 'import.meta.url': '""' },
+  define: { 'import.meta.main': 'false', 'import.meta.url': 'location.href' },
   plugins: [{
     // `worlds.js?v=5` and `worlds.js` are one file, and it is needed once.
     name: 'one copy',
     setup: ({ onResolve }) => onResolve({ filter: /\?v=\d+$/ }, ({ path, resolveDir }) => ({ path: resolve(resolveDir, path.replace(/\?.*/, '')) })),
   }, {
-    // The menu of the wand fetches its style sheet, and there is nothing to
-    // fetch from here.
-    name: 'style sheet inside',
-    setup: ({ onLoad }) => onLoad({ filter: /game\/fan\.js$/ }, ({ path }) => {
-      const text = readFileSync(path, 'utf8'),
-        link = "Object.assign(document.createElement('link'), { rel: 'stylesheet', href: new URL('fan.css', import.meta.url).href })";
-      if (!text.includes(link)) throw Error('fan.js fetches its style sheet in another way');
-      return { contents: text.replace(link, () => "Object.assign(document.createElement('style'), { textContent: " + JSON.stringify(read('../../public/game/fan.css')) + ' })') };
-    }),
+    // The menu of the wand fetches its style sheet and a companion her voice.
+    // Here there is nothing to fetch from, so both are inside.
+    name: 'all in one file',
+    setup({ onLoad }) {
+      const change = (name, part, into) =>
+        onLoad({ filter: RegExp('game/' + name + '\\.js$') }, ({ path }) => {
+          const text = readFileSync(path, 'utf8');
+          if (!part.test(text)) throw Error(name + '.js does this in another way now');
+          return { contents: text.replace(part, into) };
+        });
+      change('fan', /Object\.assign\(document\.createElement\('link'\), \{[^}]*fan\.css[^}]*\}\)/, () => "Object.assign(document.createElement('style'), { textContent: " + JSON.stringify(read('../../public/game/fan.css')) + ' })');
+      change('voices', /(?<=^export const files = ).*(?=;$)/m, (list) =>
+        list.replace(/'([\w-]+)\.(\w+)'/g, (_, name, kind) => "'data:audio/" + ({ m4a: 'mp4', mp3: 'mpeg' }[kind] ?? kind) + ';base64,' + readFileSync(new URL('../../public/game/' + name + '.' + kind, root), 'base64') + "'"));
+    },
   }],
 });
 const html = read('../../public/game/index.html')

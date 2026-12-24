@@ -514,12 +514,15 @@ function tone(seconds, rate = 8000) {
 }
 async function sounds() {
   const { girl, end } = await family({ advanced: all(24), beginner: all(24) }),
-    text = readFileSync(new URL('../../public/game/voices.js', import.meta.url), 'utf8').replace('dragon: null', "dragon: 'voice-dragon.wav'").replace('phoenix: null', "phoenix: 'voice-phoenix.wav'"),
+    text = readFileSync(new URL('../../public/game/voices.js', import.meta.url), 'utf8'),
+    list = /(?<=^export const files = ).*(?=;$)/m,
+    // The voices that this page has, whatever is installed in the repository.
+    shelf = (page, names) => page.route('**/game/voices.js', (route) => route.fulfill({ contentType: 'text/javascript; charset=utf-8', body: text.replace(list, JSON.stringify(names)) })),
     fetched = [];
-  assert(text.includes('voice-dragon.wav') && text.includes('voice-phoenix.wav'));
+  assert.match(text, list);
   const page = await girl('advanced', {
     init: async (page) => {
-      await page.route('**/game/voices.js', (route) => route.fulfill({ contentType: 'text/javascript; charset=utf-8', body: text }));
+      await shelf(page, { dragon: 'voice-dragon.wav', phoenix: 'voice-phoenix.wav' });
       await page.route('**/game/voice-*.wav', (route) => {
         const name = route.request().url().split('/').pop();
         fetched.push(name);
@@ -562,17 +565,32 @@ async function sounds() {
   await page.click('#audio');
   await page.waitForFunction((n) => window.sounds.tones > n + 1, tones);
   await page.until('activity', '');
-  // The other family has the silent voices of the repository.
-  const sister = await girl('beginner');
+  // Where none has been brought there is nothing to ask for. One that takes too
+  // long is not waited for, and does not burst into the middle of a show.
+  let arrive;
+  const late = new Promise((done) => (arrive = done)),
+    sister = await girl('beginner', {
+      init: async (page) => {
+        await shelf(page, { rabbit: 'voice-rabbit.wav' });
+        await page.route('**/game/voice-*.wav', async (route) => {
+          await late;
+          await route.fulfill({ contentType: 'audio/wav', body: tone(0.9) });
+        });
+      },
+    });
   await sister.step('ArrowRight');
   await sister.cast(21);
   await sister.until('activity', '');
   await sister.lead('rabbit');
   await sister.cast(22);
+  arrive();
   await sister.until('activity', '');
   assert.equal((await sister.sounds()).files, 0);
+  await sister.cast(22);
+  await sister.until('activity', '');
+  assert.equal((await sister.sounds()).files, 1);
   await end();
-  console.log('A voice that arrived, one that is missing, sound on and off, passed');
+  console.log('A voice that arrived, one that is missing, one that is late, sound on and off, passed');
 }
 
 // The menu or a book that cannot be fetched, and a connection that is gone

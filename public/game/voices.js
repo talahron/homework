@@ -1,7 +1,8 @@
 // The voices of the four companions, and the music of their shows.
 //
 // The four sounds are chosen and brought by the owner of the game. To install
-// one, put the short file into this folder and write its name here, for example
+// one, put the short file (.m4a or .mp3, 0.5 to 6 seconds, at most 100 KB) into
+// this folder and write its name here, for example
 //   dragon: 'voice-dragon.m4a',
 // Nothing else has to be changed: her mouth follows how loud the file is, and
 // her performance takes as long as the file does. Until then, and wherever a
@@ -66,11 +67,12 @@ export function singer(note, shelf = files) {
     },
     // Her voice as it is now: { seconds, level(t) }, with or without a sound.
     voice: (kind) => known.get(kind) ?? words(silent[kind]),
-    // Lets it be heard. `loud` is below 1 for an echo.
-    sing(kind, loud = 1) {
+    // Lets it be heard. `loud` is below 1 for an echo. Whoever performs with one
+    // voice (`as`) is not interrupted by a file that has arrived since.
+    sing(kind, loud = 1, as = known.get(kind)) {
       const room = note.studio(),
         { buffer } = known.get(kind) ?? {};
-      if (!room || !buffer) return false;
+      if (!room || !buffer || as !== known.get(kind)) return false;
       const source = room.context.createBufferSource(),
         gain = room.context.createGain();
       source.buffer = buffer;

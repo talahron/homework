@@ -3,7 +3,7 @@
 // progress is made up.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
 import './canvas-stub.mjs';
 import * as T from './public/game/three.js';
 import { abilities } from './public/abilities.js';
@@ -371,8 +371,13 @@ test('the light of the world comes back after every show that changed it', () =>
 
 test('without the sound files the four voices are silent performances, and nothing is asked for', async () => {
   assert.deepEqual(Object.keys(files).sort(), ['cat', 'dragon', 'phoenix', 'rabbit']);
-  // A name in the list is a file in the game's folder: never an address.
-  for (const [kind, file] of Object.entries(files)) if (file !== null) assert(readdirSync('public/game').includes(file), kind + ': ' + file);
+  // A name in the list is a short file in the game's folder: never an address.
+  for (const [kind, file] of Object.entries(files))
+    if (file !== null) {
+      assert.match(file, /^voice-[a-z0-9-]+\.(m4a|mp3|ogg|wav)$/, kind);
+      assert(readdirSync('public/game').includes(file), kind + ': ' + file + ' is not in public/game');
+      assert(statSync('public/game/' + file).size <= 100 * 1024, file + ' is larger than 100 KB');
+    }
   asked = 0;
   const mute = singer({ studio: () => null }, { dragon: null, phoenix: null, cat: null, rabbit: null });
   for (const kind of Object.keys(files)) {

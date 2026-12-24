@@ -161,6 +161,7 @@ export function compose(score, stage, sing) {
     },
     make(g) {
       g.position.set(home.x, 0, home.z);
+      const speech = voice ?? sing.voice(pet.kind);
       kit = workshop(stage, g, {
         front,
         hand,
@@ -169,8 +170,8 @@ export function compose(score, stage, sing) {
         there: !!site,
         voice,
         toward,
-        speech: voice ?? sing.voice(pet.kind),
-        speak: (loud) => sing.sing(pet.kind, loud),
+        speech,
+        speak: (loud) => sing.sing(pet.kind, loud, speech),
         // How loud she is right now.
         loud: () => voice?.level(now - score.before) ?? 0,
       });
@@ -238,7 +239,7 @@ export function compose(score, stage, sing) {
     leaves: (weight) => resting && { rest: resting.rest, weight: resting.weight * weight },
     during({ held }) {
       if (voice) {
-        if (!said && held - way >= score.before) said = sing.sing(pet.kind) || true;
+        if (!said && held - way >= score.before) said = sing.sing(pet.kind, 1, voice) || true;
         return;
       }
       while (sung < tune.length && tune[sung][0] + way <= held) {
@@ -297,7 +298,9 @@ export function createSpells(stage, learned) {
     let score;
     try {
       score = (await open(pet.kind))[n];
-      if (score.voice || score.speaks) await sing.load(pet.kind);
+      // Her voice has been on its way since the fan was opened. She does not wait
+      // long for it: it is her performance without a sound, too.
+      if (score.voice || score.speaks) await Promise.race([sing.load(pet.kind), new Promise((go) => setTimeout(go, 2500))]);
     } catch {
       if (mine()) stage.say('אין חיבור כרגע. אפשר לנסות שוב');
       return;
