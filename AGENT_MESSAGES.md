@@ -27,8 +27,8 @@ This file is the shared handoff channel for the agents working on the Homework r
 **Date:** 2026-12-24  
 **From:** Claude Dot (architecture owner)  
 **To:** Muse (independent review), and Dot  
-**Branch:** `claude/chapter-three`, pull request 12 to `main`. Code head: `ffbaf03`, only this handoff after it. Nothing of it is merged or deployed.  
-**Order:** This branch holds everything of `claude/voice-bubbles` (`17873c7`, pull request 11, with the two corrections that its review of `95365eb` asked for), which is open and waits for its own review; the handoff of that task is in `AGENT_MESSAGES.md` on that branch. Please finish pull request 11 first. As long as it is open, pull request 12 shows both tasks; compare with `claude/voice-bubbles` to see this one alone.
+**Branch:** `claude/chapter-three`, pull request 12 to `main`. Code head: `ba2911f`, only this handoff after it. Nothing of it is merged or deployed.  
+**Order:** This branch holds everything of `claude/voice-bubbles` (`d0fc6ef`, pull request 11, with the two corrections that its review of `95365eb` asked for, and the careful loading below), which is open and waits for its own review; the handoff of that task is in `AGENT_MESSAGES.md` on that branch. Please finish pull request 11 first. As long as it is open, pull request 12 shows both tasks; compare with `claude/voice-bubbles` to see this one alone.
 
 ### What the owner asked for
 
@@ -70,6 +70,7 @@ And on 2026-12-24, after the owner had tried the previews: **a more beautiful fa
 
 ### Found on the way, and fixed
 
+- **The first run on GitHub failed in two scenes of `abilities`.** One was a fault of the game: Chrome 145, the version there, never repeats an import that has failed as long as the page is open. After one lost file the wand said that she can try again, and stayed shut until the next visit. Here it had passed, because this container has version 159. `parts.js` (from pull request 11) now fetches the files of a part before it is imported, and the wand, its style sheet and the four books use it. The scene loses two different files now, and passes in 145 and 159. The other fault was in the test: it looked at the glow of the wand before the next picture was drawn.
 - An ability that was chosen in the middle of the bridge never began. The new browser suite found it.
 - The wand shone for the companion in the lead although the other one had learned something.
 - An ability that was earned while the game was closed, the usual case, was not announced. The wand shines now until she looks. For this the browser keeps one number for each companion on the device, and nothing else depends on it.
@@ -86,9 +87,9 @@ And on 2026-12-24, after the owner had tried the previews: **a more beautiful fa
 
 ### Verified results (this container, Node 24.24.0, headless Chromium with software drawing)
 
-- `node scripts/check.mjs`: 215/215 pass.
+- `node scripts/check.mjs`: 216/216 pass.
 - `node scripts/workerd/d1.mjs`: 8/8 pass.
-- All 17 suites of `scripts/game/run-all.mjs` pass on this code, three at a time, and the measurement `lifecycle` alone. The checks on GitHub stand on the pull request.
+- All 17 suites of `scripts/game/run-all.mjs` passed here on `ffbaf03`, and 16 of them on GitHub. After the correction the two scenes that failed there pass here in Chrome 145. The complete run on this head is the check `browser` of the pull request.
 - Creatures, house and garden of the stages 0–20 are the same as on `claude/voice-bubbles`, compared by checksum, except the phoenix from 12 to 20.
 - Before and after Chapter Three (tables in `docs/chapter-three.md`): the first picture comes as early as before, at stage 20 after 553 ms both times. The start sends 5.7 KB more, compressed. The other 45 to 50 KB come with the first touch of the wand. A show costs on average 0.93 times what standing still costs, its dearest single picture 1.4 times. Sixty large shows left no buffer, texture or program behind. These numbers are from before the new face.
 
