@@ -84,3 +84,10 @@ export function nudge(t) {
     beat = (from) => (q > from && q < from + 0.55 ? Math.sin((Math.PI * (q - from)) / 0.55) ** 2 : 0);
   return beat(0) + 0.7 * beat(0.6);
 }
+
+// A finger lands where she saw the bubble, and that is a moment ago. While the
+// camera still moves it is somewhere else by then, most of all where pictures
+// come slowly. So a touch counts wherever the bubble was in the last half
+// second of the game. Once it has gone, nothing of it can be touched.
+export const recall = (places, place, t) => (place ? [...places.filter((q) => t - q.t < 0.5), { ...place, t }] : []);
+export const touched = (places, x, y) => places.some((q) => Math.hypot(q.x - x, q.y - y) < Math.max(26, q.r * 1.2));

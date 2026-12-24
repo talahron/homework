@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import './canvas-stub.mjs';
 import * as T from './public/game/three.js';
-import { beckon, greeted, greeting, nudge } from './public/game/beckon.js';
+import { beckon, greeted, greeting, nudge, recall, touched } from './public/game/beckon.js';
 import { attendant, hoop, through } from './public/game/blower.js';
 import { buildBridge } from './public/game/bridge.js';
 import { course, swell } from './public/game/bubbles.js';
@@ -261,6 +261,26 @@ test('a bubble greets her in the middle of the picture and goes to wait, without
   const calls = Array.from({ length: 72 }, (_, i) => nudge(i / 10));
   assert(Math.min(...calls) === 0 && Math.max(...calls) > 0.9 && Math.max(...calls) <= 1);
   assert(calls.filter((n) => !n).length > 40);
+});
+
+test('a touch counts where she saw the bubble a moment ago, however slowly the pictures come', () => {
+  // The camera goes up to the next floor, and the bubble with it, at the rim.
+  for (const dt of [1 / 60, 1 / 20]) {
+    const shown = [];
+    let places = [];
+    for (let t = 0; t < 2; t += dt) {
+      const place = { x: 335, y: 405 - 125 * Math.exp(-6 * t), r: 27 };
+      shown.push({ ...place, t });
+      places = recall(places, place, t);
+      for (const { x, y, t: then } of shown) if (t - then < 0.45) assert(touched(places, x + 9, y - 9), dt + ' ' + t + ' ' + then);
+      assert(!touched(places, 335 - 60, place.y) && !touched(places, 335, 405 + 40), 'beside it is beside it');
+      assert(places.length < 0.5 / dt + 2);
+    }
+    assert(!touched(places, 335, shown[0].y), 'that was too long ago');
+    // It is not shown any more, so nothing of it can be touched.
+    places = recall(places, null, 2);
+    assert(!shown.some(({ x, y }) => touched(places, x, y)));
+  }
 });
 
 test('the station says what can be done there, and an old answer changes nothing', async () => {

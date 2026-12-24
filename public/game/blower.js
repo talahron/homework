@@ -265,6 +265,8 @@ export function attendant(stage) {
     view: (aspect) => lively?.view(aspect),
     // When the camera has its place for this picture.
     frame: (dt) => lively?.frame(dt),
+    // Whether a touch there is one on the bubble that shows her the way.
+    touched: (x, y) => !!lively?.touched(x, y),
     // While she speaks or listens a stray touch changes nothing.
     get busy() {
       return !!lively?.busy;

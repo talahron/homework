@@ -113,10 +113,9 @@ async function family(stages, options) {
     }
     // A finger on it there: only a way to go. Nothing is asked for and nothing
     // is heard before she wants it.
-    async function follow() {
-      const before = page.voices(),
-        [x, y] = (await page.state()).sign.split(',').map(Number);
-      await page.touchscreen.tap(x, y);
+    async function follow(touch = tap) {
+      const before = page.voices();
+      await touch();
       await patient('item', 'blower');
       await page.waitForTimeout(1200);
       const then = await page.state();
@@ -124,7 +123,35 @@ async function family(stages, options) {
       assert.deepEqual(page.voices(), before);
       return then;
     }
-    return Object.assign(page, { near, speak, told, greeted, follow, sister, until: patient, voices: () => page.asked.filter((r) => r.includes('/voice')).map((r) => r.replace(/\?.*/, '').replace('/api/game/', '')) });
+    async function tap() {
+      const [x, y] = (await page.state()).sign.split(',').map(Number);
+      await page.touchscreen.tap(x, y);
+    }
+    // The camera moves, and her finger lands where the bubble was a few
+    // pictures ago. It is so far from there by now that this would not be a
+    // touch on it.
+    const late = () =>
+      page.evaluate(
+        () =>
+          new Promise((done) => {
+            const canvas = document.querySelector('canvas');
+            let shown = [],
+              t = 0,
+              last = performance.now();
+            (function look() {
+              const now = performance.now();
+              t += Math.min(0.05, (now - last) / 1000);
+              last = now;
+              const [x, y, r] = canvas.dataset.sign.split(',').map(Number);
+              shown = [...shown.filter((q) => t - q.t < 0.35), { x, y, t }];
+              const [then] = shown;
+              if (!(Math.hypot(then.x - x, then.y - y) > r * 1.2 + 4)) return requestAnimationFrame(look);
+              for (const type of ['pointerdown', 'pointerup']) canvas.dispatchEvent(new PointerEvent(type, { pointerId: 1, isPrimary: true, bubbles: true, clientX: then.x, clientY: then.y }));
+              done();
+            })();
+          }),
+      );
+    return Object.assign(page, { near, speak, told, greeted, follow, late, sister, until: patient, voices: () => page.asked.filter((r) => r.includes('/voice')).map((r) => r.replace(/\?.*/, '').replace('/api/game/', '')) });
   }
   // What only a parent does on purpose, and what belongs to it.
   async function grown(act) {
@@ -342,7 +369,8 @@ async function called() {
     await a.until('floor', '1');
     await a.waitForFunction(() => parseInt(document.querySelector('canvas').dataset.sign) > innerWidth - 60);
     await a.photo(out + '/bubbles-upstairs.png');
-    await a.follow();
+    await a.keyboard.press('KeyQ');
+    await a.follow(a.late);
     // A present stays in her hands.
     await goTo('rose');
     await a.keyboard.press('KeyE');
