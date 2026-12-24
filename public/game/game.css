@@ -602,6 +602,11 @@ svg.icon {
     right: 10%;
     bottom: calc(var(--pad) + var(--b) * 2.25 + 12px);
   }
+  /* Beside the wand, which stands above the stick. */
+  #wand:not([hidden]) ~ #hint {
+    left: calc(max(var(--pad), env(safe-area-inset-left)) + var(--b) * 1.24 + 9px);
+    right: var(--pad);
+  }
   #sun {
     top: calc(max(var(--pad), env(safe-area-inset-top)) + var(--b) + 5px);
     width: calc(var(--b) * 3.9);

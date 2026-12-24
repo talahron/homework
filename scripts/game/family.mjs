@@ -320,7 +320,8 @@ async function visit() {
 
 // Every button on every small screen: inside it, big enough, named and apart.
 async function screens() {
-  const home = await household({ beginner: all(20), advanced: all(20) }),
+  // One stage further the wand stands there too.
+  const home = await household({ beginner: all(21), advanced: all(20) }),
     page = await home.play(browser, 'beginner', { view: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }),
     sizes = [[320, 568], [360, 740], [390, 844], [430, 932], [568, 320], [740, 360], [844, 390], [700, 600], [768, 1024], [1280, 720]];
   const look = async (name, hint = '') => {
@@ -356,6 +357,7 @@ async function screens() {
         return { wrong, seen: seen.map(([b]) => b.id) };
       }, hint);
       assert.deepEqual(faults.wrong, [], name + ' at ' + width + '×' + height + ' ' + faults.seen);
+      assert(faults.seen.includes('wand'), 'the wand is there to be looked at');
       if (process.env.PHOTOS) await page.photo(`${out}/screen-${name}-${width}x${height}.png`);
       look.most = Math.max(look.most ?? 0, faults.seen.length);
     }
@@ -378,7 +380,7 @@ async function screens() {
   await page.keyboard.press('KeyT');
   await page.until('bridge', 'open');
   await look('open bridge');
-  assert(look.most >= 11);
+  assert(look.most >= 12);
   assert.deepEqual(page.wrong, []);
   await page.close();
   home.close();
