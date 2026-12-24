@@ -1,5 +1,5 @@
 import * as T from './three.js';
-import { beckon, greeted, greeting, nudge } from './beckon.js';
+import { beckon, greeted, greeting, nudge, recall, touched } from './beckon.js';
 import { filmMap, hoop, through } from './blower.js';
 import { children, other } from './catalog.js';
 import { spray, wake } from './effects.js';
@@ -129,10 +129,11 @@ export function createBubbles(stage) {
     path = null,
     popped = -9,
     shone = -9,
-    // When her sister's bubble began to greet her, and where on the picture it
-    // is as long as it shows her the way.
+    // When her sister's bubble began to greet her, where on the picture it is
+    // as long as it shows her the way, and where it was a moment ago.
     hailed = null,
     sign = null,
+    places = [],
     hush = 1,
     song = [],
     words = null,
@@ -639,7 +640,12 @@ export function createBubbles(stage) {
       }
     },
     view,
-    frame: lead,
+    frame(dt) {
+      lead(dt);
+      places = recall(places, sign, t);
+    },
+    // Whether a touch there is one on the bubble that shows her the way.
+    touched: (x, y) => touched(places, x, y),
     // What her button at the station says while something is on its way.
     offer() {
       if (letter) return letter.busy || letter.kept || letter.next < Infinity ? ['wait', 'רגע'] : ['bubble', 'לנסות שוב'];

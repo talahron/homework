@@ -93,9 +93,10 @@ in, and that changes on the way. There is no physics engine, no picture file and
 inside, greets her in the middle of the picture, above her companion, for three seconds. Then it floats to the rim, on
 the side where her station is, and waits there. Now and then it nudges in that direction, and small bubbles run ahead of
 it. A touch on it is enough: her companion goes to the station, from anywhere, also down the stairs or home over the
-bridge. Nothing is heard and nothing is asked for before she presses the button there. As soon as the station is in the
-picture, the bubble settles in its own place above it. Over the whole island, seen from afar, it stands above the station
-like a pin in a map.
+bridge. While the camera moves, a touch also counts where the bubble was in the last half second: her finger lands where
+she saw it, and on a slow phone it is somewhere else by then. Nothing is heard and nothing is asked for before she presses
+the button there. As soon as the station is in the picture, the bubble settles in its own place above it. Over the whole
+island, seen from afar, it stands above the station like a pin in a map.
 
 - A bubble that was there before her greets her when she enters. One that arrives while she plays comes in from the side
   of the station with four soft notes. If she can see the station, she sees it arrive there instead.

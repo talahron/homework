@@ -812,8 +812,7 @@ export function createGame(sendGift, picture = (name) => './faces/' + name + '.s
       return;
     }
     // Her sister's bubble shows her the way, and a touch on it is enough.
-    const { sign } = station.state;
-    if (sign && Math.hypot(sign.x - x, sign.y - y) < Math.max(26, sign.r * 1.2)) return toStation();
+    if (station.touched(x, y)) return toStation();
     let picked = null,
       best = Infinity;
     for (const s of gifts.held || gifts.pending ? [] : meeting.here ? [...land.spots, meeting] : land.spots) {
