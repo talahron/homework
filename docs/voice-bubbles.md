@@ -62,11 +62,43 @@ answers it, so the look every twenty seconds never opens a recording. The page d
 | `POST` | sends the recording in the body. 200 and `{ voice }`, also when the same key comes again. 409 `waiting`: the last one is still unheard, and nothing was saved |
 | `GET` | the recording, for the girl it was sent to. 404 `gone` for everybody else and when it was heard |
 | `DELETE` | she has heard it to the end. It deletes exactly this one, never a newer one, and is answered the same again |
+| `DELETE …&unplayable=<SHA-256>` | no browser can play it, see below. Only the recording with exactly this print goes. 409 `kept`: something else is kept here than what has arrived, and it stays |
 
 `POST` and `GET` need a running visit (403 `asleep`) and the stations (403 `locked`). `DELETE` also works after sunset,
-so that a voice heard in the last second does not come back. Before anything is saved, the Worker reads the file
-itself: WebM with exactly one Opus track, not longer than six seconds by the sum of its packets, and not more than
-48 KB. The type that the request names has to fit too, but it is not believed. The table refuses a larger row as well.
+so that a voice heard in the last second does not come back.
+
+## What is a recording (`voice-sound.mjs`)
+
+What is accepted takes the only place that waits for her. So before anything is saved, the Worker reads the file the
+way a player does, and refuses with 400 `invalid`:
+
+- **The file.** WebM, at most 48 KB, one segment, one track. No element reaches over the end of the one that holds it,
+  and only the segment and its clusters may be without a size, as a recorder writes them. The type that the request
+  names has to fit too, but it is not believed. The table refuses a larger row as well.
+- **The clock.** Where every cluster and block begins, in the unit that the file names (`TimestampScale`, and the scale
+  of the track). The clock never runs backwards or ahead of its own sound, and at the end it shows at most six seconds.
+  So do the packets, and a length that the file claims has to agree. Five seconds that play for eighty are refused.
+- **The head of the sound.** `OpusHead` with its 19 bytes, one or two channels in the plain order, the same number as
+  in the track, and no more to skip than a real encoder does.
+- **Every packet**, by the rules of RFC 6716, 3.4: the number and the sizes of its frames fit into it. At least one
+  second of sound in all.
+
+What is kept is then written anew (`asVoice()`): a plain head and the packets one after the other. Nothing else of the
+file that came is left, not even the name of the program that made it. 21,000 damaged copies of real recordings were
+shown to the Worker and to Chromium: the browser played every one that the Worker had accepted.
+
+## A bubble that nobody can play
+
+If a browser finds no sound in a bubble, it is fetched once more, because it may have been damaged on its way. If that
+does not help either, `release()` in `voice.js` lets it go, but only if both of these are true:
+
+1. This browser plays another recording, a moment of silence that `voice.js` brings along. If it does not, the device
+   is at fault: "המכשיר הזה לא מצליח להשמיע בועות. הבועה תחכה לך", and the bubble stays.
+2. The Worker finds that exactly what it keeps has arrived, byte for byte. If not, the way was at fault, and it stays.
+
+She is told that this one is spoiled and that she can ask her sister for another one, and the place is free again. A
+bubble that was interrupted, that could not be fetched or for which the sound of the phone did not start is never
+deleted by this.
 
 `INSERT … ON CONFLICT DO NOTHING` and the receipt are one batch, so two requests at the same moment, from a second
 tab or a retry, leave one bubble.

@@ -82,6 +82,7 @@ app.mjs  HTTP: auth, validation, routing, responses (nosniff, no-store)
   ├ game-gifts.mjs    gift writes (rules in public/game/gift-rules.js)
   ├ game-time.mjs     earned game time: visits, bonus, what is left (docs/game-time.md)
   ├ game-voice.mjs    voice bubbles: one recording at most waits for each child (docs/voice-bubbles.md)
+  ├ voice-sound.mjs   reads a recording as a player does, and writes down what is kept of it
   └ english-progress.mjs, curriculum.mjs, reading.mjs, vocabulary.mjs   content and SRS
 
 D1: ledgers (world_approvals, world_set_approvals, parent_commands) ─triggers─▶ counters

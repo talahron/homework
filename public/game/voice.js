@@ -1,4 +1,4 @@
-import { bitrate, kind, spoken } from './voice-rules.js';
+import { bitrate, kind, longest, spoken } from './voice-rules.js';
 
 // The real voice of a child: taking it, sending it and hearing it. Nothing here
 // runs by itself. The microphone is opened for one recording and closed with
@@ -164,6 +164,41 @@ export const send = (id, sound) => ask('POST', id, { body: sound });
 // She has heard it to the end, and it is deleted.
 export const forget = (id) => ask('DELETE', id);
 
+// A moment of silence in the same kind of file as every bubble: whoever can
+// play this one can play a bubble.
+const silence = () =>
+  Uint8Array.from(
+    atob('GkXfo49CgoR3ZWJtQoeBBEKFgQIYU4BnAf////////8VSalmhyrXsYMPQkAWVK5rta6z14EBc8WBAYOBAoaGQV9PUFVTY6KTT3B1c0hlYWQBAQAAgLsAAAAAAOGJtYRHO4AAn4EBH0O2da3ngQCjjIEAAID7A//+//7//qOMgQA8gPsD//7//v/+o4yBAHiA+wP//v/+//4='),
+    (c) => c.charCodeAt(0),
+  ).buffer;
+// The sound in a file, or null when this browser finds none in it. Any other
+// trouble, like a page that is just being left, says nothing about the file.
+async function understood(context, file) {
+  try {
+    const buffer = await context.decodeAudioData(file);
+    return buffer.duration > 0.1 && buffer.duration < longest + 1 ? buffer : null;
+  } catch (error) {
+    if (error?.name === 'EncodingError') return null;
+    throw problem('broken');
+  }
+}
+// One bubble from the Worker: its sound, and the file as it has arrived.
+async function arrives(context, id) {
+  const { sound: file, error } = await ask('GET', id);
+  if (!file) throw problem(error);
+  // Whoever reads the sound takes the file away, so that is a copy.
+  return { buffer: await understood(context, file.slice(0)), file };
+}
+// No sound could be made of it, twice. It would stand in the way of every other
+// bubble, but it is let go only if nobody could ever hear it: this browser does
+// play the silence above, and the Worker finds that all of it has arrived just
+// as it is kept there. Anything less, and it stays and waits for her.
+async function release(context, id, file) {
+  if (!(await understood(context, silence()))) return 'deaf';
+  const print = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', file)), (byte) => byte.toString(16).padStart(2, '0')).join('');
+  return (await ask('DELETE', id + '&unplayable=' + print)).ok ? 'spoiled' : 'broken';
+}
+
 // Fetches one bubble and lets her hear it. `heard` answers when the last sound
 // has been played, and fails when that did not happen, for whatever reason.
 export function listen(id, started) {
@@ -190,12 +225,11 @@ export function listen(id, started) {
     try {
       // Made at once, while her touch still counts as the wish to hear it.
       context = new AudioContext();
-      const { sound, error } = await ask('GET', id);
+      let { buffer, file } = await arrives(context, id);
+      // It may have been damaged on its way only, so it is fetched once more.
+      if (!buffer && !done) ({ buffer, file } = await arrives(context, id));
       if (done) return;
-      if (!sound) return stop(error);
-      const buffer = await context.decodeAudioData(sound).catch(() => {
-        throw problem('broken');
-      });
+      if (!buffer) return stop(await release(context, id, file));
       if (context.state !== 'running') await Promise.race([context.resume(), new Promise((resolve) => setTimeout(resolve, 2500))]);
       if (done) return;
       if (context.state !== 'running') return stop('broken');

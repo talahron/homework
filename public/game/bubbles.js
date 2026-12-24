@@ -257,9 +257,10 @@ export function createBubbles(stage) {
     if (voice !== now) return;
     voice = null;
     finish();
-    if (!word || word === 'gone') {
+    if (!word || word === 'gone' || word === 'spoiled') {
       heard = id;
       vanish(hers);
+      if (word === 'spoiled') say('הבועה הזאת התקלקלה. אפשר לבקש מ' + sister + ' בועה חדשה');
       if (word) return stage.told({ ...signs, waiting: null });
       sing([7, 4, 5, 7], 0.3);
       return thank();
@@ -269,6 +270,7 @@ export function createBubbles(stage) {
     to(hers, 'back');
     if (word === 'offline') say('אין חיבור כרגע. הבועה תחכה לך');
     else if (word === 'broken') say('לא הצלחנו להשמיע. הבועה תחכה לך');
+    else if (word === 'deaf') say('המכשיר הזה לא מצליח להשמיע בועות. הבועה תחכה לך');
   }
   // Now, and only now, it may be deleted.
   async function thank() {

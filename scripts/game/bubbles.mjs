@@ -9,13 +9,13 @@ import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
-import { soundLength } from '../../game-voice.mjs';
+import { soundLength } from '../../voice-sound.mjs';
 import { children, other } from '../../public/game/catalog.js';
 import { freePoint } from '../../public/game/gift-rules.js';
 import { bubbleSite } from '../../public/game/places.js';
 import { origin } from '../../public/game/route.js';
 import { heaviest, kind } from '../../public/game/voice-rules.js';
-import { silence } from '../voice-sample.mjs';
+import { opusHead, silence } from '../voice-sample.mjs';
 import { all, household, island, vantage } from './household.mjs';
 import { mishap } from './mishap.mjs';
 import { shelf } from './shelf.mjs';
@@ -643,11 +643,23 @@ async function broken() {
   await listen();
   await page.told('אין חיבור כרגע. הבועה תחכה לך');
   await page.until('letter', 'wait');
-  await mishap(page, voice, (route) => route.fulfill({ status: 200, contentType: kind, body: Buffer.from('not a voice') }));
+  const damaged = (route) => (route.request().method() === 'GET' ? route.fulfill({ status: 200, contentType: kind, body: Buffer.from('not a voice') }) : route.fallback());
+  await page.route(voice, damaged);
   await listen();
   await page.told('לא הצלחנו להשמיע. הבועה תחכה לך');
   await page.until('letter', 'wait');
-  assert.deepEqual([rows().length, page.voices().includes('DELETE voice')], [1, false]);
+  // The Worker was asked, and it has kept the one that did not arrive.
+  assert.deepEqual([rows().length, page.voices().slice(-3)], [1, ['GET voice', 'GET voice', 'DELETE voice']]);
+  await page.unroute(voice, damaged);
+  // Damaged only once: it is fetched again, and she does not notice.
+  await mishap(page, voice, damaged);
+  await listen();
+  await page.until('letter', 'sing');
+  await page.waitForTimeout(700);
+  await page.step();
+  await page.until('activity', '');
+  await page.until('letter', 'wait');
+  assert.equal(rows().length, 1);
   // To the end. The server does not hear of it, so it is told once more, and
   // she does not get the same bubble twice.
   let deaf = true;
@@ -656,7 +668,7 @@ async function broken() {
   await page.until('letter', 'sing');
   await page.keyboard.press('KeyT');
   await page.until('letter', '');
-  assert(page.voices().includes('DELETE voice'));
+  assert.equal(page.voices().at(-1), 'DELETE voice');
   assert.equal(rows().length, 1);
   const heard = page.voices().filter((r) => r === 'GET voice').length;
   await page.ask();
@@ -670,6 +682,56 @@ async function broken() {
   assert.equal(page.voices().filter((r) => r === 'GET voice').length, heard);
   await end();
   console.log('Broken off, without a connection, damaged, and heard to the end, passed');
+}
+
+// A recording that no browser understands, as an older Worker has accepted it.
+// It goes, and makes room for the next one, but only when it is its own fault.
+async function spoiled() {
+  const { home, rows, girl, end } = await family({ advanced: all(12), beginner: all(12) }),
+    id = 'a1b2c3d4-0000-4000-8000-000000000002',
+    next = 'a1b2c3d4-0000-4000-8000-000000000003',
+    listen = async () => {
+      await page.near();
+      await page.keyboard.press('KeyE');
+    };
+  await home.enter('advanced');
+  assert.equal((await home.voice('advanced', 'POST', id, silence(5))).status, 200);
+  home.spoil(silence(5, { opus: opusHead({ channels: 0 }) }));
+  assert.equal((await home.voice('advanced', 'POST', next, silence(5))).status, 409, 'it stands in the way');
+  const page = await girl('beginner');
+  await page.until('letter', 'wait');
+  // This device plays nothing at all right now: that tells nothing about it.
+  await page.evaluate(() => {
+    const own = (window.own = BaseAudioContext.prototype.decodeAudioData);
+    BaseAudioContext.prototype.decodeAudioData = () => Promise.reject(new DOMException('', 'EncodingError'));
+    window.hears = () => (BaseAudioContext.prototype.decodeAudioData = own);
+  });
+  await listen();
+  await page.told('המכשיר הזה לא מצליח להשמיע בועות. הבועה תחכה לך');
+  await page.until('letter', 'wait');
+  assert.deepEqual([rows().length, page.voices().includes('DELETE voice')], [1, false]);
+  await page.evaluate(() => void window.hears());
+  // The connection is gone just when it should go: it stays as well.
+  await page.route(voice, (route) => (route.request().method() === 'DELETE' ? route.abort('internetdisconnected') : route.fallback()));
+  await listen();
+  await page.told('אין חיבור כרגע. הבועה תחכה לך');
+  await page.until('letter', 'wait');
+  assert.equal(rows().length, 1);
+  await page.unroute(voice);
+  // Now it is certain. She is told, and nothing stands in her way any more.
+  await listen();
+  await page.told('הבועה הזאת התקלקלה. אפשר לבקש משקד בועה חדשה');
+  await page.until('letter', '');
+  assert.deepEqual([rows(), (await page.state()).label], [[], 'להפריח']);
+  assert.equal((await home.voice('advanced', 'POST', next, silence(5))).status, 200);
+  await page.until('letter', 'wait');
+  await listen();
+  await page.until('letter', 'sing');
+  await page.until('letter', '');
+  await page.waitForTimeout(500);
+  assert.deepEqual(rows(), []);
+  await end();
+  console.log('A bubble that nobody can play, a device that plays none, and room for the next one, passed');
 }
 
 // The same girl on two devices.
@@ -942,7 +1004,7 @@ async function preview() {
   console.log('The preview with both worlds, on a wide and on a small screen, passed');
 }
 
-const scenarios = { there, together, called, denied, interrupted, lost, broken, tabs, evening, unlock, presents, preview },
+const scenarios = { there, together, called, denied, interrupted, lost, broken, spoiled, tabs, evening, unlock, presents, preview },
   chosen = (process.env.SCENES?.split(',') ?? Object.keys(scenarios)).map((name) => [name, scenarios[name]]);
 let failed = 0;
 // Three at a time: a voice takes its five seconds however busy a computer is,
