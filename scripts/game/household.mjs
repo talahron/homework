@@ -144,26 +144,35 @@ export async function household(stages, { parts = 12 } = {}) {
         }
         return [+dataset.x, +dataset.z];
       });
-    async function axis(name, goal, slack) {
+    async function axis(name, goal, slack, gently) {
       const at = +(await page.getAttribute('canvas', 'data-' + name)),
         d = goal > at ? 1 : -1;
       if (Math.abs(goal - at) <= slack) return;
       const key = 'Arrow' + (name === 'x' ? (d > 0 ? 'Right' : 'Left') : d > 0 ? 'Down' : 'Up');
-      await page.keyboard.down(key);
+      if (gently) {
+        const r = await page.locator('#joystick').boundingBox(),
+          push = [name === 'x' ? d : 0, name === 'x' ? 0 : d].map((v) => v * r.width * 0.12);
+        await page.mouse.move(r.x + r.width / 2, r.y + r.height / 2);
+        await page.mouse.down();
+        await page.mouse.move(r.x + r.width / 2 + push[0], r.y + r.height / 2 + push[1]);
+      } else await page.keyboard.down(key);
       try {
         await page.waitForFunction(([n, g, d]) => +document.querySelector('canvas').dataset[n] * d >= g * d, [name, goal - d * slack * 0.5, d], { timeout: 60000 });
       } catch {
         throw Error('cannot walk to ' + name + ' ' + goal + ' from ' + JSON.stringify(await state()));
       } finally {
-        await page.keyboard.up(key);
+        await (gently ? page.mouse.up() : page.keyboard.up(key));
       }
     }
     // First depth, then across: that way she passes a doorway at the front.
-    // Whoever has come to rest too far away walks back.
+    // Whoever has come to rest too far away walks back. Where a picture takes
+    // longer than the longest step of the game, all her steps with a key are
+    // equally wide, and they can miss a place for ever. So after two tries she
+    // goes there slowly, with the stick.
     async function walk(x, z, slack = 0.16) {
-      for (let i = 0, far = 1; i < 5 && far > slack; i++) {
-        if (z !== undefined) await axis('z', z, slack);
-        if (x !== undefined) await axis('x', x, slack);
+      for (let i = 0, far = 1; i < 16 && far > slack; i++) {
+        if (z !== undefined) await axis('z', z, slack, i > 1);
+        if (x !== undefined) await axis('x', x, slack, i > 1);
         const at = await stopped();
         far = Math.max(...[x, z].map((goal, k) => Math.abs((goal ?? at[k]) - at[k])));
       }
