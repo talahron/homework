@@ -734,6 +734,25 @@ async function spoiled() {
   console.log('A bubble that nobody can play, a device that plays none, and room for the next one, passed');
 }
 
+// The files for the bubbles do not come at first. The next touch asks for them
+// again, also in a browser that never repeats an import that has failed.
+async function parts() {
+  const { girl, end } = await family({ advanced: all(12), beginner: all(12) }),
+    page = await girl('advanced');
+  let gone = true;
+  await page.route('**/game/soap.js', (route) => (gone ? route.abort('internetdisconnected') : route.fallback()));
+  await page.near();
+  for (let i = 0; i < 2; i++) {
+    await page.keyboard.press('KeyE');
+    await page.told('אין חיבור כרגע. אפשר לנסות שוב');
+    await page.waitForFunction(() => !document.getElementById('toast').textContent);
+  }
+  gone = false;
+  await page.speak();
+  await end();
+  console.log('The part for the bubbles that does not come at first, passed');
+}
+
 // The same girl on two devices.
 async function tabs() {
   const { home, rows, girl, end } = await family({ advanced: all(11), beginner: { math: 2, english: 11, reading: 0 } }),
@@ -1004,7 +1023,7 @@ async function preview() {
   console.log('The preview with both worlds, on a wide and on a small screen, passed');
 }
 
-const scenarios = { there, together, called, denied, interrupted, lost, broken, spoiled, tabs, evening, unlock, presents, preview },
+const scenarios = { there, together, called, denied, interrupted, lost, broken, spoiled, parts, tabs, evening, unlock, presents, preview },
   chosen = (process.env.SCENES?.split(',') ?? Object.keys(scenarios)).map((name) => [name, scenarios[name]]);
 let failed = 0;
 // Three at a time: a voice takes its five seconds however busy a computer is,

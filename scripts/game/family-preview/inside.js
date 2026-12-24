@@ -2,7 +2,8 @@
 // is its server, its clock and the one that answers its questions.
 {
   const { answer, now, confirm, enter } = parent.preview;
-  window.fetch = answer;
+  const files = window.fetch.bind(window);
+  window.fetch = (path, init) => (String(path).includes('/api/') ? answer(path, init) : files(path, init));
   window.confirm = confirm;
   enter?.(window);
   Date.now = now;

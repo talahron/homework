@@ -1,6 +1,7 @@
 import { children, other } from './catalog.js';
 import { crescent, heart, starShape } from './grove.js';
 import { glide } from './effects.js';
+import { bring } from './parts.js';
 import { bubbleSite } from './places.js';
 import { blend, clamp, diamond, group, halo, lathe, leaf, lit, oval, pi, picture, prism, relief, ring, rock, shades, share, slab, solid, sweep, tau, tube } from './shape.js';
 import { CanvasTexture, CircleGeometry } from './three.js';
@@ -205,7 +206,7 @@ export function attendant(stage) {
     };
   function call() {
     if (coming) return coming;
-    const now = (coming = import('./bubbles.js').then(
+    const now = (coming = bring(['bubbles.js', 'beckon.js', 'soap.js', 'voice.js', 'voice-rules.js'], () => import('./bubbles.js')).then(
       ({ createBubbles }) => {
         if (coming !== now) return;
         lively = createBubbles(stage);

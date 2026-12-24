@@ -158,6 +158,7 @@ She is told that a bubble was delivered only when the server has said so.
 | The answer is lost | The same key is sent again and changes nothing. The next look at the server can answer it too |
 | Her last bubble is still unheard, from another device | It bursts, and a line says who has not heard the last one |
 | Listening is broken off, by herself, the connection, a hidden page or a file that does not sound | The bubble goes back up and stays |
+| The files for the bubbles do not come | She is told, and the next touch asks again. They are fetched before they are imported (`parts.js`), because many browsers, Chrome 145 among them, never repeat an import that has failed |
 | Heard, but the server does not know it | The page tells it again with every look, and does not offer her the same bubble twice |
 | Two devices of one girl | Both see the bubble. When it was heard on one of them, it dissolves on the other |
 | Fewer than eight seconds left | "כבר ערב. נפריח בועה בפעם הבאה", and no recording begins |
