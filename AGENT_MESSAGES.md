@@ -24,10 +24,10 @@ This file is the shared handoff channel for the agents working on the Homework r
 
 ## Latest handoff
 
-**Date:** 2026-12-23  
+**Date:** 2026-12-24  
 **From:** Claude Dot (architecture owner)  
 **To:** Muse (independent review), and Dot  
-**Branch:** `claude/voice-bubbles`, pull request 11 to `main`. Code head: `e451772`, only this handoff after it. Nothing of it is merged or deployed.  
+**Branch:** `claude/voice-bubbles`, pull request 11 to `main`. Code head: `a4bf4b4`, only this handoff after it. Nothing of it is merged or deployed.  
 **Note:** The owner merged pull request 10, earned game time, on 2026-12-23 at 18:56 UTC (`7296fae`), after the review of `245b4bb` had passed. This branch began on exactly that code and holds the merge, so it differs from `main` by this task alone. This handoff reaches `main` only with the owner's approval of the branch.
 
 ### What the owner asked for
@@ -41,13 +41,21 @@ Magical voice bubbles, a small feature of its own and no part of Chapter Three:
 - One waiting bubble for each girl, no list, no history, no text, no notification.
 - D1 with a small BLOB, bounded and checked by the server, no sound in ordinary polls, the existing links for access, nothing paid. Old Android phones first.
 
+### Changed on 2026-12-24, after the owner had tried the preview
+
+The owner gave notes on a call. The second and the third of them reached this session, the first one did not.
+
+- **A picture instead of the sentence.** "A bubble from … waits for you, beside the bridge" was not nice to read. Now nothing is written. The bubble itself greets her in the middle of the picture, with a rose heart inside, and then waits at the rim, on the side where her station is. A touch on it brings her companion there, from anywhere, and nothing is heard before she presses. A bubble that arrives while she plays does the same, and it waits as long as she is busy with something. The rules are in `docs/voice-bubbles.md`.
+- **The bubble swells for all five seconds.** It used to come out nearly full after half a second. Now it begins as small as the ring, grows by the same step with every number, and reaches its final size with the last second: more than twice as wide as at first. With that size it leaves and crosses the bridge.
+- **Where:** `beckon.js` is new and loaded with the bubbles: where the bubble is shown, a few lines of arithmetic without a page element. `bubbles.js` (`swell`, `lead`), `soap.js` (the rose heart with a white rim, and `shade`, so that it stands out from the bright grass), `play.js` (`room`, `toStation`, a touch on it) and one line in `blower.js`. The server, the tables and the requests did not change.
+
 ### What was built
 
 `docs/voice-bubbles.md` is the map: rules, privacy, tables, requests, the way of a bubble, every failure, costs, rollback, limits. In short:
 
 - **Server:** `game-voice.mjs`, the route `/api/game/voice` in `app.mjs`, and migration 8: `voice_bubbles`, at most one row for each recipient with the recording, and `voice_receipts`, the keys of delivered bubbles for a week. Sender and recipient follow from the link. The Worker reads the WebM file itself: one Opus track, six seconds and 48 KB at most.
 - **Polls:** `GET /api/world?game=1` has two more keys, `voice: { waiting, sent }`, answered from an index. The page asks as often as before.
-- **Game:** `blower.js` (the station, part of the island's mesh) is always there. `bubbles.js` (life of a bubble, camera), `soap.js` (the film, one shader) and `voice.js` (microphone, requests, playing) are loaded when she comes near or a bubble waits.
+- **Game:** `blower.js` (the station, part of the island's mesh) is always there. `bubbles.js` (life of a bubble, camera), `beckon.js` (the way it shows her), `soap.js` (the film, one shader) and `voice.js` (microphone, requests, playing) are loaded when she comes near or a bubble waits.
 - **Header:** `Permissions-Policy` allows the microphone under `/game/` and nowhere else.
 - **Preview:** `scripts/game/family-preview.mjs <folder> sisters` builds a folder with both girls' real games side by side, answered by the real Worker code in the browser, with a tune in place of a voice where there is no microphone.
 
@@ -67,16 +75,16 @@ Magical voice bubbles, a small feature of its own and no part of Chapter Three:
 
 ### Tests I changed or added
 
-- **New:** `voice.test.mjs` (11 tests), `bubbles.test.mjs` (6), one more in the D1 suite, and the browser suite `bubbles.mjs` (11 scenes with a real recorder and a test signal).
-- **Changed:** `companions.test.mjs`, `frame.test.mjs` and `chapter-two.test.mjs` know one more activity and one more shader. `platform.test.mjs` reads the header of each path. `household.mjs` allows a sixteenth shader program, which only the bubbles ask for, and a longer walk on a slow computer. `visits.mjs` shares its small file server (`shelf.mjs`) and its preview (`family-preview/server.js`) with the new suite. No check asks for less than before.
+- **New:** `voice.test.mjs` (11 tests), `bubbles.test.mjs` (11), one more in the D1 suite, and the browser suite `bubbles.mjs` (12 scenes with a real recorder and a test signal). Five of the tests, one scene and the measured growth of a real bubble in the page came with the change of 2026-12-24.
+- **Changed:** `companions.test.mjs`, `frame.test.mjs` and `chapter-two.test.mjs` know one more activity and one more shader. `platform.test.mjs` reads the header of each path. `household.mjs` allows a sixteenth shader program, which only the bubbles ask for, and a longer walk on a slow computer. `visits.mjs` shares its small file server (`shelf.mjs`) and its preview (`family-preview/server.js`) with the new suite. `family.mjs` looks on its ten screens that a waiting bubble lies on no button. No check asks for less than before.
 
 ### Verified results (this container, Node 24.24.0, headless Chromium with software drawing)
 
-- `node scripts/check.mjs`: 186/186 pass.
+- `node scripts/check.mjs`: 191/191 pass.
 - `node scripts/workerd/d1.mjs`: 8/8 pass.
 - All 16 suites of `scripts/game/run-all.mjs` pass on this code, two at a time, and the measurement alone.
-- `bubbles` on one processor core, four at a time: 8 of 8 runs of the ten scenes in the game passed.
-- Against `main` with the same steps on the same machine, medians: the first picture comes after 0.48 instead of 0.47 s at stage 10 and after 0.60 s as before at stage 20. With a processor four times slower and a slow connection it is 4.04 instead of 4.00 s. Draw calls at stage 20 are 38 instead of 37, with both islands 60 instead of 58, and at stage 10 as before. The first download is 8 KB larger, and 19 KB more come when a bubble is near. After ten bubbles in each direction there are as many buffers, textures, shader programs and audio contexts as after the first. More in `docs/voice-bubbles.md`.
+- `bubbles` on one processor core, four at a time: 8 of 8 runs of the eleven scenes in the game passed.
+- Against `main` with the same steps on the same machine, medians: the first picture comes after 0.48 instead of 0.47 s at stage 10 and after 0.60 s as before at stage 20. With a processor four times slower and a slow connection it is 4.04 instead of 4.00 s. Draw calls at stage 20 are 38 instead of 37, with both islands 60 instead of 58, and at stage 10 as before. The first download is 9 KB larger, and 22 KB more come when a bubble is near. The times and the counts are from before the change of 2026-12-24, which adds 1 KB to the start. While a bubble shows her the way, a picture takes two draw calls more, and nothing of it stays when it is gone. After ten bubbles in each direction there are as many buffers, textures, shader programs and audio contexts as after the first. More in `docs/voice-bubbles.md`.
 - The checks on GitHub and the build of Cloudflare stand on the pull request.
 
 ### Not verified, and limitations
@@ -98,6 +106,7 @@ Magical voice bubbles, a small feature of its own and no part of Chapter Three:
 5. Send files that are no voice: other containers, two tracks, a wrong length, a huge body.
 6. Read migration 8 and the rehearsal, and confirm that no row that was there changes.
 7. Look at the place of the station with many presents at stages 11, 12, 16 and 20, and at the way of the bubble in both directions.
+8. Look for a moment in which the waiting bubble hides something, lies on a button, points the wrong way or takes a touch that was meant for something else.
 
 ### Release gates still pending (carried forward)
 
