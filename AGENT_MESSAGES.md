@@ -27,7 +27,7 @@ This file is the shared handoff channel for the agents working on the Homework r
 **Date:** 2026-12-24  
 **From:** Claude Dot (architecture owner)  
 **To:** Muse (independent review), and Dot  
-**Branch:** `claude/voice-bubbles`, pull request 11 to `main`. Code head: `a4bf4b4`, only this handoff after it. Nothing of it is merged or deployed.  
+**Branch:** `claude/voice-bubbles`, pull request 11 to `main`. Code head: `17bdbd2`, only this handoff after it. Nothing of it is merged or deployed.  
 **Note:** The owner merged pull request 10, earned game time, on 2026-12-23 at 18:56 UTC (`7296fae`), after the review of `245b4bb` had passed. This branch began on exactly that code and holds the merge, so it differs from `main` by this task alone. This handoff reaches `main` only with the owner's approval of the branch.
 
 ### What the owner asked for
@@ -43,11 +43,19 @@ Magical voice bubbles, a small feature of its own and no part of Chapter Three:
 
 ### Changed on 2026-12-24, after the owner had tried the preview
 
-The owner gave notes on a call. The second and the third of them reached this session, the first one did not.
+The owner gave notes on a call. Two of them are about the bubbles and are done here. The third is about the phoenix's face. It belongs to Chapter Three and is worked on there (`claude/chapter-three`), not on this branch.
 
 - **A picture instead of the sentence.** "A bubble from … waits for you, beside the bridge" was not nice to read. Now nothing is written. The bubble itself greets her in the middle of the picture, with a rose heart inside, and then waits at the rim, on the side where her station is. A touch on it brings her companion there, from anywhere, and nothing is heard before she presses. A bubble that arrives while she plays does the same, and it waits as long as she is busy with something. The rules are in `docs/voice-bubbles.md`.
 - **The bubble swells for all five seconds.** It used to come out nearly full after half a second. Now it begins as small as the ring, grows by the same step with every number, and reaches its final size with the last second: more than twice as wide as at first. With that size it leaves and crosses the bridge.
 - **Where:** `beckon.js` is new and loaded with the bubbles: where the bubble is shown, a few lines of arithmetic without a page element. `bubbles.js` (`swell`, `lead`), `soap.js` (the rose heart with a white rim, and `shade`, so that it stands out from the bright grass), `play.js` (`room`, `toStation`, a touch on it) and one line in `blower.js`. The server, the tables and the requests did not change.
+
+### The browser check that failed on GitHub, and what it found
+
+The first run on `c8580f6` failed in one scene of `bubbles`. A test finger was meant for the waiting bubble, and her companion went to the ground beside it instead.
+
+- **Cause:** the camera was still on its way up to the next floor. The bubble moves on the picture with it. The finger came to the place where the bubble had been a few pictures before, and the game looked only at the last picture. GitHub's computer draws slowly enough for that, and an old phone does too: a girl could have missed the bubble in the same way.
+- **Change in the game:** while the bubble shows her the way, a touch counts wherever it was in the last half second of the game (`recall` and `touched` in `beckon.js`). When it is gone, nothing of it can be touched.
+- **Tests:** one in `bubbles.test.mjs`, and the scene now touches late on purpose while the camera moves. With the old rule that scene fails in the same way as on GitHub.
 
 ### What was built
 
@@ -75,15 +83,15 @@ The owner gave notes on a call. The second and the third of them reached this se
 
 ### Tests I changed or added
 
-- **New:** `voice.test.mjs` (11 tests), `bubbles.test.mjs` (11), one more in the D1 suite, and the browser suite `bubbles.mjs` (12 scenes with a real recorder and a test signal). Five of the tests, one scene and the measured growth of a real bubble in the page came with the change of 2026-12-24.
+- **New:** `voice.test.mjs` (11 tests), `bubbles.test.mjs` (12), one more in the D1 suite, and the browser suite `bubbles.mjs` (12 scenes with a real recorder and a test signal). Six of the tests, one scene and the measured growth of a real bubble in the page came with the changes of 2026-12-24.
 - **Changed:** `companions.test.mjs`, `frame.test.mjs` and `chapter-two.test.mjs` know one more activity and one more shader. `platform.test.mjs` reads the header of each path. `household.mjs` allows a sixteenth shader program, which only the bubbles ask for, and a longer walk on a slow computer. `visits.mjs` shares its small file server (`shelf.mjs`) and its preview (`family-preview/server.js`) with the new suite. `family.mjs` looks on its ten screens that a waiting bubble lies on no button. No check asks for less than before.
 
 ### Verified results (this container, Node 24.24.0, headless Chromium with software drawing)
 
-- `node scripts/check.mjs`: 191/191 pass.
+- `node scripts/check.mjs`: 192/192 pass.
 - `node scripts/workerd/d1.mjs`: 8/8 pass.
 - All 16 suites of `scripts/game/run-all.mjs` pass on this code, two at a time, and the measurement alone.
-- `bubbles` on one processor core, four at a time: 8 of 8 runs of the eleven scenes in the game passed.
+- `bubbles` on one processor core, four at a time: 8 of 8 runs of all twelve scenes passed.
 - Against `main` with the same steps on the same machine, medians: the first picture comes after 0.48 instead of 0.47 s at stage 10 and after 0.60 s as before at stage 20. With a processor four times slower and a slow connection it is 4.04 instead of 4.00 s. Draw calls at stage 20 are 38 instead of 37, with both islands 60 instead of 58, and at stage 10 as before. The first download is 9 KB larger, and 22 KB more come when a bubble is near. The times and the counts are from before the change of 2026-12-24, which adds 1 KB to the start. While a bubble shows her the way, a picture takes two draw calls more, and nothing of it stays when it is gone. After ten bubbles in each direction there are as many buffers, textures, shader programs and audio contexts as after the first. More in `docs/voice-bubbles.md`.
 - The checks on GitHub and the build of Cloudflare stand on the pull request.
 
