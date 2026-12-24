@@ -63,6 +63,8 @@ export function slant(way, s, d = 0.1) {
 // How loud a tune is that was struck at these seconds: up at once, and slowly
 // down again.
 export const struck = (times, s, fade = 4) => times.reduce((most, t) => (s < t ? most : Math.max(most, Math.min(1, (s - t) * 14) * Math.exp((t - s) * fade))), 0);
+// A melody in beats: [beat, tone, how many beats it sounds, how loud].
+export const bars = (from, beat, loud, notes) => notes.map(([at, tone, long = 1.6, k = 1]) => [from + at * beat, tone, long * beat, loud * k]);
 // The channels of a pose (`calm` in anatomy.js), each as a line of its own.
 export function moves(tracks) {
   const lines = Object.entries(tracks).map(([name, keys]) => [name, typeof keys === 'function' ? keys : line(keys)]);
@@ -150,12 +152,12 @@ void main() {
 }`;
 const inkFragment = `
 uniform vec4 reveal, look;
-uniform float power, time, edge;
+uniform float power, time, edge, fade;
 varying vec4 vInk;
 varying vec3 vTone;
 void main() {
   float f = vInk.x, d = 1.0 - abs(vInk.y);
-  float a = smoothstep(reveal.x - 0.001, reveal.x + reveal.z, f) * (1.0 - smoothstep(reveal.y, reveal.y + 0.012, f));
+  float a = smoothstep(reveal.x - 0.001, reveal.x + reveal.z, f) * (1.0 - smoothstep(reveal.y, reveal.y + 0.012, f)) * (1.0 - fade * smoothstep(0.93, 1.0, f));
   float soft = smoothstep(0.0, edge, d);
   float white = look.x * smoothstep(0.45, 0.95, d);
   float rim = look.y * smoothstep(0.0, 0.05, d) * (1.0 - smoothstep(0.09, 0.2, d));
@@ -172,6 +174,8 @@ const inks = () => ({
   look: { value: [0.6, 0, 0.12, 1] },
   // From how far inside it is solid: 1 is a soft glow, 0.2 a painted leaf.
   edge: { value: 0.8 },
+  // Whether the very end of the line is soft too.
+  fade: { value: 0 },
   lies: { value: 0 },
   // Where petals begin to rise, how far, and how much they curl.
   cup: { value: [0, 0, 0] },
@@ -399,12 +403,13 @@ export function workshop(stage, g, more = {}) {
     if (parent !== g) ends.push(() => release(mesh));
     return mesh;
   };
-  function inked(geometry, { core = 0.6, rim = 0, shimmer = 0.12, taper = 1, soft = 0.02, tip = 60, edge = 0.5, flat = false, ...where }) {
+  function inked(geometry, { core = 0.6, rim = 0, shimmer = 0.12, taper = 1, soft = 0.02, tip = 60, edge = 0.5, fade = 0, flat = false, ...where }) {
     const uniforms = inks(),
       mesh = show(geometry, light(inkVertex, inkFragment, uniforms), where);
     uniforms.look.value = [core, rim, shimmer, taper];
     uniforms.reveal.value = [0, 1, soft, tip];
     uniforms.edge.value = edge;
+    uniforms.fade.value = fade;
     uniforms.lies.value = Number(flat);
     mesh.visible = false;
     return {
@@ -598,6 +603,13 @@ export function workshop(stage, g, more = {}) {
       v.set(...tip).multiply(joint.scale).applyQuaternion(joint.quaternion);
       quat.setFromUnitVectors(v.normalize(), u.normalize());
       joint.quaternion.premultiply(part.identity().slerp(quat, k));
+    },
+    // Lays a line that was drawn from 0 to 1 along x between two places.
+    aim(mesh, from, to, thick = 1) {
+      u.copy(to).sub(from);
+      mesh.position.copy(from);
+      mesh.scale.set(Math.max(u.length(), 0.001), thick, thick);
+      mesh.quaternion.setFromUnitVectors(v.set(1, 0, 0), u.normalize());
     },
     // An open mouth: a rosy hollow with a tongue between her lips.
     lips() {

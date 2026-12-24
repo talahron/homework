@@ -1,6 +1,8 @@
 import { flower } from './garden.js';
-import { arc, curve, ease, evening, figures, line, mix, place, slant, span, step, track } from './lightwork.js';
-import { clamp, group, pi, prism, tau } from './shape.js';
+import { arc, bars, curve, ease, evening, figures, line, mix, place, slant, span, step, track } from './lightwork.js';
+import { walks } from './places.js';
+import { deck } from './route.js';
+import { clamp, group, oval, pi, prism, tau } from './shape.js';
 
 // The ten abilities of the dragon (see spells.js for what a row means). She is
 // gentle and curious: her magic comes from her breath, her tail and her wings.
@@ -32,6 +34,14 @@ function tuck({ parts }, k) {
     joint.rotation.x *= 1 - k;
     joint.rotation.y = mix(joint.rotation.y, -0.95 * d, k);
   }
+}
+// A deep bow: her chest goes down between her front legs, which reach forward,
+// and her tail goes up.
+function curtsy({ parts, turn }, k) {
+  if (k < 0.002) return;
+  turn('z', 0.32 * k, 0.45, 0.4, 0);
+  for (const { leg, d } of parts.legs) leg.rotation.z -= (d < 0 ? 1.25 : 0.32) * k;
+  parts.tail.rotation.z += 0.35 * k;
 }
 
 export const scores = {
@@ -775,6 +785,185 @@ export const scores = {
           const far = span(s, 0.9, 2.4, 8.3, 9.8),
             [x, y, z] = way(clamp(s, 1.2, last));
           return { x: mix(0.1, 1.3 + 0.42 * (x - 1.3), far), y: mix(2.1, 1.7 + 0.35 * y, far), z: mix(0.2, 1.6 + 0.35 * (z - 1.6), far), wide: mix(8.6, 11.6, far), high: mix(8.4, 13, far), tilt: mix(0.36, 0.52, far) };
+        },
+      };
+    },
+  },
+
+  // The queen of the dragon mountains. Her breath draws a crown into the evening
+  // above the island. She flies round the castle, and behind her the castle, the
+  // garden, the waterfall and the bridge light up in gold, one after the other.
+  // When she has landed the crown comes down to her, and with the last chord it
+  // breaks into a shower of sparks while she bows.
+  39: {
+    seconds: 20.6,
+    still: 16.6,
+    room: 5,
+    site: ({ ids }) => (ids.has('gate') && ids.has('grotto') ? { x: 1.2, z: 2.6 } : null),
+    hush: [[1.0, 2.4, 'wind'], [4.1, 2.6, 'wind'], [7.6, 2.4, 'wind'], [11.2, 2.4, 'wind']],
+    tune: [
+      ...bars(0.4, 0.32, 0.36, [[0, -5, 2], [1, 0, 2], [2, 4, 2], [3, 7, 2], [4, 11, 2]]),
+      // Every point of the crown is a note.
+      ...[12, 14, 16, 17, 19, 21, 23].map((tone, i) => [2.0 + (1.3 * i) / 7, tone, 0.7, 0.4]),
+      [3.3, 24, 1.8, 0.46], [3.36, 19, 1.8, 0.38], [3.42, 16, 1.8, 0.38], [3.3, 0, 1.8, 0.44],
+      // Her flight is a waltz.
+      ...bars(4.3, 0.42, 0.4, [
+        [0, 0, 3], [0, 7, 1], [1, 12, 2], [3, 0, 3], [3, 16, 1], [4, 14, 1], [5, 12, 1], [6, -7, 3], [6, 17, 2], [8, 16, 1], [9, -5, 3], [9, 14, 3], [10, 7, 1, 0.7], [11, 11, 1, 0.7],
+        [12, -3, 3], [12, 16, 1], [13, 19, 1], [14, 21, 1], [15, -7, 3], [15, 21, 1, 1.1], [16, 19, 1], [17, 17, 1], [18, -5, 3], [18, 16, 1], [19, 14, 1], [20, 18, 1], [21, 0, 3], [21, 19, 3, 1.1], [22, 12, 1, 0.7], [23, 16, 1, 0.7],
+      ]),
+      [14.7, 0, 1.2, 0.44], [14.7, 12, 1.2, 0.42], [15.0, 28, 0.5, 0.3], [15.2, 24, 0.5, 0.3], [15.4, 21, 0.5, 0.3], [15.6, 19, 0.5, 0.32], [15.8, 16, 0.7, 0.32], [16.05, -5, 1.3, 0.44], [16.1, 7, 1.3, 0.42], [16.15, 11, 1.3, 0.4], [16.2, 14, 1.3, 0.4], [16.8, 17, 0.6, 0.4], [16.95, 18, 0.6, 0.42],
+      [17.2, 0, 3, 0.52], [17.23, 7, 3, 0.46], [17.26, 12, 3, 0.5], [17.29, 16, 3, 0.46], [17.32, 19, 3, 0.46], [17.35, 24, 3, 0.5], [17.8, 28, 0.9, 0.34], [18.1, 31, 0.9, 0.34], [18.4, 28, 0.9, 0.3], [18.7, 24, 1.6, 0.32], [19.6, 12, 1.4, 0.3],
+    ],
+    stage(kit) {
+      const { parts, vec } = kit,
+        // From the plan of the island to the middle of this show.
+        at = (x, y, z) => [x - 1.2, y, z - 2.6],
+        go = (t, ...p) => [t, ...at(...p)],
+        way = track([
+          go(4.0, 1.2, 0, 2.6), go(4.6, -2.2, 2.5, 3.7), go(5.3, -8.0, 4.5, 3.6), go(6.0, -14.2, 5.9, 1.8), go(6.7, -18.4, 7.6, -3.6), go(7.4, -15.2, 9.9, -9.0), go(8.1, -8.6, 11.6, -9.2), go(8.8, -2.6, 11.6, -5.8),
+          go(9.6, 3.6, 9.2, -1.6), go(10.4, 10.4, 6.6, 0.2), go(11.2, 16.4, 5.0, -0.6), go(11.95, 19.6, 4.4, 1.6), go(12.65, 17.6, 4.7, 5.6), go(13.35, 11.8, 4.5, 6.6), go(14.05, 5.4, 2.4, 4.6), go(14.7, 1.2, 0, 2.6),
+        ]),
+        [off, last] = [3.95, 14.7],
+        // The crown, for a head of size 1: a band, seven points, silk between
+        // them, and a jewel on each.
+        n = 7,
+        rim = (a, h) => [Math.sin(a) * (1 + 0.2 * h), h, Math.cos(a) * (1 + 0.2 * h)],
+        top = (a) => 0.3 + 0.78 * (1 - Math.abs(Math.sin((a * n) / 2)) ** 0.6),
+        crown = group(kit.g, 0, 0, 0, true),
+        wire = { core: 0.35, edge: 0.35, taper: 0, soft: 0, parent: crown, order: 4 },
+        band = kit.stroke([0, 0.2].map((h) => ({ points: curve(72, (f) => rim(f * tau, h)), width: 0.055, colors: ['#ffa91f', '#ffe27a', '#ffa91f'] })), { ...wire, tip: 30 }),
+        peaks = kit.stroke([{ points: curve(210, (f) => rim(f * tau, top(f * tau))), width: 0.06, colors: ['#ffa91f', '#ffe27a', '#ff9a3c', '#ffe27a', '#ffa91f'] }], { ...wire, tip: 40 }),
+        silk = kit.stroke(Array.from({ length: n }, (_, i) => ({ points: curve(12, (f) => rim((i / n) * tau, f)), width: (f) => 0.44 * (1 - f) ** 0.75, colors: ['#ff4f9a', '#ff9a4c', '#ffe27a'] })), { core: 0, edge: 0.9, taper: 0, soft: 0, tip: 1000, shimmer: 0, parent: crown, order: 3 }),
+        jewels = kit.thing((o) => {
+          for (let i = 0; i < n; i++) {
+            const [x, y, z] = rim((i / n) * tau, 1.12),
+              [u, v, w] = rim(((i + 0.5) / n) * tau, 0.1);
+            oval(o, { c: [['#ff2f86', '#ffb8d8'], ['#2fa8ff', '#d0f2ff'], ['#ffc21f', '#fff6c8']][i % 3], glow: 0.55, shine: 0.9 }, x, y, z, 0.09, 0.09, 0.09, 10);
+            oval(o, { c: ['#ffd0e4', '#ffffff'], glow: 0.6, shine: 0.9 }, u, v, w, 0.05, 0.05, 0.05, 8);
+          }
+        }, crown),
+        aureole = kit.disc(1, ['#ffd45c', '#ff8fb8'], { face: [0, 0, 1], core: 0, edge: 1, order: 1 }),
+        // What her breath draws right now, on the line of the crown.
+        pen = (s) => (s < 2 ? rim(tau * clamp((s - 1.15) / 0.85, 0, 1), 0.1) : rim(tau * clamp((s - 2) / 1.3, 0, 1), top(tau * clamp((s - 2) / 1.3, 0, 1)))),
+        breath = [0, 1, 2].map((i) => kit.stroke(curve(26, (f) => { const a = f * 9 + (i * tau) / 3, r = 0.34 * Math.sin(pi * f) ** 0.7; return [f, Math.cos(a) * r, Math.sin(a) * r]; }), { width: (f) => 0.05 + 0.11 * Math.sin(pi * f), colors: [['#ffffff', '#ff8fc4', '#ffd76a'], ['#ffffff', '#ffd76a', '#ffb35c'], ['#ffffff', '#c89bff', '#ffd76a']][i], core: 0.35, edge: 0.7, taper: 0, soft: 0.1, tip: 1000, order: 3 })),
+        dust = kit.spray(30, { colors: ['#ffd45c', '#ffffff', '#ff8fc4'], size: 0.3, spread: [0.15, 0.15, 0.15], scatter: [1.0, 1.0, 1.0], rate: 1.5, grow: [1.1, 0.3] }),
+        // Three ribbons of light stay behind her and wind round the castle.
+        ribbons = [0, 1, 2].map((i) => kit.trail((u) => { const [x, y, z] = way(u + off), a = u * 3.4 + (i * tau) / 3; return [x, y + 1.35 + 0.42 * Math.cos(a), z + 0.42 * Math.sin(a)]; }, last - off, { width: 0.2, colors: [['#ffb01f', '#ffd45c'], ['#ff4f9a', '#ff8fc4'], ['#ff8a3c', '#ffc46b']][i], core: 0.45, edge: 0.5, soft: 0.35 })),
+        // Over the three towers.
+        fires = [[-13.9, 12.6, -3.3, 6.9, '#ff5fa8', '#ffd0e4'], [-10.3, 14.9, -3.9, 7.55, '#ffc22e', '#fff3b8'], [-6.9, 13.1, -3.0, 8.2, '#5fc0ff', '#e0f6ff']].map(([x, y, z, t, a, b], i) => {
+          const p = kit.motes(Array.from({ length: 64 }, (_, j) => { const u = 1 - (2 * j + 1) / 64, w = j * 2.4, h = Math.sqrt(1 - u * u), r = j % 3 ? 2.1 : 1.3; return [h * Math.cos(w) * r, u * r, h * Math.sin(w) * r, j % 3 ? a : b]; }), { size: 0.4, burst: 1.1, seed: i + 2, from: () => [0, 0, 0], order: 6 });
+          p.mesh.position.set(...at(x, y, z));
+          return { p, t };
+        }),
+        // Golden light runs along the walks from the castle to the bridge.
+        lane = (list) => {
+          let t = 0;
+          const keys = list.map(([x, z], i) => { if (i) t += Math.hypot(x - list[i - 1][0], z - list[i - 1][1]); return [t, ...at(x, 0.11, z)]; }),
+            p = track(keys);
+          return curve(80, (f) => p(f * t));
+        },
+        lanes = kit.there ? [walks.main.slice(3), walks.garden].map((list, i) => kit.stroke(lane(list), { width: 0.34, face: [0, 1, 0], colors: i ? ['#ff8fb8', '#ffd45c', '#ffb35c'] : ['#ffb52e', '#ffe88a', '#ffb52e'], core: 0.3, edge: 0.8, taper: 0, soft: 0, tip: 16, shimmer: 0.35, order: 1 })) : [],
+        // The bridge in lines of light, whether it is open or not.
+        arch = (z, more) => curve(60, (f) => { const x = mix(20.4, 39.6, f); return at(x, deck(x) + more(f), z); }),
+        rails = kit.there && [-1.86, 1.86].map((z) => kit.stroke([{ points: arch(z, () => 0.62), width: 0.075 }, { points: arch(z, (f) => 0.55 - 0.3 * Math.abs(Math.sin(f * pi * 12))), width: 0.05 }], { colors: ['#ffc22e', '#ffe88a', '#ff9fc8', '#c8a0ff'], core: 0.45, edge: 0.5, taper: 0, soft: 0, fade: 1, tip: 16, shimmer: 0.2, order: 4 })),
+        // The water turns to gold: beside the grotto, and where it leaves the island.
+        gild = kit.there && kit.stroke([...[-1, 0, 1].map((i) => ({ points: curve(20, (f) => at(16.85 + 0.22 * i - 0.25 * f, 2.62 * (1 - f ** 1.6) + 0.05, 8.5 + 0.4 * f)), width: 0.17 })), ...[-1, 0, 1].map((i) => ({ points: curve(20, (f) => at(14.97 + (0.26 + 0.1 * f) * i, 0.1 - 5.2 * f ** 1.4, 14.3 + 0.5 * f)), width: 0.26 }))], { colors: ['#ffd23f', '#ffa51f', '#ffd23f'], core: 0.35, edge: 0.7, taper: 0, soft: 0.06, fade: 1, tip: 1000, shimmer: 0.12, order: 5 }),
+        glitter = kit.there && kit.spray(26, { colors: ['#ffd45c', '#ffffff', '#ffb35c'], size: 0.28, spread: [0.6, 0.9, 0.5], dir: [-0.2, -0.9, 0.3], scatter: [0.4, 0.5, 0.4], rate: 0.9, grow: [1.1, 0.4] }),
+        // The end of the crown.
+        sparks = kit.motes(Array.from({ length: 150 }, (_, i) => { const a = i * 2.399963, h = i % 5 ? top(a) : 0.1, [x, y, z] = rim(a, h); return [x * 2.5, y * 2.5, z * 2.5, ['#ffab00', '#ffd23f', '#ff8f1c', '#ff4f9a', '#ffc22e'][i % 5]]; }), { heart: [0, -1.2, 0], burst: 2.7, size: 0.44, seed: 3, from: (f, p) => p.slice(0, 3), order: 6 }),
+        shower = kit.spray(60, { colors: ['#ffd45c', '#ffffff', '#ff9ac8', '#ffe9a0'], size: 0.27, spread: [4.4, 1.0, 1.4], dir: [0, -2.6, 0], scatter: [0.4, 0.6, 0.3], wobble: 0.16, rate: 0.33, once: true, grow: [1.1, 0.6] }),
+        rings = [0, 1, 2].map((i) => kit.ring([['#ffc22e', '#fff3b8'], ['#ff8fc4', '#ffffff'], ['#ffc22e', '#fff3b8']][i], { width: 0.14 })),
+        lips = kit.lips(),
+        blowing = (s) => span(s, 0.95, 1.15, 3.2, 3.45),
+        [mouth, tip, head] = [vec(0, 0, 0), vec(0, 0, 0), vec(0, 0, 0)],
+        [sinks, crowned, grows, breaks] = [14.8, 16.0, 16.75, 17.2],
+        look = track([[0.3, 0.2, 2.0, 0.2], [1.6, 0, 5.4, 0], [3.7, 0, 5.8, 0], [4.8, -3.4, 5.0, -0.6], [6.2, -11.0, 7.2, -4.5], [7.4, -11.6, 9.0, -5.5], [8.6, -7.0, 9.2, -5.0], [9.8, 1.6, 7.0, -2.0], [11.0, 13.0, 4.0, 0], [12.0, 17.6, 2.6, 1.2], [13.0, 14.0, 2.6, 3.0], [14.2, 3.4, 3.0, 0.8], [15.0, 0, 3.4, 0], [17.0, 0, 3.7, 0], [18.2, 0, 3.5, 0], [19.8, 0.2, 2.0, 0.2]]),
+        dusk = line([0.7, 0, 2.0, 0.62, 14.6, 0.52, 16.0, 0.18, 17.4, 0.3, 19.6, 0]),
+        lens = line([0.4, 0.36, 1.8, 0.2, 8.6, 0.2, 10.6, 0.34, 13.4, 0.36, 15, 0.24, 18.2, 0.24, 19.8, 0.36]),
+        far = line([6.0, 0, 8.2, 11, 10.2, 23, 12.4, 41, 14, 46]),
+        zoom = line([0.2, 8.6, 1.6, 11, 4.4, 11.4, 6.2, 15.5, 8.8, 15.5, 10.6, 14, 12.6, 14, 15, 9.6, 17.0, 10.4, 18.2, 10.4, 20, 8.6]);
+      return {
+        lead(s) {
+          const [x, y, z] = way(s);
+          return { x, y, z, along: s > off + 0.1 && s < last - 0.35, fly: s > off && s < last - 0.05, walk: 0 };
+        },
+        act(s) {
+          const up = span(s, off, off + 0.5, last - 0.55, last - 0.05),
+            { lean, roll } = glide(way, clamp(s, off + 0.15, last - 0.15)),
+            blow = span(s, 0.7, 1.1, 3.2, 3.6),
+            queen = span(s, crowned - 0.2, crowned + 0.2, breaks + 0.05, breaks + 0.5),
+            bow = arc(s, last + 0.15, crowned + 0.05) + span(s, 17.7, 18.2, 18.8, 19.4);
+          return {
+            nod: -0.35 * span(s, 0.1, 0.4, 0.7, 1.0) - 0.95 * blow + 0.08 * up - 0.34 * queen + 0.6 * bow,
+            look: 0.16 * Math.sin((s - 1.15) * 3.2) * blow + 0.14 * Math.sin(s * 1.7) * up,
+            lean: up * lean - 0.16 * blow - 0.1 * queen,
+            roll: up * roll,
+            squash: 0.1 * arc(s, 0.4, 1.0) + 0.14 * arc(s, off - 0.4, off + 0.05) + 0.14 * arc(s, last - 0.05, last + 0.4),
+            spread: 0.55 * blow + queen + 0.75 * bow,
+            raise: 0.8 * queen,
+            wag: 0.5 * queen + 0.4 * span(s, 18.9, 19.2, 20, 20.4),
+            shine: span(s, 1, 1.6, 19, 20.4),
+            joy: span(s, 3.5, 3.6, 4.0, 4.15) + span(s, crowned + 0.05, crowned + 0.2, breaks + 0.4, breaks + 0.55) + span(s, 19.0, 19.15, 20.1, 20.3),
+          };
+        },
+        dress(s, k) {
+          lips(0.5 * k * blowing(s));
+          curtsy(kit, k * (arc(s, last + 0.15, crowned + 0.05) + span(s, 17.7, 18.2, 18.8, 19.4)));
+          parts.tail.rotation.z += k * (0.12 * Math.sin(s * 2.2) - 0.25) * span(s, off, off + 0.5, last - 0.6, last);
+        },
+        light(s, k) {
+          // The crown: above the island, on her head, and round her at last.
+          const high = [0, 8.9 + 0.12 * Math.sin(s * 1.6), -1.2],
+            sunk = step(s, sinks, crowned),
+            risen = step(s, grows, breaks),
+            size = mix(mix(2.75, 0.62, sunk), 2.5, risen),
+            alive = Number(s < breaks);
+          kit.on(kit.pet.head, 0, 0.3, 0, head);
+          crown.position.set(mix(mix(high[0], head.x, sunk), 0, risen), mix(mix(high[1], head.y, sunk), 5.0, risen), mix(mix(high[2], head.z, sunk), 0, risen));
+          crown.rotation.set(0.12 * (1 - sunk), 0.35 * Math.max(0, s - 3.3) - 0.2, 0);
+          crown.scale.setScalar(size);
+          band.set(k * alive * Number(s > 1.15), 0, clamp((s - 1.15) / 0.85, 0, 1));
+          peaks.set(k * alive * Number(s > 2), 0, clamp((s - 2) / 1.3, 0, 1));
+          silk.set(k * alive * 0.8 * step(s, 2.9, 3.7));
+          jewels.fade(k * alive * step(s, 2.9, 3.4));
+          aureole.mesh.position.set(crown.position.x, crown.position.y + size * 0.5, crown.position.z - 1.2);
+          aureole.mesh.scale.setScalar(size * 1.9);
+          aureole.set(k * alive * 0.42 * step(s, 2.6, 3.6) * (0.9 + 0.1 * Math.sin(s * 3)));
+          // Her breath reaches it.
+          if (s < 3.6) {
+            kit.mouth(mouth);
+            tip.set(...pen(s));
+            crown.updateWorldMatrix(true, false);
+            crown.localToWorld(tip).sub(kit.g.position);
+            for (const { mesh } of breath) kit.aim(mesh, mouth, tip);
+            dust.mesh.position.copy(tip);
+          }
+          breath.forEach((q) => q.set(k * blowing(s), 0, clamp((s - 0.95) / 0.3, 0, 1)));
+          dust.set(s, k * span(s, 1.1, 1.3, 3.2, 3.5));
+          ribbons.forEach((q) => q.set(k * span(s, off + 0.1, off + 0.6, last - 0.2, last + 0.9), s - off - 0.12, 3.3));
+          for (const { p, t } of fires) { const u = s - t; p.set(k * Number(u > 0), 1.4 * (1 - (1 - clamp(u / 0.7, 0, 1)) ** 2) * 0.9, clamp((u - 0.45) / 1.6, 0, 1)); }
+          // The wave: the castle first, then the garden, the fall and the bridge.
+          const lit = span(s, 6.0, 7.0, 17.6, 19.8);
+          kit.wave(k * lit, { ...((p) => ({ x: p[0], z: p[2] }))(at(-10.4, 0, -4)), r: far(s), full: true, breadth: 3.4, color: '#ffc63a', gleam: 0.48, push: 0, lift: 3.5 });
+          lanes.forEach((q, i) => q.set(k * 0.85 * span(s, 8.2, 8.8, 17.6, 19.4), 0, ease(clamp((s - 8.3 - 0.35 * i) / 3.4, 0, 1))));
+          if (rails) {
+            rails.forEach((q) => q.set(k * span(s, 11.0, 11.4, 14.2, 15.4), 0, ease(clamp((s - 11.0) / 1.9, 0, 1))));
+            gild.set(k * span(s, 11.2, 12.2, 14.4, 15.6));
+            glitter.mesh.position.set(...at(16.75, 1.2, 8.7));
+            glitter.set(s, k * span(s, 11.2, 12.0, 14.4, 15.4));
+          }
+          sparks.mesh.position.set(0, 5.0, 0);
+          sparks.mesh.rotation.y = crown.rotation.y;
+          sparks.set(k * Number(s >= breaks - 0.02), 1, clamp((s - breaks) / 2.4, 0, 1));
+          shower.mesh.position.set(0, 7.4, 0);
+          shower.set(s - breaks - 0.3, k * Number(s > breaks + 0.3));
+          rings.forEach((ring, i) => { const u = clamp((s - [last, crowned + 0.05, breaks][i]) / 1.2, 0, 1); ring.set(k * (u > 0 ? (1 - u) ** 0.8 : 0), 0.5 + [2.4, 2.4, 5.6][i] * u ** 0.65); });
+          kit.sky(k * dusk(s), evening);
+        },
+        view(s) {
+          const [x, y, z] = look(s),
+            wide = zoom(s);
+          return { x, y, z, wide, high: Math.max(8.4, wide * 1.04 + 1.4), tilt: lens(s) };
         },
       };
     },

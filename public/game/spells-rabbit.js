@@ -739,4 +739,157 @@ export const scores = {
       };
     },
   },
+
+  // One whirl, and a ring of light leaps out from her like the ring of Saturn.
+  // On it she surfs round the little planet, leaning with her body and with both
+  // her ears, and her last leap breaks it into stars.
+  38: {
+    seconds: 11.8,
+    still: 6.3,
+    room: 3.4,
+    hush: [[0.7, 1.1, 'whirl'], [2.4, 4.6, 'wind'], [7.1, 1.3, 'whirl']],
+    tune: [
+      [0.25, 0, 0.8, 0.34], [0.55, 7, 0.8, 0.34], [0.8, 12, 0.5, 0.34], [0.95, 16, 0.5, 0.34], [1.1, 19, 0.5, 0.36], [1.25, 24, 1.1, 0.4],
+      [2.4, 0, 1, 0.4], [2.4, 12, 0.6, 0.36], [2.79, 16, 0.6, 0.34], [3.18, 19, 0.6, 0.34], [3.57, 5, 1, 0.4], [3.57, 21, 0.6, 0.38], [3.96, 17, 0.6, 0.34], [4.35, 12, 0.6, 0.34], [4.74, 7, 1, 0.4], [4.74, 14, 0.6, 0.36], [5.13, 19, 0.6, 0.36], [5.52, 23, 0.6, 0.38], [5.91, 0, 1, 0.4], [5.91, 24, 0.7, 0.42], [6.3, 19, 0.6, 0.36], [6.69, 16, 0.6, 0.36],
+      [7.1, 7, 0.4, 0.36], [7.24, 12, 0.4, 0.36], [7.38, 16, 0.4, 0.38], [7.52, 19, 0.4, 0.38], [7.66, 24, 1, 0.42], [8.5, 0, 2, 0.48], [8.5, 12, 2, 0.46], [8.56, 16, 2, 0.42], [8.62, 19, 2, 0.42], [9.2, 24, 0.9, 0.34], [9.5, 28, 0.9, 0.32], [9.8, 31, 1.6, 0.32],
+    ],
+    stage(kit) {
+      const { parts, vec } = kit,
+        [radius, high, tx, tz] = [3.1, 2.1, 0.3, 0.16],
+        // A place on the tilted ring: 0 is in front, and then it goes to the right.
+        on = (a, up = 0) => {
+          const [px, pz] = [radius * Math.sin(a), radius * Math.cos(a)],
+            [x, y] = [px * Math.cos(tz) - up * Math.sin(tz), px * Math.sin(tz) + up * Math.cos(tz)];
+          return [x, high + y * Math.cos(tx) - pz * Math.sin(tx), y * Math.sin(tx) + pz * Math.cos(tx)];
+        },
+        [from, to, first, last] = [-0.95, tau + 0.3, 2.4, 7.1],
+        // Faster where it goes down and slower where it goes up.
+        rounds = Array.from({ length: 17 }, (_, i) => mix(from, to, i / 16)).reduce((list, a, i) => [...list, [i ? list[i - 1][0] + 1 / (1 + 0.25 * Math.cos(a - (to - from) / 32)) : 0, a]], []).map(([t, a], _, { 16: [all] }) => [mix(first, last, t / all), a]),
+        angle = (s) => { const i = clamp(rounds.findIndex(([t]) => t > s), 1, 16), [[t, a], [u, b]] = [rounds[s >= last ? 15 : i - 1], rounds[s >= last ? 16 : i]]; return mix(a, b, clamp((s - t) / (u - t), 0, 1)); },
+        landed = 8.5,
+        // The ring gives way a little under her.
+        way = track([[0.7, 0, 0, 0], [1.0, 0, 0.3, 0], [1.65, 0, 0.42, 0], [2.02, -1.35, 3.0, 1.05], ...rounds.map(([t, a]) => [t, ...on(a, -0.12)]), [7.45, 1.35, 3.9, 2.3], [7.85, 0.55, 4.85, 1.1], [8.28, 0.06, 1.7, 0.2], [landed, 0, 0, 0]]),
+        riding = (s) => span(s, first - 0.15, first + 0.2, last - 0.15, last + 0.15),
+        // She looks where she goes, and always a bit towards us.
+        facing = (a) => a + pi / 2 - 1.1 * Math.sin(a + pi / 2),
+        heading = (s) => (s < first ? kit.front + 2 * tau * ease((s - 0.7) / 1.05) + (facing(from) - kit.front) * step(s, 1.8, first) : s < last ? 2 * tau + facing(angle(s)) : mix(2 * tau + facing(to), 3 * tau + kit.front, step(s, last, 8.3))),
+        // How she leans: into the curve, and straight up from the ring.
+        lean = (s) => {
+          const a = angle(s),
+            h = heading(s),
+            [x, z] = [-0.24 * Math.sin(a) - tz * 0.4, -0.24 * Math.cos(a) + tx * 0.4];
+          return [x * Math.cos(h) - z * Math.sin(h), x * Math.sin(h) + z * Math.cos(h)];
+        },
+        bands = [[1.84, 0.05, '#ffd45c'], [2.07, 0.1, '#ffae78'], [2.37, 0.13, '#fff0c0'], [2.73, 0.16, '#ff94cc'], [3.12, 0.17, '#ffffff'], [3.48, 0.12, '#7fd6ff'], [3.71, 0.045, '#ffd45c']],
+        disc = group(kit.g, 0, high, 0, true),
+        circle = (r) => curve(72, (f) => [r * Math.sin(f * tau), 0, r * Math.cos(f * tau)]),
+        hoop = kit.stroke(bands.map(([r, width, colors]) => ({ points: circle(r), width, colors })), { face: [0, 1, 0], core: 0, edge: 0.3, taper: 0, soft: 0, tip: 1000, shimmer: 0.12, parent: disc, order: 2 }),
+        veil = kit.stroke([{ points: circle(2.78), width: 1.05, colors: ['#ffc890', '#ffd0f0', '#b8d8ff', '#ffc890'] }], { face: [0, 1, 0], core: 0, edge: 0.5, taper: 0, soft: 0, tip: 1000, parent: disc, order: 1 }),
+        // It is made of little stars, and at last one sees it.
+        pieces = kit.motes(Array.from({ length: 126 }, (_, i) => { const [r, , c] = bands[i % 7], a = i * 2.399963; return [r * Math.sin(a), 0.02, r * Math.cos(a), i % 3 ? c : '#ffffff']; }), { heart: [0, -2.1, 0], burst: 1.25, size: 0.36, seed: 5, parent: disc, from: (f, p) => p.slice(0, 3) }),
+        planet = kit.thing((o) => {
+          const r = 1.18;
+          oval(o, { c: ['#ff8f5a', '#ffdf9a'], glow: 0.35, shine: 0.6 }, 0, 0, 0, r, r, r, 26);
+          for (const [y, h, c] of [[-0.66, 0.08, '#ffc27a'], [-0.3, 0.13, '#fff0cc'], [0.1, 0.07, '#ff7f9c'], [0.46, 0.12, '#fff0cc'], [0.8, 0.07, '#ffb070']]) ring(o, { c, glow: 0.4 }, 0, y * r, 0, (Math.sqrt(1 - y * y) - 0.012) * r, 0.03 * r, 1, true, 6, 44).scale.z = h / 0.03;
+          for (const [x, y, z, q] of [[0.42, 0.33, 0.85, 0.15], [-0.62, -0.05, 0.79, 0.12], [0.2, -0.42, -0.89, 0.18], [-0.5, 0.35, -0.8, 0.13]]) oval(o, { c: '#ff9f6a', glow: 0.35 }, x * r * 0.97, y * r * 0.97, z * r * 0.97, q * r, q * r, q * r * 0.6, 9);
+        }, disc),
+        glow = kit.disc(2.1, ['#ffcf70', '#ff8fc0'], { face: [0, 0, 1], core: 0, edge: 1, order: 0 }),
+        dust = kit.motes(Array.from({ length: 34 }, (_, i) => { const u = 1 - (2 * i + 1) / 34, w = i * 2.4, h = Math.sqrt(1 - u * u); return [h * Math.cos(w) * 1.1, high + u * 1.1, h * Math.sin(w) * 1.1]; }), { heart: [0, high, 0], burst: 1.6, size: 0.3, seed: 8, colors: ['#ffd45c', '#ffffff', '#ff94cc'], from: (f, p) => p.slice(0, 3) }),
+        // Under her feet the ring shines, and stars fly up behind her.
+        normal = on(0, 1).map((v, i) => v - on(0)[i]),
+        wake = kit.trail((u) => { const [x, y, z] = way(u + first); return [x + normal[0] * 0.17, y + normal[1] * 0.17, z + normal[2] * 0.17]; }, last - first, { width: 0.3, face: normal, colors: ['#ffffff', '#ffe27a', '#ffffff'], core: 0.3, edge: 0.7, soft: 0.6, tip: 1000, order: 3 }),
+        board = group(kit.g, 0, 0, 0, true),
+        deck = kit.stroke([{ points: curve(22, (f) => { const u = f * 2 - 1; return [0, 0.34 * Math.abs(u) ** 3, u * 1.35]; }), width: (f) => 0.44 * Math.sqrt(Math.max(0, 1 - (2 * f - 1) ** 2)), colors: ['#ffa51f', '#ffd23f', '#ffa51f'] }], { face: [0, 1, 0], core: 0.5, edge: 0.2, taper: 0, soft: 0, tip: 1000, parent: board, order: 4 }),
+        foam = kit.spray(44, { colors: ['#ffffff', '#ffd45c', '#ff94cc', '#7fd6ff'], size: 0.26, spread: [0.25, 0.05, 0.4], dir: [0, 1.15, -2.9], scatter: [0.9, 0.6, 0.9], fall: 1.5, rate: 1.25, grow: [1.1, 0.5] }),
+        shock = [0, 1].map((i) => kit.ring(i ? ['#ff94cc', '#ffffff'] : ['#ffffff', '#ffd45c'], { width: 0.14 })),
+        rain = kit.spray(40, { colors: ['#ffd45c', '#ffffff', '#ff94cc', '#7fd6ff'], size: 0.24, spread: [3.0, 0.7, 0.9], dir: [0, -1.7, 0], scatter: [0.4, 0.5, 0.3], wobble: 0.16, rate: 0.4, once: true, grow: [1.1, 0.6] }),
+        ahead = vec(0, 0, 0);
+      return {
+        lead(s) {
+          const [x, y, z] = way(s);
+          return { x, y, z, heading: heading(s), fly: false, air: clamp(y * 0.4, 0, 1), free: s > 0.7 && s < 8.4, walk: 0 };
+        },
+        act(s) {
+          const go = riding(s),
+            whirl = span(s, 0.7, 0.95, 1.5, 1.8),
+            leap = span(s, 7.15, 7.45, 8.1, 8.5),
+            proud = span(s, 8.75, 9.15, 10.4, 10.9);
+          return {
+            nod: -0.4 * span(s, 0.1, 0.35, 0.5, 0.7) - 0.25 * whirl + 0.1 * go - 0.3 * proud + 0.42 * arc(s, 10.6, 11.6),
+            look: -0.75 * go * Math.sin(heading(s)),
+            both: 0.95 * whirl + 0.15 * go + leap + 0.95 * proud,
+            squash: 0.16 * arc(s, 0.42, 0.78) + 0.1 * go + 0.14 * arc(s, 6.8, 7.2) - 0.05 * leap + 0.2 * arc(s, landed - 0.06, landed + 0.4),
+            wag: 0.6 * proud,
+            shine: span(s, 0.6, 1.0, 10.6, 11.6),
+            joy: span(s, 3.1, 3.25, 4.1, 4.3) + span(s, 5.9, 6.05, 7.3, 7.5) + span(s, 8.8, 8.95, 10.5, 10.7),
+          };
+        },
+        dress(s, k) {
+          const go = k * riding(s),
+            [lx, lz] = lean(s),
+            whirl = span(s, 0.7, 0.95, 1.5, 1.8),
+            leap = span(s, 7.1, 7.4, 8.15, 8.5),
+            proud = span(s, 8.75, 9.15, 10.4, 10.9);
+          kit.turn('x', lz * go, 0, 0, 0);
+          kit.turn('z', -lx * go, 0, 0, 0);
+          // Head over heels in the last leap.
+          const over = tau * ease((s - 7.25) / 1.0);
+          if (over > 0 && over < tau) kit.turn('x', over, 0, 0.95, 0);
+          for (const { leg, d } of parts.legs) {
+            leg.rotation.z += d * 0.34 * go;
+            leg.rotation.x += k * (0.9 * leap - 0.12 * d * go);
+          }
+          for (const { arm, d } of parts.arms) arm.rotation.z += d * go * (0.95 + 0.5 * d * lx + 0.08 * Math.sin(s * 4.3 + d));
+          ears(kit, k * Math.max(whirl, riding(s), leap, 0.6 * proud), (d) => ({
+            open: clamp(0.75 * whirl + 0.7 * riding(s) + leap + 0.5 * proud, 0, 1),
+            droop: 0.06,
+            wave: 0.13 * Math.sin(s * 5.5 + d),
+            back: 0.25 * riding(s),
+            // The one inside the curve is low, the other one is high.
+            turn: [0, 0, 0.12 + riding(s) * (0.2 + 1.5 * d * lx)],
+          }));
+        },
+        light(s, k) {
+          const born = ease((s - 0.95) / 1.0),
+            down = step(s, 7.15, 8.35),
+            broken = clamp((s - landed) / 1.9, 0, 1),
+            whole = k * Number(s > 0.95) * Math.min(1, born * 4) * (1 - step(s, landed, landed + 0.3)),
+            a = angle(s),
+            weigh = 0.045 * riding(s);
+          disc.position.y = mix(mix(1.0, high, born), 0.13, down);
+          disc.rotation.x = (tx * born + weigh * Math.cos(a)) * (1 - down);
+          disc.rotation.z = (tz * born - weigh * Math.sin(a)) * (1 - down);
+          disc.scale.setScalar(0.17 + 0.83 * born * (1 + 0.1 * arc(s, 1.6, 2.3)));
+          hoop.set(whole);
+          veil.set(whole * 0.4);
+          pieces.mesh.rotation.y = 0.35 * Math.min(s, landed);
+          pieces.set(s < landed ? whole * 0.85 : k, 1, broken, s < landed ? 0.55 + 0.12 * Math.sin(s * 9) : 1.15 - 0.4 * broken);
+          const ball = step(s, 1.95, 2.6) * (1 - step(s, 6.75, 7.2));
+          planet.scale.setScalar(Math.max(0.01, ball * (1 + 0.12 * arc(s, 2.3, 2.9))));
+          planet.rotation.y = s * 0.7;
+          planet.fade(k * Number(ball > 0.01));
+          glow.mesh.position.set(0, high, -1.4);
+          glow.set(k * 0.55 * ball);
+          dust.set(k * Number(s > 6.95), 1, clamp((s - 6.95) / 1.3, 0, 1));
+          const here = way(s),
+            next = way(s + 0.05);
+          board.position.set(...here);
+          board.position.y += 0.05;
+          board.up.set(...normal).add(vec(-0.34 * Math.sin(a), 0, -0.34 * Math.cos(a)));
+          ahead.set(here[0] + (next[0] - here[0]) * 20, here[1] + 0.05 + (next[1] - here[1]) * 20, here[2] + (next[2] - here[2]) * 20);
+          if (s > 1.9 && s < 7.6) board.lookAt(kit.g.localToWorld(ahead));
+          deck.set(k * span(s, 2.0, 2.35, 7.15, 7.5));
+          wake.set(k * 0.9 * riding(s), s - first, 1.15);
+          foam.mesh.position.set(...here);
+          foam.mesh.rotation.y = a + pi / 2;
+          foam.set(s, k * riding(s));
+          shock.forEach((q, i) => { const u = clamp((s - landed - 0.12 * i) / 0.9, 0, 1); q.set(k * (u > 0 ? (1 - u) ** 0.8 : 0), 0.5 + 4.2 * u ** 0.7); });
+          rain.mesh.position.set(0, 5.2, 0.2);
+          rain.set(s - 8.8, k * Number(s > 8.8));
+          kit.sky(k * 0.45 * span(s, 0.9, 1.8, 8.6, 10.4), evening);
+        },
+        view: (s) => ({ x: 0, y: mix(2.2, 3.05, span(s, 0.6, 1.7, 8.8, 10.4)), wide: mix(8.2, 9.2, span(s, 0.6, 1.7, 8.8, 10.4)), high: 9.4, tilt: 0.36 }),
+      };
+    },
+  },
 };

@@ -741,7 +741,7 @@ export const scores = {
         // How much of the bow her tail has painted, and has gone through again.
         painted = (s) => ease(clamp((s - 2.75) / 3.6, 0, 1)) * 0.3 + 0.7 * clamp((s - 2.75) / 3.6, 0, 1),
         passed = (s) => clamp((s - 7.2) / 2.3, 0, 1),
-        rainbow = kit.stroke(bands.map((c, j) => ({ points: curve(64, (f) => bow(f * pi, (3 - j) * 0.2)), width: 0.115, colors: c })), { core: 0.12, edge: 0.4, taper: 0, soft: 0.07, tip: 1000, shimmer: 0.08, order: 2 }),
+        rainbow = kit.stroke(bands.map((c, j) => ({ points: curve(64, (f) => bow(f * pi, (3 - j) * 0.2)), width: 0.115, colors: c })), { core: 0.12, edge: 0.4, taper: 0, soft: 0.07, fade: 1, tip: 22, shimmer: 0.08, order: 2 }),
         sheen = kit.stroke([{ points: curve(64, (f) => bow(f * pi)) }], { width: 1.15, colors: ['#ffd76a', '#fff0b0', '#ffd76a'], core: 0, edge: 1, taper: 0, soft: 0, tip: 1000, order: 1 }),
         spills = Array.from({ length: 8 }, (_, i) => {
           const a = pi * (1 - (i + 0.5) / 8);
