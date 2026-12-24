@@ -7,7 +7,8 @@ import {SUBJECTS, MAX_WORLD_LEVEL, prunePast, allProgress, studentProgress, awar
 import {gameTables, gameWorld} from './game-world.mjs';
 import {extendVisit, grantBonus, timeLeft, timeRows} from './game-time.mjs';
 import {updateGift} from './game-gifts.mjs';
-import {forgetVoice, isVoice, readVoice, sendVoice, voiceSigns} from './game-voice.mjs';
+import {forgetVoice, readVoice, releaseVoice, sendVoice, voiceSigns} from './game-voice.mjs';
+import {asVoice} from './voice-sound.mjs';
 import {heaviest} from './public/game/voice-rules.js';
 import {migrate, runBatch, changes, tables} from './schema.mjs';
 export { exercises };
@@ -129,14 +130,18 @@ async function payload(request) {
   catch { return null; }
 }
 // Voice bubbles: POST sends one, GET listens to one, DELETE lets it go once it
-// was heard to the end. Whose sister this is follows from the link alone. All
-// of it belongs to a visit, except letting go, which gives her nothing.
+// was heard to the end, or with `unplayable` when no sound can be made of it.
+// Whose sister this is follows from the link alone. All of it belongs to a
+// visit, except letting go, which gives her nothing.
 async function voice(request, db, student, now) {
-  const {method} = request, bubble = new URL(request.url).searchParams.get('id');
+  const {method} = request, {searchParams} = new URL(request.url), bubble = searchParams.get('id'), print = searchParams.get('unplayable');
   if (!['GET','POST','DELETE'].includes(method)) return asJSON({error:'method'},405);
   if (!isCommand(bubble)) return asJSON({error:'invalid'},400);
   if (method === 'DELETE') {
-    if ((await gameTables(db)).voice) await forgetVoice(db,student,bubble);
+    if (print !== null && !/^[0-9a-f]{64}$/.test(print)) return asJSON({error:'invalid'},400);
+    if (!(await gameTables(db)).voice) return asJSON({ok:true});
+    if (print === null) await forgetVoice(db,student,bubble);
+    else if (!await releaseVoice(db,student,bubble,print)) return asJSON({error:'kept'},409);
     return asJSON({ok:true});
   }
   const world=await gameWorld(db,student,now);
@@ -148,8 +153,9 @@ async function voice(request, db, student, now) {
   }
   const sound=await content(request,heaviest);
   if (!sound) return asJSON({error:'large'},413);
-  if (!isVoice(request.headers.get('Content-Type'),sound)) return asJSON({error:'invalid'},400);
-  const sent=await sendVoice(db,student,bubble,sound,israelDay(now));
+  const clean=asVoice(request.headers.get('Content-Type'),sound);
+  if (!clean) return asJSON({error:'invalid'},400);
+  const sent=await sendVoice(db,student,bubble,clean,israelDay(now));
   return asJSON({...(sent ? {} : {error:'waiting'}),voice:await voiceSigns(db,student)},sent ? 200 : 409);
 }
 

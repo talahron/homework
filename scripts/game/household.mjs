@@ -184,13 +184,15 @@ export async function household(stages, { parts = 12 } = {}) {
   // Voice bubbles without a page: what another device of hers would do.
   const enter = (student) => fetch(host + '/api/game/enter', { method: 'POST', headers: { authorization: 'Bearer ' + keys[student] } }),
     voice = (student, method, id, body) => fetch(host + '/api/game/voice?id=' + id, { method, headers: { authorization: 'Bearer ' + keys[student], 'content-type': kind }, body }),
-    rows = (table) => db.prepare('SELECT * FROM ' + table).all().map((row) => ({ ...row }));
+    rows = (table) => db.prepare('SELECT * FROM ' + table).all().map((row) => ({ ...row })),
+    // Puts something into the only place that waits for her, past the Worker.
+    spoil = (audio) => db.prepare('UPDATE voice_bubbles SET audio=?').run(audio);
   function close() {
     server.closeAllConnections();
     server.close();
     db.close();
   }
-  return { award, study, gifts, play, enter, voice, rows, close, keys, host, allow: (student, n = 1) => allow(host, keys.parent, student, n), leave: (student, ms) => leave(db, student, ms), settle: (student) => settle(db, student), visit: (student) => visit(db, student) };
+  return { award, study, gifts, play, enter, voice, rows, spoil, close, keys, host, allow: (student, n = 1) => allow(host, keys.parent, student, n), leave: (student, ms) => leave(db, student, ms), settle: (student) => settle(db, student), visit: (student) => visit(db, student) };
 }
 
 // Where to stand so that the action button offers this thing and nothing else:

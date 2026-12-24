@@ -13,6 +13,7 @@ import { readFileSync } from 'node:fs';
 import { Miniflare, convertV4MiniflareOptions } from 'miniflare';
 import { heaviest, kind } from '../../public/game/voice-rules.js';
 import { silence } from '../voice-sample.mjs';
+import { asVoice } from '../../voice-sound.mjs';
 
 const roles = ['beginner', 'advanced', 'parent'];
 const tokens = Object.fromEntries(roles.map((r) => [r, randomBytes(32).toString('hex')]));
@@ -155,8 +156,8 @@ test('voice bubbles on D1: whole recordings, one per child, nothing twice, and l
   }
   const [first, second, answer] = [randomUUID(), randomUUID(), randomUUID()],
     // As heavy as a recording may be: a packet of silence and what fills it.
-    heavy = silence(5, { packet: [0xf8, 0xff, 0xfe, ...Array.from({ length: 174 }, (_, i) => i)] }),
-    light = silence(5);
+    heavy = asVoice('audio/webm', silence(5, { packet: [0xf8, 0xff, 0xfe, ...Array.from({ length: 180 }, (_, i) => i)] })),
+    light = asVoice('audio/webm', silence(5));
   assert(heavy.length > heaviest * 0.95 && heavy.length <= heaviest, String(heavy.length));
   // Two recordings and their repetitions, all at once.
   const replies = await Promise.all([first, second, first, second, first, second].map((id) => voice('advanced', 'POST', id, id === first ? heavy : light))),
@@ -186,6 +187,12 @@ test('voice bubbles on D1: whole recordings, one per child, nothing twice, and l
   // A page that never got its answer asks again: delivered, and not once more.
   const late = await voice('advanced', 'POST', sent, light);
   assert.deepEqual([late.status, await late.json()], [200, { voice: { waiting: answer, sent: null } }]);
+  // One that nobody can play goes only by the print of exactly this recording.
+  const print = (sound) => createHash('sha256').update(sound).digest('hex');
+  assert.equal((await voice('advanced', 'DELETE', answer + '&unplayable=' + print(heavy))).status, 409);
+  assert.equal((await sql('SELECT recipient,id FROM voice_bubbles')).results.length, 1);
+  assert.equal((await voice('advanced', 'DELETE', answer + '&unplayable=' + print(light))).status, 200);
+  assert.deepEqual((await sql('SELECT recipient,id FROM voice_bubbles')).results, []);
   assert.deepEqual((await sql('SELECT id,student,day FROM voice_receipts ORDER BY student')).results, [
     { id: sent, student: 'advanced', day: today },
     { id: answer, student: 'beginner', day: today },

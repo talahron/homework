@@ -8,10 +8,10 @@ import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { sqliteD1 } from './sqlite-d1.mjs';
 import { handleApi } from './app.mjs';
-import { isVoice, soundLength } from './game-voice.mjs';
+import { asVoice, soundLength } from './voice-sound.mjs';
 import { migrations, SCHEMA_VERSION, tables } from './schema.mjs';
 import { blowers, heaviest, kind, longest, opens, spoken } from './public/game/voice-rules.js';
-import { silence } from './scripts/voice-sample.mjs';
+import { element, opusHead, real, silence } from './scripts/voice-sample.mjs';
 
 const roles = ['beginner', 'advanced', 'parent'];
 const tokens = Object.fromEntries(roles.map((r, i) => [r, 'abc'[i].repeat(64)]));
@@ -19,9 +19,11 @@ const keys = Object.fromEntries(roles.map((r) => [createHash('sha256').update(to
 const morning = Date.parse('2026-12-21T08:00:00Z');
 const minutes = (n) => n * 60000;
 const night = { left: 0, running: false, sun: 0 };
-const voice = silence(spoken),
+const isVoice = (type, bytes) => !!asVoice(type, bytes);
+// The way the Worker writes them down, so that they come back as they were sent.
+const voice = asVoice(kind, silence(spoken)),
   // Another one, to tell them apart.
-  other = silence(spoken, { packet: [0xf8, 0xff, 0xfe, 0] });
+  other = asVoice(kind, silence(spoken, { packet: [0xf8, 0xff, 0xfe, 0] }));
 
 // Both children play, and the elder one is at stage 11.
 async function family(t, { stages = { advanced: opens }, playing = true, sql = new DatabaseSync(':memory:') } = {}) {
@@ -80,7 +82,7 @@ test('only a short WebM recording with one Opus track is a voice', () => {
     'written while recording, without sizes': { live: true },
     'blocks in groups': { grouped: true },
     'the second track number': { number: 2 },
-    'three frames in a packet': { packet: [0xfb, 3, 0xff, 0xfe], each: 60 },
+    'three frames in a packet': { packet: [0xfb, 3, 0xff, 0xfe, 0xff, 0xfe, 0xff, 0xfe], each: 60 },
     'two frames of ten milliseconds': { packet: [0xf1, 0xff, 0xfe] },
     'speech at low quality': { packet: [0x58, 0xff], each: 60 },
   }))
@@ -95,6 +97,7 @@ test('only a short WebM recording with one Opus track is a voice', () => {
     'packed blocks': silence(5, { flags: 0x82 }),
     'an impossible packet': silence(5, { packet: [0xfb, 48, 1] }),
     'no sound': silence(0),
+    'less than a word': silence(0.9),
     'one that is cut off': voice.subarray(0, voice.length - 1),
     'one with something behind it': Uint8Array.from([...voice, 7]),
     'one inside another': Uint8Array.from([...voice, ...voice]),
@@ -110,6 +113,119 @@ test('only a short WebM recording with one Opus track is a voice', () => {
     soundLength(voice.with(i, voice[i] ^ 0xff));
   }
   assert(tables.voice_bubbles.includes('AND ' + heaviest + ')'), 'the table allows what the rules allow');
+});
+
+test('a voice is as long as its clock says, not only as long as its packets', () => {
+  // However the clock is written down, what a player does with it counts.
+  for (const [name, options] of Object.entries({
+    'a clock of half milliseconds': { tick: 5e5, clock: (ms) => ms * 2 },
+    'how long it is': { info: element(0x4489, real(spoken * 1000)) },
+    'a pause, because the phone was busy': { clock: (ms) => (ms < 2000 ? ms : ms + 700) },
+    'packets that came a little early or late': { clock: (ms) => ms + (ms % 60 ? 0 : 15) },
+    'how long each block is': { grouped: true, inGroup: element(0x9b, [20]) },
+    'a track that is not stretched': { inTrack: element(0x23314f, real(1)) },
+    'the delay of the encoder': { opus: opusHead({ skip: 312 }), inTrack: element(0x56aa, [0x63, 0x2e, 0xa0]) },
+  }))
+    assert(isVoice(kind, silence(spoken, options)), name);
+  assert.equal(soundLength(silence(spoken, { clock: (ms) => (ms < 2000 ? ms : ms + 700) })), 5700);
+  const refused = {
+    // The packets say five seconds in every one of these.
+    'five seconds that play for eighty': { tick: 16e6 },
+    'the same, with a stretched track': { inTrack: element(0x23314f, real(16)) },
+    'five seconds that rush by in a moment': { tick: 1000 },
+    'a clock that stands still': { tick: 0 },
+    'a part that begins a minute later': { clock: (ms) => (ms < 3000 ? ms : ms + 60000) },
+    'a block that comes far too late': { clock: (ms) => (ms < 4900 ? ms : ms + 20000) },
+    'all of them too late': { clock: (ms) => ms + 9000 },
+    'a clock that runs backwards': { clock: (ms) => (ms % 1000 < 500 ? ms : ms - 40) },
+    'a file that says it takes eighty seconds': { info: element(0x4489, real(80000)) },
+    'a file that says it takes no time': { info: element(0x4489, real(0)) },
+    'a length that is no number': { info: element(0x4489, real(NaN)) },
+    'two clocks': { info: element(0x2ad7b1, [15, 66, 64]) },
+    'blocks that say they take ten seconds each': { grouped: true, inGroup: element(0x9b, [0x27, 0x10]) },
+    'blocks of which nothing is left': { grouped: true, inGroup: element(0x75a2, [1, 0x31, 0x2d, 0]) },
+    'a second time for the same part': { inCluster: element(0xe7, [0]) },
+  };
+  for (const [name, options] of Object.entries(refused)) assert.equal(isVoice(kind, silence(spoken, options)), false, name);
+  assert.equal(soundLength(silence(spoken, { tick: 16e6 })), 79700, 'the clock counts');
+  // One that is on time, inside of a part that ends too early or too late.
+  const at = voice.findIndex((_, i) => voice[i] === 0xa3 && voice[i + 5] === 0x81);
+  for (const by of [-1, 1, 200]) assert.equal(isVoice(kind, voice.with(at + 4, voice[at + 4] + by)), false, 'a block ' + by + ' bytes longer');
+  const cluster = voice.findIndex((_, i) => voice[i] === 0x1f && voice[i + 1] === 0x43 && voice[i + 2] === 0xb6 && voice[i + 3] === 0x75);
+  for (const by of [-9, -1, 1, 9]) assert.equal(isVoice(kind, voice.with(cluster + 7, voice[cluster + 7] + by)), false, 'a part ' + by + ' bytes longer');
+});
+
+test('a voice has a head and packets that every browser understands', () => {
+  for (const [name, options] of Object.entries({ 'two channels': { channels: 2 }, 'a later version of the same kind': { opus: opusHead({ version: 2 }) }, 'an empty frame': { packet: [0xf8] }, 'frames of two sizes': { packet: [0xfa, 1, 7, 7, 7], each: 40 }, 'a packet that is filled up': { packet: [0xfb, 0x42, 1, 7, 7, 0], each: 40 }, 'frames that tell their sizes': { packet: [0xfb, 0x82, 1, 7, 7, 7], each: 40 } }))
+    assert(isVoice(kind, silence(spoken, options)), name);
+  const refused = {
+    'no head at all': { opus: null },
+    'an empty head': { opus: [] },
+    'a head of something else': { opus: opusHead({ magic: 'OpusTags' }) },
+    'a head that is cut off': { opus: opusHead().slice(0, 18) },
+    'a head with more behind it': { opus: opusHead({ table: [0] }) },
+    'a head of another kind': { opus: opusHead({ version: 16 }) },
+    'no channel': { opus: opusHead({ channels: 0 }) },
+    'no channel anywhere': { channels: 0 },
+    'three channels in the plain order': { channels: 3 },
+    'another number of channels in the track': { opus: opusHead({ channels: 2 }) },
+    'an order without its table': { opus: opusHead({ family: 1 }) },
+    'an order that names a channel which is not there': { opus: opusHead({ family: 1, table: [1, 0, 9] }) },
+    'an order of no meaning': { opus: opusHead({ family: 255, table: [1, 0, 0] }) },
+    'more to skip than there is': { opus: opusHead({ skip: 65535 }) },
+    'a delay of five seconds': { inTrack: element(0x56aa, [1, 0x2a, 5, 0xf2, 0]) },
+    'a second head': { inTrack: element(0x63a2, opusHead()) },
+    'a picture': { kind: 1 },
+    'a track that is packed or locked': { inTrack: element(0x6d80, element(0x6240, [])) },
+    'hidden blocks': { flags: 0x88 },
+    'a newer kind of file': { head: element(0x4285, [9]) },
+    'two frames of one and a half bytes': { packet: [0xf9, 7, 7, 7], each: 40 },
+    'a frame that is longer than its packet': { packet: [0xfa, 9, 7, 7], each: 40 },
+    'a size that is cut off': { packet: [0xfa, 255], each: 40 },
+    'no frame': { packet: [0xfb, 0, 7] },
+    'three frames in two bytes': { packet: [0xfb, 3, 7, 7], each: 60 },
+    'more filling than packet': { packet: [0xfb, 0x41, 9, 7] },
+    'filling without an end': { packet: [0xfb, 0x41, 255] },
+  };
+  for (const [name, options] of Object.entries(refused)) assert.equal(isVoice(kind, silence(spoken, options)), false, name);
+  // A frame has at most 1275 bytes.
+  const large = (n) => silence(0.02, { packet: [0xf8, ...Array(n).fill(7)] });
+  assert.deepEqual([soundLength(large(1275)), soundLength(large(1276))], [20, 0]);
+  // What is kept is written anew: the packets of the sound, and nothing else.
+  const told = silence(spoken, { info: element(0x5741, [...'a phone in a kitchen'].map((c) => c.charCodeAt(0))), live: true, opus: opusHead({ skip: 312 }), clock: (ms) => (ms < 2000 ? ms : ms + 700) }),
+    kept = asVoice(kind, told);
+  assert(Buffer.from(told).includes('kitchen') && !Buffer.from(kept).includes('kitchen'));
+  assert.deepEqual([soundLength(kept), asVoice(kind, kept)], [5000, kept], 'and it is a voice itself, with a clock of its own');
+  // Elements inside of each other, as deep as a file can be.
+  assert.equal(isVoice(kind, Uint8Array.from([...voice.subarray(0, voice.length - 1), ...Array(9000).fill([0xa0, 0xff]).flat()])), false);
+});
+
+test('a bubble that nobody can play makes room, and everything else stays', async (t) => {
+  const { sql, send, hear, call, look, reply, rows, pass } = await family(t),
+    id = randomUUID(),
+    print = (sound) => createHash('sha256').update(sound).digest('hex'),
+    release = (student, id, print) => call(student, 'DELETE', 'game/voice?id=' + id + '&unplayable=' + print);
+  assert.equal((await send('advanced', id)).status, 200);
+  // Something else arrived than what is kept here: the way was at fault.
+  for (const damaged of [voice.subarray(0, 2000), voice.with(900, 1), new Uint8Array(), other]) assert.deepEqual(await reply(await release('beginner', id, print(damaged))), [409, { error: 'kept' }]);
+  for (const no of ['', 'yes', print(voice).slice(1), print(voice).toUpperCase()]) assert.deepEqual(await reply(await release('beginner', id, no)), [400, { error: 'invalid' }], no);
+  // Neither her sister nor a parent can do it, and another key does nothing.
+  await release('advanced', id, print(voice));
+  assert.equal((await release('parent', id, print(voice))).status, 403);
+  await release('beginner', randomUUID(), print(voice));
+  assert.deepEqual([rows('voice_bubbles').length, (await look('beginner')).voice.waiting], [1, id]);
+  assert.deepEqual(await bytes(await hear('beginner', id)), voice);
+  // One that was accepted by an older Worker, and that no browser understands.
+  const mute = silence(spoken, { channels: 0 });
+  assert.equal((await send('advanced', randomUUID(), mute)).status, 400);
+  sql.prepare('UPDATE voice_bubbles SET audio=?').run(mute);
+  assert.equal((await send('advanced', randomUUID())).status, 409, 'it stands in the way');
+  assert.deepEqual(await reply(await release('beginner', id, print(voice))), [409, { error: 'kept' }]);
+  // After sunset as well, from two tabs, and once more later.
+  pass(minutes(60));
+  assert.deepEqual((await Promise.all([1, 2].map(() => release('beginner', id, print(mute))))).map((r) => r.status), [200, 200]);
+  assert.equal((await release('beginner', id, print(mute))).status, 200);
+  assert.deepEqual([rows('voice_bubbles'), rows('voice_receipts').length], [[], 1]);
 });
 
 test('a bubble goes to the sister and to nobody else, in both directions', async (t) => {
