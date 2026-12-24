@@ -129,12 +129,14 @@ const noon = { light: [1, 1, 1], shade: [1, 1, 1], rim: [1, 1, 1], fill: [1, 1, 
 // A show may tint the light of the hour for a while (`passing`), and send a
 // wave of magic through all that is painted: `wave` is its middle x, z, how far
 // it has come and how strong it is, `gust` how it bends what the wind can move
-// (x, z, outwards) and whether it is a ring (1) or a full circle (0), and
-// `gleam` the colour that it brings and how much of it.
+// (x, z, outwards) and whether it is a ring (1) or a full circle (0), `lift` how
+// it makes the same things stretch, and `gleam` the colour that it brings and
+// how much of it. With 1 more than that it brings all colours, one after the
+// other from its middle outwards.
 let hour = noon,
   cast = null;
 const still = { value: [0, 0, 0, 0] };
-export const surge = { wave: { value: [0, 0, 0, 0] }, gust: { value: [0, 0, 0, 1] }, gleam: { value: [1, 1, 1, 0] }, breadth: { value: 1 } };
+export const surge = { wave: { value: [0, 0, 0, 0] }, gust: { value: [0, 0, 0, 1] }, gleam: { value: [1, 1, 1, 0] }, breadth: { value: 1 }, lift: { value: 0 } };
 const themes = new Map();
 function theme(name) {
   if (!themes.has(name)) {
@@ -218,7 +220,7 @@ const vertex = `
 attribute vec4 tone;
 attribute vec4 fx;
 attribute vec4 facing;
-uniform float time, breadth;
+uniform float time, breadth, lift;
 uniform vec4 wave, gust, gleam;
 varying vec4 vTone;
 varying vec4 vLit;
@@ -247,8 +249,11 @@ void main() {
     if (k < 0.0) k *= gust.w;
     k = wave.w * exp(-k * k);
     w.xz += (gust.xy + away * gust.z / max(far, 0.2)) * fx.x * k;
-    k *= gleam.w;
-    vTone = vec4(mix(tone.rgb, gleam.rgb, k), max(tone.a, k * 0.7));
+    w.y += lift * fx.x * k;
+    bool all = gleam.w > 1.0;
+    k *= all ? gleam.w - 1.0 : gleam.w;
+    vec3 hue = all ? 0.64 + 0.36 * cos(far * 0.8 - wave.z * 0.6 + vec3(0.0, 2.1, 4.2)) : gleam.rgb;
+    vTone = vec4(mix(tone.rgb, hue, k), max(tone.a, k * 0.7));
   }
   vec3 n = normalize(aim(normal));
   vec3 v = normalize((viewMatrix * vec4(n, 0.0)).xyz);

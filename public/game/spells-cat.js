@@ -29,6 +29,26 @@ const star = (kit, r, face = false) =>
     }
   });
 
+// A flat star with five sharp points that lies on the ground.
+const spark = (kit, r, [low, high]) =>
+  kit.stroke(
+    Array.from({ length: 5 }, (_, i) => { const a = (i / 5) * tau; return { points: curve(8, (f) => [Math.sin(a) * r * f, 0.002 * i, Math.cos(a) * r * f]), width: (f) => r * (0.02 + 0.37 * (1 - f)) }; }),
+    { colors: [high, low, low], core: 0.15, rim: 0.55, edge: 0.25, taper: 0, soft: 0, tip: 1000, shimmer: 0.05, order: 3 },
+  );
+
+// She sits as only a cat can sit: chest up on straight front legs, the hind ones
+// folded, and the tail round her paws. `swish` moves the end of it.
+function sit({ parts, turn }, k, swish = 0) {
+  turn('z', -0.62 * k, -0.42, 0.55, 0);
+  parts.body.position.y += 0.27 * k;
+  for (const { leg, d } of parts.legs) {
+    leg.rotation.z += (d < 0 ? 0.62 : -0.5) * k;
+    leg.scale.y *= 1 + (d < 0 ? 0.3 : -0.28) * k;
+  }
+  parts.neck.rotation.z += 0.5 * k;
+  parts.tail.rotation.z += (0.55 + swish) * k;
+}
+
 export const scores = {
   // Her own voice: ears and whiskers first, then a small meow, a slow blink and
   // a purr that runs through all of her.
@@ -546,6 +566,373 @@ export const scores = {
           land.set(k * (u > 0 ? 1 - u : 0), 0.4 + 1.3 * u, -2, 0.1, 0.9);
         },
         view: (s) => ({ x: mix(0.7, -0.2, step(s, 1.2, 2.2)), y: mix(2.1, 3.0, span(s, 3.4, 4.8, 7.4, 9)), wide: 8.2, high: mix(7.2, 8.2, nap(s)), tilt: 0.32 }),
+      };
+    },
+  },
+
+  // Three hoops, one after another: a leap through the first, a somersault
+  // through the second, a spin with her legs drawn in through the third. She
+  // lands on a star that is there for her bow and for nothing else.
+  33: {
+    seconds: 9.4,
+    still: 6.3,
+    room: 3.4,
+    from: [3.7, 0],
+    friend: 1,
+    hush: [[1.5, 0.8, 'wind'], [2.35, 0.9, 'whirl'], [3.3, 0.9, 'whirl']],
+    tune: [[0.3, 0, 0.9, 0.35], [0.6, 4, 0.9, 0.35], [0.9, 7, 0.9, 0.38], [2.0, 12, 1.2, 0.5], [2.95, 16, 1.2, 0.5], [3.85, 19, 1.3, 0.52], [4.6, 7, 1.4, 0.4], [6.2, 12, 0.7, 0.4], [6.4, 16, 0.7, 0.4], [6.6, 19, 0.7, 0.42], [6.8, 24, 1.9, 0.5]],
+    stage(kit) {
+      const { parts } = kit,
+        through = [2.0, 2.95, 3.85],
+        landed = 4.55,
+        gone = 7.4,
+        heart = 1.25,
+        seat = 0.62,
+        way = track([[1.5, 3.7, 0, 0], [2.0, 2.15, 1.35, 0.1], [2.45, 0.95, 1.55, 0.2], [2.95, -0.35, 2.5, 0.1], [3.4, -1.55, 2.2, 0.15], [3.85, -2.6, 1.55, 0.3], [landed, -3.8, seat, 0.5]]),
+        // The star gives a little, and at the end it sets her down on the grass.
+        dip = (s) => -0.24 * arc(s, landed - 0.03, landed + 0.4) + 0.1 * arc(s, landed + 0.4, landed + 0.75) + 0.04 * Math.sin(s * 2.4) * span(s, 5.2, 5.6, 6.8, 7.2),
+        stand = (s) => (seat + dip(s)) * (1 - step(s, gone - 0.25, gone + 0.45)),
+        looks = [
+          [['#ff5fc0', '#ffb02e', '#ff5fc0', '#a86bff', '#ff5fc0'], 0.12],
+          [['#2fb5ff', '#6fe9d8', '#2fb5ff', '#7f6bff', '#2fb5ff'], 0.12],
+          [['#ffb02e', '#fff0a8', '#ff8a4c', '#ff5fc0', '#ffb02e'], 0.12],
+        ],
+        hoops = through.map((t, i) => {
+          const [x, y, z] = way(t),
+            ring = kit.ring(looks[i][0], { face: [0, 0, 1], width: looks[i][1], n: 72, core: 0.5, edge: 0.45, shimmer: 0.25 }),
+            film = kit.disc(0.96, [['#ffd0f0', '#c8f2ff', '#fff0b8'][i], ['#ff9ee0', '#8fd0ff', '#ffc870'][i]], { face: [0, 0, 1], core: 0, edge: 1, order: 2 }),
+            burst = kit.motes(place(figures.circle, 1.55, [0, 0, 0], { n: 30 }).map(([a, b]) => [a * 0.42, b, a * 0.9]), { heart: [0, 0, 0], burst: 0.9, size: 0.26, seed: i + 3, colors: looks[i][0], from: (f) => [0.42 * 1.55 * Math.sin(f * tau), 1.55 * Math.cos(f * tau), 1.4 * Math.sin(f * tau)] });
+          return { ring, film, burst, x, y: y + heart, z };
+        }),
+        stage = star(kit, 1.55),
+        floor = kit.disc(2.1, ['#fff0b0', '#ffb84a'], { core: 0.2, order: 2 }),
+        // At last all three stand behind her, one inside the other.
+        final = kit.motes(looks.flatMap(([colors], i) => place(figures.circle, 1.7 + 0.42 * i, [0, 0, 0], { n: 26 }).map(([x, y]) => [x, y, 0, colors[(i + 1) % 3]])), { heart: [0, 0, -0.4], burst: 1.6, size: 0.3, seed: 9, from: (f, p) => p.slice(0, 3) }),
+        drops = kit.motes(Array.from({ length: 56 }, (_, i) => { const [a, b] = figures.star((i * 0.618034) % 1); const r = 1.5 * Math.sqrt(((i * 7) % 56) / 56 + 0.02); return [a * r, 0, b * r]; }), { heart: [0, -0.4, 0], burst: 1.5, size: 0.3, colors: ['#ffc83a', '#ffffff', '#ff8fdc', '#6fd8ff', '#a98bff'], from: (f, p) => p.slice(0, 3) }),
+        trail = kit.trail((u) => { const [x, y, z] = way(u + 1.5); return [x + 0.5, y + heart, z]; }, 3.05, { width: 0.13, colors: ['#ff5fc0', '#2fb5ff', '#ffb02e'], core: 0.45, edge: 0.6, soft: 0.3 }),
+        flip = (s) => -tau * ease((s - 2.45) / 1.0),
+        spin = (s) => tau * ease((s - 3.4) / 0.95),
+        // She shows herself to the left and to the right, one paw up.
+        bow = (s) => span(s, 6.1, 6.45, 6.85, 7.2);
+      return {
+        lead(s) {
+          const [x, y, z] = way(s);
+          return { x, y: s > landed ? stand(s) : y, z, along: s > 1.55 && s < landed - 0.25, fly: s > 1.6 && s < landed - 0.15, walk: 0, free: false };
+        },
+        act(s) {
+          const air = span(s, 1.55, 1.8, landed - 0.3, landed),
+            [climb] = slant(way, clamp(s, 1.6, landed - 0.1));
+          return {
+            squash: 0.16 * arc(s, 0.95, 1.6) + 0.15 * arc(s, landed - 0.05, landed + 0.4) + 0.1 * bow(s) + 0.1 * arc(s, gone + 0.35, gone + 0.8),
+            lean: -0.5 * climb * air * (1 - span(s, 2.35, 2.5, 3.4, 3.55)) + 0.26 * bow(s),
+            nod: -0.2 * span(s, 0.3, 0.6, 1.2, 1.5) + 0.35 * bow(s) - 0.2 * span(s, 5, 5.3, 5.8, 6.1),
+            look: 0.3 * Math.sin((s - 4.9) * 3.2) * span(s, 5, 5.2, 5.9, 6.1),
+            tilt: 0.16 * span(s, 5, 5.3, 5.9, 6.2),
+            raise: 0.85 * span(s, 4.95, 5.25, 6.0, 6.25),
+            spread: 0.75 * span(s, 4.7, 5.0, 5.9, 6.4) + 0.4 * bow(s) + 0.5 * span(s, 7.5, 7.8, 8.6, 9.1),
+            wag: 0.5 * span(s, 1, 1.2, 1.4, 1.6) + 0.6 * span(s, 8.1, 8.4, 8.9, 9.3),
+            joy: span(s, 5.0, 5.1, 6.0, 6.15) + span(s, 8.15, 8.3, 8.9, 9.1),
+          };
+        },
+        dress(s, k) {
+          const tuckIn = span(s, 3.3, 3.55, 4.1, 4.4),
+            reach = span(s, 1.6, 1.85, 2.2, 2.45),
+            ball = span(s, 2.45, 2.7, 3.2, 3.45);
+          kit.turn('z', flip(s) % tau);
+          kit.turn('x', spin(s) % tau);
+          for (const { leg, d } of parts.legs) {
+            // Stretched out in the leap, drawn in for the turns.
+            leg.rotation.z += k * d * (0.95 * reach - 0.75 * (ball + tuckIn));
+            leg.scale.y *= 1 - 0.35 * k * (0.6 * ball + tuckIn);
+          }
+          // Her wings are laid back wherever she passes.
+          const slim = k * through.reduce((most, t) => Math.max(most, span(s, t - 0.38, t - 0.14, t + 0.16, t + 0.4)), 0);
+          for (const { joint, d } of parts.wings) joint.rotation.z = mix(joint.rotation.z, d < 0 ? -1.95 : -0.7, slim);
+          parts.tail.rotation.z += k * (0.5 * ball - 0.35 * reach);
+          ears(kit, -0.1 * k * tuckIn, 0.1 * k * tuckIn, 0.25 * k * (reach + tuckIn));
+        },
+        light(s, k) {
+          hoops.forEach(({ ring, film, burst, x, y, z }, i) => {
+            const t = through[i],
+              open = step(s, 0.3 + 0.3 * i, 0.95 + 0.3 * i),
+              hit = s > t ? Math.exp((t - s) * 2.6) : 0,
+              // It rings after her and turns over, and flies to the star.
+              home = step(s, 5.35 + 0.16 * i, 6.15 + 0.12 * i),
+              r = mix(1.55 * (open + 0.12 * Math.sin(open * pi)) * (1 + 0.12 * hit * Math.sin((s - t) * 19)), 1.7 + 0.42 * i, home),
+              power = k * open * (1 - step(s, 6.8, 6.95)),
+              at = [mix(x, -3.8, home), mix(y, 2.5, home) + 0.8 * Math.sin(home * pi), mix(z, -0.7, home)];
+            for (const { mesh } of [ring, film]) mesh.rotation.y = mix(1.13 + 0.55 * hit * Math.sin((s - t) * 9) + (i === 1 ? 1 : -1) * pi * step(s, t + 0.02, t + 1.3), i === 1 ? tau : 0, home);
+            ring.set(power, r, ...at);
+            film.mesh.position.set(...at);
+            film.mesh.scale.setScalar(Math.max(0.01, r));
+            film.set(power * 0.4 * (1 - home) * (s < t ? 1 : 0.35 + 0.65 * hit));
+            burst.mesh.position.set(x, y, z);
+            burst.set(k * Number(s > t), 1, clamp((s - t) / 1.0, 0, 1));
+          });
+          final.mesh.position.set(-3.8, 2.5, -0.7);
+          final.set(k * Number(s > 6.8), 1, clamp((s - 6.8) / 1.5, 0, 1));
+          const y = 0.03 + stand(s),
+            grown = step(s, 3.7, 4.4),
+            left = 1 - step(s, gone - 0.45, gone - 0.05);
+          const wide = Math.max(0.01, grown * (1 + 0.16 * arc(s, landed, landed + 0.5)));
+          stage.position.set(-3.8, y - 0.16, 0.5);
+          stage.rotation.set(-pi / 2, 0, 0.35 * (s - 4) * grown);
+          stage.scale.set(wide, wide, 0.42 * wide);
+          stage.fade(k * grown * left);
+          floor.mesh.position.set(-3.8, 0.05, 0.5);
+          floor.set(k * 0.7 * grown * left);
+          drops.mesh.position.set(-3.8, Math.max(0.12, y), 0.5);
+          drops.set(k * Number(s > gone - 0.4), 1, clamp((s - gone + 0.4) / 1.5, 0, 1));
+          trail.set(k * 0.85 * span(s, 1.6, 1.8, landed, landed + 0.6), s - 1.5, 0.75);
+        },
+        view: (s) => ({ x: mix(0.4, -3.4, step(s, 3.2, 5.0)), y: mix(2.6, 2.35, step(s, 4, 5.4)), z: 0.2, wide: mix(10.4, 8.4, step(s, 3.9, 5.2)), high: mix(9.5, 8.4, step(s, 4, 5.2)), tilt: 0.28 }),
+      };
+    },
+  },
+
+  // A path of stars that nobody sees until she steps on it: every paw plays a
+  // note of its own. She dances along, jumps two chords, rolls over, and plays
+  // the scale up into the air with all four paws.
+  35: {
+    seconds: 10.8,
+    still: 5.3,
+    room: 2.8,
+    from: [2.5, -0.5],
+    stage(kit) {
+      const { parts } = kit,
+        hues = [['#ff4f8f', '#ffd0e4'], ['#ff8a2b', '#ffe2b0'], ['#ffc21f', '#fff6b8'], ['#2fc48a', '#d0ffe4'], ['#1fa8f0', '#c8f0ff'], ['#5f6bff', '#d4d8ff'], ['#a85fff', '#ecd4ff'], ['#ff6fd0', '#ffe0f6']],
+        way = track([[1.35, 2.5, 0, -0.5], [4.55, -1.6, 0, -0.45]]),
+        // Which paw steps when: fore and hind, near and far.
+        order = [[-1, -1], [1, 1], [-1, 1], [1, -1]],
+        paw = (d, phase) => [d * 0.74 - 0.04, -phase * 0.36],
+        lands = [5.15, 5.75],
+        // Down on her back, a while of playing, and over to the other side.
+        roll = line([6.3, 0, 6.85, 0.61, 8.2, 0.65, 8.65, 1]),
+        [rx, rz] = [2.5, 1.25],
+        lies = [-1.6 + rx * 0.56, -0.45 + rz * 0.56],
+        scale = [0, 2, 4, 5, 7, 9, 11, 12],
+        keys = [
+          ...[0.85, 1.65, 2.05, 2.45, 2.85, 3.25, 3.65, 4.05, 4.45].map((t, i) => { const [d, phase] = order[i % 4], [x, , z] = way(t), [a, b] = paw(d, phase); return { t, d, phase, x: x + a - (i ? 0.12 : 0.1), z: z + b, tone: [7, 4, 7, 9, 7, 12, 11, 9, 7][i] }; }),
+          ...lands.flatMap((t, i) => order.map(([d, phase], j) => { const [a, b] = paw(d, phase); return { t: t + 0.02 * j, x: -1.6 + a * 1.1, z: -0.45 + b * 1.3, tone: [[0, 7, 12, 4], [5, 9, 12, 17]][i][j], chord: true }; })),
+          ...scale.map((tone, i) => { const a = pi * (0.93 - 0.86 * (i / 7)); return { t: 6.85 + 0.17 * i, x: lies[0] + 1.25 + 1.55 * Math.cos(a), y: 1.4 + 1.3 * Math.sin(a), z: lies[1] + 0.5, tone: tone + 7, air: true }; }),
+          { t: 9.35, d: -1, phase: -1, x: 0.12, z: 1.32, tone: 24, last: true },
+        ],
+        pool = hues.map((colors) => ({ star: spark(kit, 0.66, colors), ring: kit.ring([colors[0], colors[1]], { width: 0.11, n: 40 }), beam: kit.stroke(curve(8, (f) => [0, 0.05 + 1.5 * f, 0]), { width: (f) => 0.42 - 0.24 * f, colors: [colors[0], colors[1]], core: 0.1, edge: 1, taper: 0, tip: 1000 }) })),
+        hint = kit.motes(keys.filter(({ air }) => !air).map(({ x, z }, i) => [x, 0.1, z, hues[i % 8][1]]), { size: 0.26, burst: 1.3, heart: [0, -0.6, 0], from: (f, p) => p.slice(0, 3) }),
+        notes = kit.spray(18, { shape: 'note', colors: hues.map(([c]) => c), size: 0.34, spread: [2.3, 0.2, 0.5], dir: [0, 1.9, 0], scatter: [0.4, 0.4, 0.2], wobble: 0.14, rate: 0.5, grow: [0.5, 1.1] }),
+        climb = kit.spray(16, { shape: 'note', colors: hues.map(([c]) => c), size: 0.36, spread: [1.0, 0.2, 0.4], dir: [0.4, 2.6, 0], scatter: [0.9, 0.5, 0.3], wobble: 0.14, rate: 0.5, once: true, grow: [0.6, 1.1] }),
+        press = (s, d, phase) => keys.reduce((sum, q) => sum + (q.d === d && q.phase === phase ? arc(s, q.t - 0.34, q.t + 0.02) : 0), 0),
+        lie = (s) => span(s, 5.95, 6.35, 8.35, 8.8),
+        over = (s) => tau * roll(s),
+        hop = (s) => 0.55 * arc(s, 4.75, lands[0]) + 0.7 * arc(s, 5.3, lands[1]);
+      return {
+        tune: keys.map(({ t, tone, chord }) => [t, tone, chord ? 1.2 : 0.8, chord ? 0.32 : 0.42]).sort((a, b) => a[0] - b[0]),
+        lead(s) {
+          const [x, , z] = way(s),
+            f = roll(s);
+          return { x: x + rx * f, y: hop(s), z: z + rz * f, heading: kit.front + 0.5 * step(s, 5.35, 6.0) - 0.5 * step(s, 8.5, 9.1), walk: 0, air: clamp(hop(s) * 1.6, 0, 1), free: false };
+        },
+        act(s) {
+          const on = keys.reduce((sum, { t, chord, d }) => sum + (d ? arc(s, t - 0.02, t + 0.3) : chord ? 0.4 * arc(s, t - 0.02, t + 0.3) : 0), 0),
+            wow = span(s, 0.9, 1.05, 1.3, 1.6),
+            end = span(s, 9.4, 9.55, 10.3, 10.7);
+          return {
+            squash: 0.05 * on + 0.1 * arc(s, 4.55, 4.85) + 0.1 * lie(s),
+            nod: 0.4 * span(s, 0.2, 0.5, 0.85, 1.0) - 0.15 * wow + 0.16 * Math.sin((s - 1.65) * (pi / 0.4)) * span(s, 1.5, 1.7, 4.4, 4.6) + 0.3 * span(s, 8.9, 9.15, 9.35, 9.55) - 0.12 * end,
+            tilt: 0.22 * wow + 0.13 * Math.sin((s - 1.65) * (pi / 0.8)) * span(s, 1.5, 1.7, 4.4, 4.6) + 0.2 * end,
+            look: 0.22 * Math.sin((s - 1.65) * (pi / 0.8)) * span(s, 1.5, 1.8, 4.4, 4.6),
+            spread: 0.25 * wow + 0.5 * arc(s, 4.7, 5.3) + 0.6 * arc(s, 5.3, 5.95) + 0.45 * end,
+            wag: 0.7 * span(s, 1.5, 1.8, 5.9, 6.1) + 0.7 * end,
+            joy: span(s, 2.4, 2.5, 3.6, 3.7) + span(s, 5.2, 5.3, 6.0, 6.1) + span(s, 6.55, 6.65, 8.3, 8.4) + end,
+          };
+        },
+        dress(s, k) {
+          // Each paw is lifted high and set down with care.
+          for (const { leg, d, phase } of parts.legs) {
+            const up = press(s, d, phase);
+            leg.rotation.x *= 1 - k * span(s, 1.3, 1.6, 4.5, 4.7);
+            leg.rotation.z -= k * 0.85 * up;
+            leg.scale.y *= 1 - 0.22 * k * up;
+          }
+          const down = k * lie(s);
+          kit.turn('x', over(s) % tau, 0, 0.6, 0);
+          if (down > 0) {
+            parts.body.position.y -= 0.26 * down;
+            // She looks at us over her shoulder while she plays.
+            parts.neck.quaternion.premultiply(kit.spin('x', 1.15 * k * span(s, 6.45, 6.85, 8.2, 8.5)));
+            for (const { leg, d, phase } of parts.legs) {
+              leg.rotation.z += down * (-0.35 * d + 0.42 * Math.sin((s - 6.85) * (pi / 0.17) * 0.5 + phase * 1.3 + d));
+              leg.scale.y *= 1 - 0.12 * down;
+            }
+            // Her wings are folded small, so that nothing is in her way.
+            for (const { joint, d } of parts.wings) {
+              joint.rotation.z = mix(joint.rotation.z, d < 0 ? -1.95 : -0.7, down);
+              joint.scale.multiplyScalar(1 - 0.5 * down);
+            }
+          }
+          ears(kit, -0.12 * down, 0.12 * down, 0);
+          return down;
+        },
+        light(s, k) {
+          // The youngest eight that were touched.
+          const played = keys.filter(({ t }) => s >= t).length;
+          pool.forEach(({ star: own, ring, beam }, i) => {
+            const n = played - 1 - ((((played - 1 - i) % 8) + 8) % 8),
+              q = keys[n];
+            if (!q) return [own, ring, beam].forEach((m) => m.set(0, 0));
+            const u = s - q.t,
+              hold = q.last ? 1.2 : 0.7,
+              left = Math.min(1, u * 14) * (1 - step(u, hold * 0.6, hold * 1.7)),
+              size = (q.last ? 1.5 : q.chord ? 1.15 : 1) * (1 + 0.45 * Math.exp(-u * 7) * Math.sin(u * 22 + 1.2));
+            // On the ground, or up in the air for the paws of one who lies on her back.
+            own.mesh.position.set(q.x, (q.y ?? 0.06) + 0.004 * i, q.z);
+            own.mesh.rotation.set(q.air ? 1.15 : 0, q.air ? 0 : 0.3 + 0.35 * u, q.air ? 0.3 + 0.35 * u : 0, 'XZY');
+            own.mesh.scale.setScalar(size);
+            own.set(k * left);
+            ring.set(k * Math.max(0, 1 - u / 0.7) * Number(!q.air), 0.35 + (q.last ? 2.6 : 0.95) * clamp(u / 0.7, 0, 1) ** 0.6, q.x, 0.07, q.z);
+            beam.mesh.position.set(q.x, 0, q.z);
+            beam.mesh.scale.set(size, 0.6 + 0.6 * clamp(u * 5, 0, 1), 1);
+            beam.set(k * 0.62 * Math.min(1, u * 16) * (1 - step(u, 0.12, 0.75)) * Number(!q.air));
+          });
+          hint.set(k * (0.75 + 0.25 * Math.sin(s * 5)) * span(s, 0.1, 0.8, 10.1, 10.8), clamp((s - 0.1) / 1.2, 0, 1), clamp((s - 9.4) / 1.4, 0, 1));
+          notes.mesh.position.set(0.3, 1.6, -0.6);
+          notes.set(s, k * span(s, 1.6, 2.0, 5.6, 6.2));
+          climb.mesh.position.set(lies[0] + 1.0, 2.6, lies[1] - 0.5);
+          climb.set(s - 6.9, k * Number(s > 6.9));
+        },
+        view(s) { const low = span(s, 6.0, 6.9, 8.4, 9.4); return { x: mix(0.35, 0.0, step(s, 5, 7)), y: 1.95 - 0.35 * low, z: mix(0, 0.5, step(s, 6, 7.4)), wide: 8.6 - 1.0 * low, high: 8 - 0.8 * low, tilt: 0.46 }; },
+      };
+    },
+  },
+
+  // She glides over the lagoon so low that her front paws touch the water, left
+  // and right in turn, and every touch rings. One high leap, wings folded, and
+  // she sits on the shore as only a cat can sit.
+  37: {
+    seconds: 11.2,
+    still: 4.95,
+    room: 2.4,
+    friend: -1,
+    site: ({ ids }) => (ids.has('lagoon') ? { x: 9.5, z: 10.2 } : null),
+    hush: [[1.5, 4.6, 'water']],
+    stage(kit) {
+      const { parts, vec } = kit,
+        water = 0.09,
+        boat = kit.there && kit.land.spots.find((q) => q.ride && q.id === 'raft'),
+        // Elsewhere she dances over a pool of light.
+        light = kit.there ? null : kit.disc(1, ['#bff4ff', '#5f9bff'], { core: 0.1, edge: 0.3 }),
+        pool = { x: kit.g.position.x - kit.land.x + 3.8, z: kit.g.position.z + 0.8, rx: 2.8, rz: 1.62, y: water - 0.02 },
+        self = kit.double('#7f8fff', '#d8ecff', { pool }),
+        // To the right along the far shore, round, and back along the near one.
+        way = track([[1.15, 0, 0, 0], [1.55, 0.95, 0.95, -0.25], [2.05, 2.1, 0.62, -0.15], [2.75, 4.0, 0.58, -0.1], [3.35, 5.5, 0.66, 0.35], [3.75, 6.0, 0.8, 1.05], [4.2, 5.3, 0.66, 1.65], [4.8, 3.9, 0.58, 1.75], [5.6, 2.2, 0.6, 1.65], [6.1, 1.35, 0.95, 1.35], [6.75, 0.55, 3.05, 0.65], [7.5, 0, 0, 0.1]]),
+        landed = 7.5,
+        // When which of her front paws touches the water, and what it sounds like.
+        touches = [[1.95, -1, 7], [2.35, 1, 9], [2.75, -1, 12], [3.15, 1, 14], [4.3, -1, 16], [4.7, 1, 14], [5.1, -1, 12], [5.5, 1, 19]],
+        colors = [['#ffffff', '#ff9ad8'], ['#ffffff', '#8fd8ff'], ['#ffffff', '#ffe08a'], ['#ffffff', '#b8a0ff']],
+        marks = touches.map(([t, d], i) => {
+          const [x, , z] = way(t),
+            [a, , b] = way(t + 0.05),
+            long = Math.hypot(a - x, b - z) || 1,
+            // In front of her, under the paw.
+            at = [x + (0.95 * (a - x)) / long - (0.3 * d * (b - z)) / long, z + (0.95 * (b - z)) / long + (0.3 * d * (a - x)) / long];
+          return {
+            t, d, at,
+            rings: [0, 1].map((j) => kit.ring(j ? [colors[i % 4][1], '#ffffff'] : colors[i % 4], { width: 0.075 - 0.02 * j, core: 0.6, edge: 0.6, n: 40 })),
+            star: kit.flower(6, { r0: 0.06, long: 0.62, wide: 0.2, colors: [colors[i % 4][1], '#ffffff'], curl: 0, tip: 1000 }),
+            drops: kit.spray(9, { shape: 'drop', colors: ['#ffffff', '#8fdcff', colors[i % 4][1]], size: 0.11, dir: [0, 1.9, 0], scatter: [1.0, 0.7, 0.7], fall: 2.6, rate: 1.5, once: true, seed: i + 1 }),
+          };
+        }),
+        notes = touches.map(([t], i) => { const [x, y, z] = way(t), q = kit.spray(2, { shape: 'note', colors: [colors[i % 4][1]], size: 0.34, dir: [0, 1.7, 0], scatter: [0.4, 0.3, 0.1], wobble: 0.12, rate: 0.55, once: true, grow: [0.6, 1.1], seed: i + 3 }); q.mesh.position.set(x, y + 2.2, z - 0.4); return { t, q }; }),
+        wake = kit.trail((u) => { const [x, , z] = way(u + 1.6); return [x, water + 0.02, z]; }, 4.6, { width: 0.16, face: [0, 1, 0], colors: ['#ffffff', '#9fe4ff', '#d0b8ff'], core: 0.2, edge: 1, soft: 0.4, tip: 1000, order: 2 }),
+        puff = kit.ring(['#ffffff', '#ffd76a', '#ffb0e0'], { width: 0.13 }),
+        shine = kit.motes(curve(27, (f) => { const a = f * tau, r = 2.2 + 0.35 * (Math.round(f * 27) % 2); return [Math.cos(a) * r - 0.1, 1.5 + Math.sin(a) * r * 0.86, -0.4]; }), { heart: [0, 1.5, -0.4], burst: 0.9, size: 0.34, from: [0, 0.3, 0], colors: ['#ffd76a', '#ffffff', '#ff9ad8', '#9fd8ff'] }),
+        nose = vec(0, 0, 0),
+        over = (s) => span(s, 1.35, 1.7, 5.9, 6.2),
+        sat = (s) => span(s, landed + 0.15, landed + 0.75, 10.0, 10.8);
+      light?.mesh.scale.set(pool.rx, 1, pool.rz);
+      light?.mesh.position.set(3.8, 0.05, 0.8);
+      return {
+        tune: [[0.4, 0, 0.9, 0.34], [0.75, 4, 0.9, 0.34], ...touches.map(([t, , tone], i) => [t, tone, 0.9, 0.4 + 0.01 * i]), [6.1, 12, 0.5, 0.36], [6.3, 16, 0.5, 0.36], [6.5, 19, 0.5, 0.38], [6.7, 24, 1.1, 0.4], [landed, 0, 1.6, 0.4], [8.35, 12, 1.8, 0.46], [8.41, 16, 1.8, 0.4], [8.47, 19, 1.8, 0.4]],
+        lead(s) {
+          const [x, y, z] = way(s),
+            dip = marks.reduce((sum, { t }) => sum + arc(s, t - 0.2, t + 0.2), 0),
+            up = s > 1.15 && s < landed;
+          return { x, y: up ? y - 0.36 * dip * over(s) : 0, z, along: s > 1.25 && s < 6.35, fly: s > 1.2 && s < 6.6, air: up ? 1 : 0, walk: 0 };
+        },
+        act(s) {
+          const flat = over(s),
+            [, bank] = slant(way, clamp(s, 1.4, 6.2)),
+            chic = sat(s);
+          return {
+            nod: 0.32 * flat - 0.25 * arc(s, 6.0, 6.9) + 0.05 * chic - 0.1 * span(s, 8.9, 9.2, 9.6, 9.9),
+            look: 0.55 * span(s, 0.1, 0.4, 0.8, 1.1) * -1 + 0.22 * Math.sin((s - 1.95) * (pi / 0.4)) * flat,
+            tilt: 0.12 * Math.sin((s - 1.95) * (pi / 0.4)) * flat + 0.14 * span(s, 8.9, 9.2, 9.6, 9.9),
+            lean: 0.12 * flat - 0.35 * arc(s, 5.9, 6.8) + 0.3 * arc(s, 6.7, 7.5),
+            roll: 0.35 * bank * flat,
+            squash: 0.15 * arc(s, 0.75, 1.2) + 0.13 * arc(s, landed - 0.05, landed + 0.4),
+            wag: 0.7 * span(s, 0.3, 0.5, 0.9, 1.1) + 0.35 * chic,
+            shine: span(s, 1.6, 2.2, 9.8, 10.8),
+            joy: span(s, 2.6, 2.7, 5.4, 5.6) + span(s, 8.3, 8.45, 9.7, 9.85),
+          };
+        },
+        dress(s, k) {
+          const flat = k * over(s),
+            chic = k * sat(s),
+            fold = k * span(s, 6.35, 6.75, 10.2, 11);
+          for (const { leg, d, phase } of parts.legs) {
+            if (d < 0) {
+              // Paddling: the paw whose turn it is reaches down, the other waits.
+              const mine = marks.reduce((most, q) => Math.max(most, q.d === phase ? 0 : arc(s, q.t - 0.26, q.t + 0.22)), 0);
+              leg.rotation.x *= 1 - flat;
+              leg.rotation.z -= flat * (0.35 + 0.75 * (1 - mine));
+              leg.scale.y *= 1 - 0.3 * flat * (1 - mine);
+            } else {
+              leg.rotation.x *= 1 - flat;
+              leg.rotation.z += flat * 1.05;
+              leg.scale.y *= 1 - 0.12 * flat;
+            }
+          }
+          // The perfect cat: chest up, wings folded, the tail round her paws.
+          if (chic > 0) {
+            sit(kit, chic, 0.06 * Math.sin(s * 2.4));
+          }
+          for (const { joint, d } of parts.wings) {
+            joint.rotation.z = mix(joint.rotation.z, d < 0 ? -1.5 : -0.95, fold);
+            joint.scale.multiplyScalar(1 - 0.32 * fold);
+          }
+          ears(kit, 0.1 * flat, -0.1 * flat, 0);
+        },
+        light(s, k) {
+          if (boat?.ride && k > 0) {
+            const away = span(s, 0, 1.3, 8.6, 10.6);
+            boat.afloat = true;
+            boat.ride.position.x = boat.x + 1.1 * away;
+            boat.ride.position.z = boat.z - 1.65 * away;
+          }
+          const [x, , z] = way(s);
+          light?.set(k * 0.8 * span(s, 0.4, 1.2, 9, 10));
+          self.mirror(z + 0.1, 0.62, 1, 0.05 * Math.sin(s * 9));
+          self.set(k * 0.85 * over(s));
+          wake.set(k * 0.75 * over(s), s - 1.6, 0.9);
+          for (const { t, at: [a, b], rings, star: flower, drops } of marks) {
+            rings.forEach((ring, j) => { const u = clamp((s - t - 0.22 * j) / 1.5, 0, 1); ring.set(k * (u > 0 ? (1 - u) ** 0.8 : 0), 0.12 + 1.15 * u ** 0.7, a, water + 0.02, b); });
+            const u = clamp((s - t) / 1.1, 0, 1);
+            flower.mesh.position.set(a, water + 0.03, b);
+            flower.mesh.rotation.y = 0.6 * u;
+            flower.mesh.scale.setScalar(0.3 + 0.9 * u ** 0.6);
+            flower.set(k * (u > 0 ? Math.sin(pi * u) ** 0.6 : 0));
+            drops.mesh.position.set(a, water, b);
+            drops.set(s - t, k * Number(s > t));
+          }
+          for (const { t, q } of notes) q.set(s - t, k * Number(s > t));
+          const u = clamp((s - landed) / 1.0, 0, 1);
+          puff.set(k * (u > 0 ? (1 - u) ** 0.8 : 0), 0.4 + 1.7 * u ** 0.6, 0, 0.1, 0.1);
+          shine.set(k * Number(s > 8.2), clamp((s - 8.2) / 0.8, 0, 1), clamp((s - 9.7) / 1.2, 0, 1), 1 + 0.2 * Math.sin(s * 7));
+        },
+        view(s) {
+          const out = span(s, 1.0, 2.0, 5.6, 7.4);
+          return { x: mix(0.2, 3.1, out), y: mix(1.95, 1.5, out) + 0.8 * arc(s, 5.9, 7.6), z: mix(0.3, 0.7, out), wide: mix(7.8, 8.8, out), high: mix(8, 8.6, out), tilt: mix(0.38, 0.56, out) };
+        },
       };
     },
   },

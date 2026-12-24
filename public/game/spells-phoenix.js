@@ -159,7 +159,7 @@ export const scores = {
     stage(kit) {
       const water = 0.07,
         // Without a lagoon she finds herself in a pool of light.
-        lagoon = kit.land.ids.has('lagoon'),
+        lagoon = kit.there,
         [cx, cz] = lagoon ? [13.3 - 11.3, 11 - 9.15] : [1.9, 1.75],
         // The leaf boat floats over to the other side, so that she can see
         // herself, and comes home alone.
@@ -300,7 +300,7 @@ export const scores = {
             ring.set(u > 0 && u < 1 ? k * 0.9 * Math.min(1, u * 6) * (1 - u) : 0, 0.5 + 5.2 * clamp(u, 0, 1) ** 0.8, 1.9, 1.9, -1.4);
           });
           glitter.set(k * (s > 6.1 ? 1 : 0), clamp((s - 6.1) / 0.8, 0, 1), clamp((s - 7.9) / 1.3, 0, 1));
-          if (full > 0) kit.wave(k * 0.9 * full, { x: 1.6, z: 0, r: 8 * ((s - 5.85) / 2.6), push: 0.35, color: '#ffc46b', gleam: 0.5, breadth: 1.8 });
+          if (full > 0) kit.wave(k * 0.9 * full, { x: 1.6, z: 0, r: 8 * ((s - 5.85) / 2.6), push: 2, lift: 2.5, color: '#ffc46b', gleam: 0.5, breadth: 1.8 });
           kit.sky(k * span(s, 0.9, 5.2, 7.9, 9.5), { dusk: [1.16, 0.99, 0.97], light: [1.08, 0.98, 0.92], rim: [1.3, 1.05, 0.85] });
         },
         view: () => ({ x: 1.4, y: 2.25, wide: 8.3, high: 8, tilt: 0.3 }),
@@ -498,9 +498,313 @@ export const scores = {
           rays.set(k * (u > 0 ? 1 - u : 0), 2.1 + 2.2 * u ** 0.7, ...middle);
           falls.mesh.position.set(middle[0], middle[1] + 0.3, middle[2] + 0.4);
           falls.set(s - 8.6, s > 8.6 ? k : 0);
-          kit.wave(k * span(s, 7.55, 7.8, 8.8, 9.6), { r: 9 * clamp((s - 7.55) / 2, 0, 1), push: 0.25, color: '#ffd45a', gleam: 0.35, breadth: 2.6 });
+          kit.wave(k * span(s, 7.55, 7.8, 8.8, 9.6), { r: 9 * clamp((s - 7.55) / 2, 0, 1), push: 1.5, lift: 2.5, color: '#ffd45a', gleam: 0.38, breadth: 2.6 });
         },
         view: (s) => ({ x: mix(0.3, 0, step(s, 5, 7)), y: mix(2.3, 4.0, span(s, 0.7, 1.9, 8.2, 9.6)) - 0.15 * step(s, 8.2, 9.6), wide: mix(8.6, 10.6, span(s, 0.7, 1.7, 9.9, 11)), high: mix(8, 11, span(s, 0.7, 1.7, 9.9, 11)), tilt: 0.24 }),
+      };
+    },
+  },
+
+  // She passes the waterfall so closely that its light stays on her wings. Over
+  // the pond she whirls, and all of it flies out and opens as a fan.
+  34: {
+    seconds: 10,
+    still: 6.3,
+    room: 2.6,
+    site: ({ ids }) => (ids.has('grotto') && ids.has('pond') ? { x: 12.9, z: 5.9 } : null),
+    hush: [[1.7, 1.3, 'water'], [4.3, 1.4, 'whirl'], [7.0, 1.2, 'water']],
+    tune: [[1.0, 0, 0.8, 0.32], [2.0, 12, 0.5, 0.35], [2.18, 14, 0.5, 0.35], [2.36, 16, 0.5, 0.36], [2.54, 19, 0.5, 0.36], [2.72, 21, 0.9, 0.38], [4.4, 7, 0.6, 0.36], [4.62, 9, 0.6, 0.36], [4.84, 12, 0.6, 0.38], [5.06, 14, 0.6, 0.4], [5.28, 16, 0.6, 0.42], [5.55, 19, 2, 0.5], [5.58, 12, 2, 0.4], [5.61, 7, 2, 0.36], [7.1, 16, 0.5, 0.3], [7.3, 14, 0.5, 0.3], [7.5, 12, 0.5, 0.3], [7.7, 7, 1.4, 0.32], [8.9, 12, 1.6, 0.36]],
+    stage(kit) {
+      const { parts } = kit,
+        rainbow = ['#ff5f8f', '#ff8a3c', '#ffc62e', '#4fd08a', '#2fb5ff', '#7f7bff', '#d06bff'],
+        water = ['#2fb0ff', '#c8f4ff', '#ffffff', '#ffd65c'],
+        fall = [3.95, 1.5, 2.55],
+        over = [1.4, 1.35, 2.7],
+        way = track([[0.95, 0, 0, 0], [1.4, 0.9, 0.9, 1.7], [1.9, 2.5, 1.2, 3.5], [2.4, 4.0, 1.15, 4.15], [2.85, 4.9, 1.6, 5.0], [3.3, 4.1, 2.1, 5.9], [3.8, 2.4, 2.1, 5.2], [4.3, ...over], [7.0, over[0], over[1] + 0.1, over[2]], [7.5, 0.9, 1.1, 1.9], [8.1, 0, 0, 0]]),
+        [a, b] = [way(4.2), way(4.3)],
+        from = Math.atan2(b[0] - a[0], b[2] - a[2]),
+        whirl = (s) => mix(from, 2 * tau + kit.front, ease((s - 4.3) / 1.5)),
+        middle = [over[0], over[1] + 1.75, over[2] - 0.25],
+        n = 15,
+        // The fan: one blade for every feather that throws its drops.
+        ray = (i) => mix(-0.12, pi + 0.12, i / (n - 1)),
+        hue = (i) => rainbow[Math.round((i / (n - 1)) * (rainbow.length - 1))],
+        fan = kit.stroke(
+          Array.from({ length: n }, (_, i) => {
+            const q = ray(i), [c, d] = [-Math.cos(q), Math.sin(q)];
+            return { points: curve(16, (f) => { const r = mix(0.9, 3.7, f); return [c * r, d * r, -0.004 * i]; }), width: (f) => 0.03 + 0.37 * f ** 1.2 * Math.sqrt(Math.max(0, 1 - ((f - 0.86) / 0.14) ** 2 * Number(f > 0.86))), colors: ['#ffffff', hue(i), hue(i), '#ffffff'], f: [(i / n) * 0.55, (i / n) * 0.55 + 0.45] };
+          }),
+          { face: [0, 0, 1], core: 0.15, rim: 0.5, edge: 0.2, taper: 0, tip: 18, shimmer: 0.06, order: 2 },
+        ),
+        beads = kit.motes(Array.from({ length: n * 5 }, (_, k) => { const i = k % n, j = Math.floor(k / n), q = ray(i), r = 1.9 + 0.5 * j; return [-Math.cos(q) * r, Math.sin(q) * r, 0.1, j === 4 ? '#ffffff' : hue(i)]; }), { heart: [0, 0.6, 0], burst: 1.7, size: 0.34, from: [0, 0, 0] }),
+        // Drops that settle on both wings, and more that leap out of the fall.
+        dew = parts.wings.map(({ joint, d }, w) => kit.motes(Array.from({ length: 22 }, (_, i) => { const f = (i * 0.618034) % 1; return [0.35 + 1.75 * f, 0.12 + 0.34 * f - (0.75 - 0.2 * f) * ((i * 7) % 22) / 22, 0.24 * d]; }), { parent: joint, colors: water, size: 0.26, seed: w + 2, burst: 1.1, heart: [0.6, 0, 0], from: (_, [x, y, z]) => [x + 0.2, y + 1.5, z] })),
+        splash = kit.spray(48, { shape: 'drop', colors: ['#3fbcff', '#d8f8ff', '#ffffff', '#8fdcff'], size: 0.13, spread: [0.3, 0.8, 0.2], dir: [0.1, 1.3, 1.6], scatter: [1.0, 0.7, 0.6], fall: 2.2, rate: 1.1 }),
+        curtain = kit.there ? null : kit.stroke([-1, 0, 1].map((i) => ({ points: curve(20, (f) => [fall[0] + 0.24 * i - 0.25 * f, 2.6 * (1 - f ** 1.6) + 0.05, fall[2] + 0.4 * f]), width: 0.17 })), { colors: ['#eafcff', '#5fc8ff', '#c8f2ff'], core: 0.4, edge: 0.6, taper: 0, tip: 1000, shimmer: 0.35 }),
+        rain = kit.spray(64, { shape: 'drop', colors: ['#ff8fb0', '#ffc78a', '#ffe27a', '#8fe6b8', '#7fd4ff', '#b8b0ff', '#ffffff'], size: 0.13, spread: [3.2, 1.1, 0.5], dir: [0, -2.6, 0], scatter: [0.3, 0.5, 0.3], fall: 1.6, rate: 0.62, once: true }),
+        drops = [[1.3, 2.6], [0.4, 2.0], [2.2, 1.7], [-0.9, 5.0], [0.9, 5.4], [2.0, 2.9]].map(([x, z], i) => ({ x, z, t: 7.55 + 0.13 * i, ring: kit.ring(['#ffffff', rainbow[i], '#ffffff'], { width: 0.1, edge: 0.6 }) })),
+        glow = kit.disc(3.4, ['#fffbe0', '#9fe4ff'], { face: [0, 0, 1], core: 0, edge: 1, order: 1 });
+      return {
+        lead(s) {
+          const [x, y, z] = way(s),
+            up = s > 1.0 && s < 8.0,
+            spin = s > 4.3;
+          return { x, y, z, along: up && !spin, ...(spin && { heading: whirl(s) }), fly: up, free: s > 1.1 && s < 5.6, level: 1 - span(s, 3.9, 4.4, 9, 10) };
+        },
+        act(s) {
+          const air = span(s, 1.05, 1.4, 3.9, 4.4),
+            [climb, bank] = slant(way, clamp(s, 1.05, 4.2)),
+            hold = span(s, 5.5, 5.9, 6.8, 7.2),
+            shake = span(s, 8.4, 8.55, 8.95, 9.2);
+          return {
+            look: 0.55 * span(s, 0.1, 0.4, 0.75, 1.0) + 0.1 * Math.sin(s * 34) * shake,
+            nod: -0.18 * span(s, 0.1, 0.4, 0.7, 0.95) - 0.2 * hold + 0.5 * span(s, 9.1, 9.35, 9.5, 9.9),
+            tilt: 0.12 * span(s, 0.2, 0.5, 0.7, 1.0) + 0.16 * Math.sin(s * 34 + 1) * shake,
+            lean: -0.3 * climb * air + 0.14 * span(s, 9.1, 9.35, 9.5, 9.9),
+            roll: 0.55 * bank * air,
+            squash: 0.14 * arc(s, 0.65, 1.1) + 0.14 * arc(s, 7.95, 8.35),
+            spread: 0.75 * span(s, 4.2, 4.5, 6.9, 7.3) + 0.45 * shake,
+            flutter: 0.9 * shake,
+            wag: 1.1 * shake + 0.4 * span(s, 9.2, 9.4, 9.6, 9.9),
+            shine: span(s, 2.0, 2.7, 6.8, 7.6),
+            joy: span(s, 5.75, 5.9, 6.8, 7.0) + span(s, 9.1, 9.25, 9.6, 9.8),
+          };
+        },
+        dress(s, k) {
+          // The wing that is nearer to the water reaches out for it.
+          const touch = span(s, 1.95, 2.2, 2.55, 2.85);
+          for (const { joint, d } of parts.wings) joint.rotation.z += k * (d > 0 ? -0.12 : 0.24) * touch;
+          parts.tail.scale.y *= 1 - 0.3 * k * span(s, 4.3, 4.6, 5.5, 6);
+        },
+        light(s, k) {
+          curtain?.set(k * 0.9 * span(s, 0.1, 0.6, 3.2, 4.0));
+          splash.mesh.position.set(...fall);
+          splash.set(s, k * span(s, 1.85, 2.15, 2.75, 3.2));
+          dew.forEach((q, i) => q.set(k * Number(s > 1.95), clamp((s - 2.02 - 0.1 * i) / 0.75, 0, 1), clamp((s - 4.45 - 0.12 * i) / 1.1, 0, 1), 1 + 0.25 * Math.sin(s * 9 + i)));
+          const open = step(s, 4.5, 5.75),
+            gone = step(s, 6.75, 7.3),
+            sway = 1 + 0.03 * Math.sin((s - 5.7) * 4) * open;
+          for (const { mesh } of [fan, beads, glow]) {
+            mesh.position.set(...middle);
+            mesh.scale.setScalar(sway + 0.12 * gone);
+          }
+          fan.set(k * 0.92 * open * (1 - gone), 0, clamp((s - 4.45) / 1.3, 0, 1));
+          beads.set(k * step(s, 4.7, 5.0), clamp((s - 4.6) / 1.1, 0, 1), clamp((s - 6.75) / 1.5, 0, 1));
+          glow.set(k * 0.5 * span(s, 5.2, 5.9, 6.6, 7.4));
+          rain.mesh.position.set(middle[0], middle[1] + 2.2, middle[2]);
+          rain.set(s - 6.85, k * Number(s > 6.85));
+          for (const { x, z, t, ring } of drops) { const u = clamp((s - t) / 0.95, 0, 1); ring.set(k * (u > 0 ? (1 - u) ** 0.7 : 0), 0.15 + 0.85 * u ** 0.7, x, 0.16, z); }
+          kit.wave(k * 0.9 * span(s, 5.4, 5.9, 6.8, 7.6), { x: middle[0], z: middle[2], r: 0, color: '#d8f4ff', gleam: 0.3, breadth: 4.5, gust: [0, 0] });
+        },
+        view(s) {
+          const fly = span(s, 0.9, 1.9, 3.4, 4.6),
+            high = span(s, 4.0, 5.2, 6.9, 8.2);
+          return { x: mix(0.9, 2.5, fly) + 0.5 * high, y: mix(1.9, 2.3, fly) + 1.25 * high, z: mix(1.2, 2.6, Math.max(fly, high)), wide: mix(8.6, 9.4, Math.max(fly, high)), high: mix(8.4, 9.6, high), tilt: mix(0.36, 0.3, high) };
+        },
+      };
+    },
+  },
+
+  // Feathers of light rise from her train. One after another she lays them down
+  // with her beak, turns round in her nest as birds do, and rests in it.
+  36: {
+    seconds: 11,
+    still: 6.9,
+    room: 2.4,
+    hush: [[8.5, 0.9, 'wind']],
+    tune: [[0.5, 12, 0.7, 0.3], [0.68, 14, 0.7, 0.3], [0.86, 16, 0.9, 0.3], [1.95, 0, 1, 0.42], [3.0, 4, 1, 0.42], [4.05, 7, 1, 0.44], [4.7, 9, 0.5, 0.3], [4.95, 7, 0.5, 0.3], [5.2, 4, 0.8, 0.3], [6.1, 12, 1.1, 0.38], [6.6, 11, 0.9, 0.34], [7.0, 7, 1.1, 0.34], [7.5, 4, 0.9, 0.32], [7.9, 7, 1, 0.32], [8.7, 12, 2, 0.5], [8.76, 16, 2, 0.46], [8.82, 19, 2, 0.46], [8.9, 24, 2.2, 0.44], [9.9, 12, 1.4, 0.34]],
+    stage(kit) {
+      const { parts } = kit,
+        laid = [1.95, 3.0, 4.05],
+        faces = [-0.85, 0.85, 0],
+        up = 8.15,
+        burst = 8.65,
+        hues = [['#ff8420', '#ffc93f', '#fff2b0'], ['#ff6f4a', '#ffb52e', '#ffe48a'], ['#ffab1f', '#ffe27a', '#ffffff'], ['#ff6a8f', '#ffbe5c', '#fff0b8']],
+        // Woven: they lie along the rim, and every other one crosses it.
+        weave = (middle, half, n, seed) =>
+          Array.from({ length: n }, (_, i) => {
+            const a = middle + half * (((i * 0.618034 + seed) % 1) * 2 - 1),
+              r = [1.2, 1.42, 1.02][i % 3] + 0.06 * Math.sin(i * 5),
+              way = a + pi / 2 + (i % 2 ? 0.34 : -0.3),
+              long = [1.7, 1.45, 1.25][i % 3],
+              near = Math.abs(a - middle) / half;
+            return { points: curve(12, (f) => [Math.sin(a) * r + Math.sin(way) * (f - 0.5) * long, 0.03 + 0.012 * i, Math.cos(a) * r + Math.cos(way) * (f - 0.5) * long]), width: (f) => 0.17 * Math.sin(pi * Math.min(1, 0.08 + 0.92 * f ** 0.8)) ** 0.7, colors: hues[i % 4], f: [near * 0.6, near * 0.6 + 0.4] };
+          }).sort((p, q) => p.f[0] - q.f[0]),
+        nest = [weave(-1.9, 1.2, 15, 0.1), weave(1.9, 1.2, 15, 0.4), weave(0, 0.95, 13, 0.7)].map((lines, i) => {
+          const part = kit.stroke(lines, { face: [0, 1, 0], core: 0.2, rim: 0.45, taper: 0, edge: 0.22, tip: 20, shimmer: 0.05, order: 3 + i });
+          part.uniforms.cup.value = [0.85, 0.85, 0.35];
+          return part;
+        }),
+        warm = kit.disc(2.2, ['#fff0a0', '#ff9a2e'], { core: 0.2, order: 1 }),
+        feathers = laid.map((t, i) => kit.feather(1.35, 0.27, hues[i], { order: 7 })),
+        // Where each of them waits for her.
+        waits = [[-1.95, 3.7, 0.7], [1.75, 4.1, 0.9], [0.35, 5.0, 0.6]],
+        shed = kit.spray(22, { shape: 'leaf', colors: ['#ffc23a', '#ff8a3c', '#fff0a0'], size: 0.2, spread: [1.1, 0.4, 0.4], dir: [-0.4, 1.5, 0.3], scatter: [0.6, 0.4, 0.4], wobble: 0.2, rate: 0.45, once: true }),
+        embers = kit.spray(26, { colors: ['#ffc23a', '#ffffff', '#ff8a4c'], size: 0.2, spread: [1.25, 0.15, 1.1], dir: [0, 1.6, 0], scatter: [0.3, 0.4, 0.3], wobble: 0.12, rate: 0.42 }),
+        flying = kit.spray(46, { shape: 'leaf', colors: ['#ffb52e', '#ff7a3c', '#ffe27a', '#ff8fb0'], size: 0.34, spread: [1.6, 0.2, 1.4], dir: [0, 2.9, 0], scatter: [6.2, 0.9, 5.2], fall: 1.9, wobble: 0.3, rate: 0.5, once: true, grow: [1, 0.7] }),
+        circle = [0, 1].map((i) => kit.ring([['#ff9a1e', '#ffd84a'], ['#ff7a3c', '#ffc23a']][i], { width: 0.1 - 0.03 * i, core: 0.4, edge: 0.4 })),
+        beak = kit.vec(0, 0, 0),
+        rests = [kit.vec(-1.2, 0.3, 1.1), kit.vec(1.2, 0.3, 1.1), kit.vec(0, 0.3, 1.5)],
+        dip = (s) => laid.reduce((sum, t) => sum + span(s, t - 0.5, t - 0.08, t + 0.12, t + 0.55), 0),
+        sit = (s) => span(s, 5.5, 6.05, up, 8.6),
+        turned = track([[0.75, kit.front, 0, 0], [1.4, faces[0], 0, 0], [2.3, faces[0], 0, 0], [2.7, faces[1], 0, 0], [3.35, faces[1], 0, 0], [3.7, faces[2], 0, 0], [4.45, faces[2], 0, 0], [5.45, kit.front - tau, 0, 0]]);
+      return {
+        lead: (s) => ({ x: 0, y: 0.75 * arc(s, up + 0.12, 9.3), z: 0, air: arc(s, up + 0.12, 9.3), heading: turned(s)[0], walk: 0.5 * span(s, 4.45, 4.6, 5.25, 5.45) + 0.3 * (arc(s, 2.25, 2.75) + arc(s, 3.3, 3.75)), free: s > 1 && s < 5.5, level: 0 }),
+        act(s) {
+          const asleep = span(s, 6.1, 6.6, 7.6, 8.0),
+            up2 = span(s, up, up + 0.35, 9.2, 9.7),
+            bows = span(s, 9.7, 10.05, 10.3, 10.75);
+          return {
+            look: -0.5 * arc(s, 0.95, 1.5) + 0.4 * arc(s, 2.25, 2.7) + 0.8 * span(s, 0.1, 0.3, 0.6, 0.9),
+            nod: -0.25 * (arc(s, 1.0, 1.5) + arc(s, 2.2, 2.6) + arc(s, 3.2, 3.6)) + 0.85 * asleep + 0.55 * bows,
+            tilt: 0.16 * span(s, 4.25, 4.4, 4.5, 4.7) + 0.12 * asleep,
+            spread: 0.22 * asleep + 0.9 * up2 + 0.3 * bows,
+            flutter: 0.45 * arc(s, 5.35, 6.05),
+            squash: 0.1 * arc(s, up - 0.15, up + 0.2) + 0.12 * arc(s, 9.15, 9.55) + 0.035 * Math.sin((s - 6) * 3) * asleep,
+            wag: 0.9 * span(s, 0.25, 0.4, 0.8, 1.0) + 0.4 * arc(s, 5.4, 6.1),
+            shine: span(s, 5.8, 6.4, 9.3, 10),
+            joy: span(s, 6.2, 6.4, 7.75, 7.95) + span(s, 8.8, 8.95, 9.7, 9.9),
+          };
+        },
+        dress(s, k) {
+          bow(kit, k * 1.02 * dip(s), 0.3 * k * dip(s) + 0.62 * k * sit(s));
+        },
+        light(s, k) {
+          kit.mouth(beak);
+          const lying = dip(s) > 0.85 ? laid.findIndex((t) => Math.abs(s - t) < 0.14) : -1;
+          if (lying >= 0) rests[lying].set(beak.x, Math.max(0.12, beak.y - 0.1), beak.z);
+          feathers.forEach((f, i) => {
+            const t = laid[i],
+              born = 0.35 + 0.22 * i,
+              rise = ease((s - born) / 0.9),
+              come = ease((s - t + 0.95) / 0.42),
+              [x, y, z] = waits[i],
+              bob = 0.14 * Math.sin(s * 2.6 + i * 2);
+            f.mesh.position.set(mix(2.4, x, rise), mix(1.1, y + bob, rise) + 0.6 * Math.sin(rise * pi), mix(-0.2, z, rise)).lerp(s < t ? beak : rests[i], come);
+            f.mesh.rotation.set(0.4 * Math.sin(s * 2 + i), (1 - come) * 0.7 * Math.sin(s * 1.7 + i * 2), mix(0.5 + 0.6 * Math.sin(s * 1.9 + i), -0.2, come));
+            f.set(k * step(s, born, born + 0.2) * (1 - step(s, t + 0.05, t + 0.5)));
+          });
+          shed.mesh.position.set(2.3, 1.3, 0);
+          shed.set(s - 0.3, k * Number(s > 0.3));
+          const gone = step(s, burst, burst + 1.3),
+            wide = 1 + 1.9 * ease((s - burst) / 1.2) + 0.02 * Math.sin(s * 3),
+            glow = span(s, 5.8, 6.4, 8.4, 9.2);
+          nest.forEach((part, i) => {
+            part.mesh.position.y = 0.03 * i;
+            part.mesh.scale.set(wide, 1, wide);
+            part.mesh.rotation.y = 0.5 * gone;
+            part.uniforms.cup.value = [0.85, 0.85 * (1 - gone), 0.35];
+            part.set(k * (1 - gone ** 2.4), 0, clamp((s - laid[i]) / 0.85, 0, 1));
+          });
+          warm.set(k * (0.25 * step(s, 2, 4) * (1 - gone) + 0.6 * glow * (0.85 + 0.15 * Math.sin(s * 3))));
+          embers.mesh.position.set(0, 0.35, 0);
+          embers.set(s, k * glow * (1 - gone));
+          flying.mesh.position.set(0, 0.5, 0.1);
+          flying.set(s - burst, k * Number(s > burst));
+          circle.forEach((ring, i) => { const u = clamp((s - burst - 0.16 * i) / 1.3, 0, 1); ring.set(k * (u > 0 ? (1 - u) ** 0.8 : 0), 1 + 3.4 * u ** 0.7, 0, 0.1); });
+          kit.wave(k * span(s, burst, burst + 0.2, 9.6, 10.6), { x: 0, z: 0, r: 0.8 + 5.4 * step(s, burst, 10.2), color: '#ffd968', gleam: 0.7, push: 5, breadth: 1.5 });
+        },
+        view(s) {
+          const near = span(s, 0.6, 1.8, 8.0, 8.8);
+          return { x: 0.35, y: mix(2.3, 1.95, near), z: 0.2, wide: mix(8.6, 7.8, near), high: mix(8.6, 7.8, near), tilt: mix(0.42, 0.52, near) };
+        },
+      };
+    },
+  },
+
+  // From the grass into the sky and down again: her tail paints a rainbow, gold
+  // follows her over the whole world, and home she flies through her own light.
+  38: {
+    seconds: 13,
+    still: 4.35,
+    room: 4,
+    hush: [[1.3, 1.4, 'wind'], [5.9, 1.4, 'wind']],
+    tune: [
+      [0.4, 0, 0.8, 0.34], [0.8, 7, 0.9, 0.34], [1.5, 12, 1, 0.4], [2.5, 0, 0.8, 0.4], [2.85, 2, 0.8, 0.4], [3.2, 4, 0.8, 0.4], [3.55, 7, 0.8, 0.42], [3.9, 9, 0.8, 0.42], [4.3, 12, 1.4, 0.5], [4.36, 16, 1.4, 0.4], [4.8, 14, 0.8, 0.42], [5.15, 16, 0.8, 0.42], [5.5, 19, 0.8, 0.42], [5.85, 21, 1.1, 0.44],
+      [7.3, 24, 0.7, 0.38], [7.55, 21, 0.7, 0.38], [7.8, 19, 0.7, 0.38], [8.05, 16, 0.7, 0.38], [8.3, 14, 0.7, 0.38], [8.55, 12, 0.7, 0.38], [8.8, 9, 0.7, 0.38], [9.05, 7, 0.8, 0.38], [10.35, 0, 2.2, 0.46], [10.4, 7, 2.2, 0.44], [10.45, 12, 2.2, 0.46], [10.5, 16, 2.4, 0.44], [11.6, 24, 1.6, 0.34],
+    ],
+    stage(kit) {
+      const { parts } = kit,
+        bands = ['#ff4f86', '#ff8a3c', '#ffc62e', '#4fd08a', '#2fb5ff', '#6f7bff', '#c06bff'],
+        // The bow stands on the grass; she flies along the middle of it.
+        [rx, ry] = [3.75, 7.3],
+        low = 0.1,
+        bow = (a, more = 0) => [-Math.cos(a) * (rx + more), low + Math.sin(a) * (ry + more), -0.9],
+        lifted = 1.75,
+        on = (t, a) => { const [x, y] = bow(a); return [t, x, Math.max(0.35, y - lifted), -0.45]; },
+        way = track([
+          [1.3, 0, 0, 0], [1.75, -1.5, 0.6, 0.9], [2.15, -3.2, 0.5, 0.6], on(2.55, 0.32), on(2.95, 0.62), on(3.4, 0.95), on(3.85, 1.26), on(4.35, pi / 2), on(4.85, 1.88), on(5.3, 2.19), on(5.7, 2.5), on(6.05, 2.8),
+          // Round, and back the way that she came.
+          [6.4, 4.3, 0.55, 0.45], [6.8, 4.75, 1.1, 1.1], [7.15, 4.25, 2.35, 0.9], on(7.55, 2.42), on(7.95, 2.05), on(8.35, 1.62), on(8.75, 1.15), on(9.1, 0.8), on(9.45, 0.46), [9.8, -2.7, 0.9, 0.5], [10.3, 0, 0, 0],
+        ]),
+        landed = 10.3,
+        // How much of the bow her tail has painted, and has gone through again.
+        painted = (s) => ease(clamp((s - 2.75) / 3.6, 0, 1)) * 0.3 + 0.7 * clamp((s - 2.75) / 3.6, 0, 1),
+        passed = (s) => clamp((s - 7.2) / 2.3, 0, 1),
+        rainbow = kit.stroke(bands.map((c, j) => ({ points: curve(64, (f) => bow(f * pi, (3 - j) * 0.2)), width: 0.115, colors: c })), { core: 0.12, edge: 0.4, taper: 0, soft: 0.07, tip: 1000, shimmer: 0.08, order: 2 }),
+        sheen = kit.stroke([{ points: curve(64, (f) => bow(f * pi)) }], { width: 1.15, colors: ['#ffd76a', '#fff0b0', '#ffd76a'], core: 0, edge: 1, taper: 0, soft: 0, tip: 1000, order: 1 }),
+        spills = Array.from({ length: 8 }, (_, i) => {
+          const a = pi * (1 - (i + 0.5) / 8);
+          return { t: 7.2 + 2.3 * ((i + 0.5) / 8), dust: kit.motes(Array.from({ length: 21 }, (_, j) => { const [x, y, z] = bow(a + (pi / 8) * (((j * 0.618) % 1) - 0.5), ((j % 7) - 3) * -0.2); return [x, y, z, j % 4 ? bands[j % 7] : '#ffffff']; }), { heart: bow(a), burst: 1.7, size: 0.34, seed: i + 1, from: (f, p) => p.slice(0, 3) }) };
+        }),
+        sun = kit.disc(2.7, ['#fff6c0', '#ffb52e'], { face: [0, 0, 1], core: 0.3, edge: 1, order: 1 }),
+        rays = kit.stroke(Array.from({ length: 16 }, (_, i) => { const a = (i / 16) * tau, r = i % 2 ? 3.1 : 3.9; return { points: curve(8, (f) => [Math.cos(a) * mix(1.5, r, f), Math.sin(a) * mix(1.5, r, f), 0]), width: (f) => 0.2 * (1 - f), colors: ['#fff0a0', '#ffc23a'] }; }), { face: [0, 0, 1], core: 0.2, edge: 0.6, taper: 0, soft: 0, tip: 1000, order: 1 }),
+        streak = [-1, 0, 1].map((d) => kit.trail((u) => { const [x, y, z] = way(u + 1.4); return [x + 0.25 * d * Math.sin(u * 3), y + lifted - 0.3 + 0.3 * d * Math.cos(u * 3), z - 0.15]; }, 8.9, { width: d ? 0.05 : 0.09, colors: ['#ffd23f', '#ff8a5c', '#fff0a0', '#ffb52e'], core: 0.5, edge: 0.6, soft: 0.3 })),
+        circle = kit.ring(['#ffb52e', '#fff0a0', '#ff8fa8'], { width: 0.12 }),
+        glitter = kit.spray(40, { colors: ['#ffd65c', '#ffffff', '#ff9ac0', '#9fdcff'], size: 0.22, spread: [3.6, 1.0, 0.6], dir: [0, -2.4, 0], scatter: [0.4, 0.5, 0.3], wobble: 0.14, rate: 0.36, once: true }),
+        flying = (s) => span(s, 1.35, 1.7, 9.95, 10.3);
+      return {
+        lead(s) {
+          const [x, y, z] = way(s),
+            up = s > 1.3 && s < landed;
+          return { x, y, z, along: s > 1.35 && s < landed - 0.35, fly: up, free: s > 1.35 && s < landed - 0.3, level: span(s, 1.7, 2.3, 9.5, 10.1), walk: 0 };
+        },
+        act(s) {
+          const up = flying(s),
+            [climb, bank] = slant(way, clamp(s, 1.45, landed - 0.15)),
+            proud = span(s, 10.55, 10.95, 11.5, 11.9),
+            bows = span(s, 11.7, 12.05, 12.3, 12.8);
+          return {
+            nod: -0.4 * span(s, 0.15, 0.55, 1.0, 1.35) + 0.12 * up - 0.25 * proud + 0.55 * bows,
+            look: 0.35 * span(s, 0.15, 0.5, 0.9, 1.2),
+            lean: -0.82 * climb * up,
+            roll: 0.4 * bank * up,
+            squash: 0.15 * arc(s, 0.85, 1.35) + 0.13 * arc(s, landed - 0.05, landed + 0.35),
+            spread: 0.6 * span(s, 0.4, 0.8, 1.0, 1.3) + 0.95 * proud + 0.3 * bows,
+            wag: 0.7 * span(s, 0.3, 0.5, 1.0, 1.2) + 0.5 * proud,
+            shine: span(s, 1.4, 2.4, 11.6, 12.7),
+            joy: span(s, 4.05, 4.2, 5.0, 5.2) + span(s, 10.5, 10.65, 11.7, 11.9),
+          };
+        },
+        light(s, k) {
+          const [x, y, z] = way(clamp(s, 1.3, landed)),
+            all = span(s, 2.5, 4.4, 9.6, 12.2),
+            top = arc(s, 3.5, 5.3);
+          rainbow.set(k * step(s, 2.7, 3.1), 0, s < 7.2 ? painted(s) : 1 - passed(s));
+          sheen.set(k * 0.42 * span(s, 3.0, 4.4, 7.2, 9.2), 0, s < 7.2 ? painted(s) : 1 - passed(s));
+          for (const { t, dust } of spills) dust.set(k * Number(s > t - 0.05), 1, clamp((s - t) / 1.5, 0, 1));
+          for (const { mesh } of [sun, rays]) {
+            mesh.position.set(x, y + lifted, z - 1.3);
+            mesh.scale.setScalar(0.75 + 0.45 * top);
+          }
+          rays.mesh.rotation.z = 0.3 * s;
+          sun.set(k * flying(s) * (0.45 + 0.4 * top));
+          rays.set(k * 0.7 * top);
+          streak.forEach((q) => q.set(k * 0.9 * span(s, 1.5, 1.9, 9.6, 10.6), s - 1.4, 0.85));
+          // Gold goes with her from the west to the east.
+          const front = s < 6.4 ? x : 4.6;
+          kit.wave(k * 0.95 * all, { x: -30, z: 0, r: 30 + mix(front, 30, step(s, 5.9, 8.2)), full: true, breadth: 3.2, color: '#ffd24a', gleam: 0.5, push: 0, lift: 4 });
+          kit.sky(k * all, { light: [1.12, 0.98, 0.74], shade: [1.14, 0.88, 0.74], rim: [1.3, 1.0, 0.65], fill: [1.5, 1.0, 0.6], dusk: [1.12, 0.92, 0.72] });
+          const u = clamp((s - landed) / 1.2, 0, 1);
+          circle.set(k * (u > 0 ? (1 - u) ** 0.8 : 0), 0.5 + 3 * u ** 0.6);
+          glitter.mesh.position.set(0, 4.6, 0);
+          glitter.set(s - 9.4, k * Number(s > 9.4));
+        },
+        view(s) {
+          const far = span(s, 1.1, 2.7, 9.3, 10.9),
+            [x, y] = way(clamp(s, 1.3, landed));
+          return { x: mix(0.3, 0.18 * x, far), y: mix(2.2, 3.4 + 0.22 * y, far), wide: mix(8.6, 11.6, far), high: mix(8.6, 11.4, far), tilt: mix(0.36, 0.2, far) };
+        },
       };
     },
   },

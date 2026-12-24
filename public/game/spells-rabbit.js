@@ -1,5 +1,5 @@
-import { arc, curve, ease, figures, line, mix, place, slant, span, step, track } from './lightwork.js';
-import { clamp, pi, tau } from './shape.js';
+import { arc, curve, ease, evening, figures, line, mix, place, slant, span, step, track } from './lightwork.js';
+import { clamp, group, oval, pi, ring, tau } from './shape.js';
 
 // The ten abilities of the moon rabbit (see spells.js for what a row means).
 // She is light and curious, and she does everything with her ears.
@@ -493,6 +493,249 @@ export const scores = {
           rain.set(s - last, s > last ? k : 0);
         },
         view: () => ({ x: 0, y: 3.0, wide: 8.8, high: 8.2, tilt: 0.26 }),
+      };
+    },
+  },
+
+  // Three planets small enough to play with. An ear draws each of them into its
+  // course, her hops set them going faster and faster, and one slow leap with
+  // both ears spread brings them back to rest.
+  34: {
+    seconds: 10.4,
+    still: 4.0,
+    room: 2.6,
+    hush: [[4.3, 2.2, 'whirl']],
+    tune: [
+      [0.5, 7, 1.1, 0.36], [0.95, 12, 1.1, 0.36], [1.4, 16, 1.3, 0.38], [2.1, 7, 0.4, 0.3], [2.5, 12, 0.4, 0.3], [2.9, 16, 0.4, 0.3],
+      [3.55, 0, 0.8, 0.42], [3.75, 7, 0.4, 0.32], [3.95, 12, 0.4, 0.32], [4.5, 2, 0.8, 0.42], [4.65, 9, 0.35, 0.32], [4.8, 14, 0.35, 0.32], [4.95, 9, 0.35, 0.32], [5.1, 14, 0.35, 0.32], [5.45, 4, 0.8, 0.45], [5.55, 11, 0.3, 0.32], [5.67, 16, 0.3, 0.34], [5.79, 11, 0.3, 0.32], [5.91, 16, 0.3, 0.34], [6.03, 19, 0.3, 0.34],
+      [6.5, 12, 0.6, 0.34], [6.95, 9, 0.7, 0.32], [7.45, 7, 0.9, 0.32], [8.45, 12, 0.7, 0.42], [8.7, 16, 0.7, 0.44], [8.95, 24, 2, 0.5],
+    ],
+    stage(kit) {
+      const { parts, vec } = kit,
+        heart = [0, 1.75, 0],
+        // Whirled once more by every hop, and braked by the last one.
+        hops = [[3.55, 0.75, 0.6], [4.5, 0.7, 0.75], [5.45, 0.65, 0.95]],
+        brake = 6.4,
+        ramp = (u, d) => { const v = clamp(u / d, 0, 1); return u <= 0 ? 0 : d * (v ** 3 - v ** 4 / 2) + Math.max(0, u - d); },
+        turned = (s) => 1.15 * Math.max(0, s - 2.0) + 1.2 * ramp(s - 3.55, 0.6) + 1.6 * ramp(s - 4.5, 0.6) + 1.9 * ramp(s - 5.45, 0.6) - 4.6 * ramp(s - brake, 1.15),
+        speed = (s) => clamp((turned(s + 0.04) - turned(s - 0.04)) / 0.08 / 5.9, 0, 1),
+        // born, where, size, orbit (radius, tilt, direction of the tilt), pace.
+        plan = [
+          { born: 0.45, at: [-2.15, 2.5, 0.5], r: 0.44, wide: 1.75, tilt: 0.42, way: 0.5, pace: 1.12, begin: 4.5, hue: ['#ff8a4c', '#ffd27a', '#ff6f9f'], ear: -1, call: 2.05 },
+          { born: 0.9, at: [2.2, 3.2, 0.3], r: 0.52, wide: 2.3, tilt: -0.36, way: -0.7, pace: 0.96, begin: 1.7, hue: ['#1fa8e8', '#8ff0dc', '#4f7bff'], ear: 1, call: 2.45 },
+          { born: 1.35, at: [0.5, 4.9, -0.3], r: 0.38, wide: 2.85, tilt: 0.2, way: 2.4, pace: 0.82, begin: 3.4, hue: ['#ffb02e', '#fff0a0', '#ff8fdc'], ear: 1, call: 2.85 },
+        ],
+        // The plane of every orbit: two directions at right angles.
+        planets = plan.map((q, i) => {
+          const up = vec(Math.sin(q.tilt) * Math.cos(q.way), Math.cos(q.tilt), Math.sin(q.tilt) * Math.sin(q.way)),
+            a = vec(1, 0, 0).cross(up).normalize(),
+            b = vec(0, 0, 0).crossVectors(up, a),
+            on = (t) => [heart[0] + q.wide * (a.x * Math.cos(t) + b.x * Math.sin(t)), heart[1] + q.wide * (a.y * Math.cos(t) + b.y * Math.sin(t)), heart[2] + q.wide * (a.z * Math.cos(t) + b.z * Math.sin(t))],
+            [low, high, spot] = q.hue,
+            ball = kit.thing((o) => {
+              oval(o, { c: [low, high], glow: 0.35, shine: 0.7 }, 0, 0, 0, q.r, q.r, q.r, 18);
+              if (!i) {
+                // Her own little Saturn.
+                const hoop = ring(o, { c: ['#fff0c8', '#ffb0d0'], glow: 0.6 }, 0, 0, 0, q.r * 1.62, 0.05, 1, true, 5, 30);
+                hoop.rotation.x += 0.42;
+                oval(o, { c: spot, glow: 0.35 }, 0, 0, 0, q.r * 1.012, q.r * 0.16, q.r * 1.012, 18);
+              } else if (i === 1) for (const [x, y, z, s] of [[0.5, 0.45, 0.74, 0.26], [-0.55, 0.1, 0.83, 0.2], [0.1, -0.5, 0.86, 0.22], [-0.7, -0.4, -0.6, 0.28], [0.6, 0.2, -0.77, 0.24]]) oval(o, { c: spot, glow: 0.35 }, x * q.r * 0.9, y * q.r * 0.9, z * q.r * 0.9, q.r * s, q.r * s, q.r * s, 9);
+              else for (const d of [-0.42, 0.3]) oval(o, { c: spot, glow: 0.4 }, 0, d * q.r, 0, q.r * 0.93, q.r * 0.09, q.r * 0.93, 16);
+            }),
+            line = curve(120, (f) => on(f * 2 * tau));
+          return {
+            ...q,
+            on,
+            ball,
+            path: kit.stroke(line.slice(0, 61), { width: 0.035, colors: [high, spot, high], core: 0.3, edge: 0.8, taper: 0, soft: 0, tip: 1000, order: 2 }),
+            comet: kit.stroke(line, { width: 0.15, colors: [low, high], core: 0.5, edge: 0.6, soft: 0.1, tip: 30 }),
+            dust: kit.motes(Array.from({ length: 26 }, (_, k) => { const u = 1 - (2 * k + 1) / 26, w = k * 2.4, h = Math.sqrt(1 - u * u); return [h * Math.cos(w) * q.r, u * q.r, h * Math.sin(w) * q.r]; }), { colors: [high, '#ffffff', spot], size: 0.24, burst: 1.5, seed: i + 4, from: (f, [x, y, z]) => [x * 7, y * 7 - 0.6, z * 5] }),
+            string: kit.stroke(curve(18, (f) => [f, 0.09 * Math.sin(f * pi * 3), 0]), { width: 0.05, colors: ['#ffffff', low, low], core: 0.35, edge: 0.6, taper: 0, tip: 20 }),
+            place: vec(...q.at),
+            tip: vec(0, 0, 0),
+          };
+        }),
+        moon = kit.thing((o) => oval(o, { c: ['#cfd8ff', '#ffffff'], glow: 0.5 }, 0, 0, 0, 0.1, 0.1, 0.1, 9)),
+        landings = [...hops.map(([t, long]) => t + long), brake + 1.35].map((t, i) => ({ t, ring: kit.ring([['#ffd27a', '#ffffff'], ['#8ff0dc', '#ffffff'], ['#ff8fdc', '#ffffff'], ['#a98bff', '#ffffff']][i], { width: 0.12 }) })),
+        fallen = kit.spray(40, { colors: ['#ffd65c', '#ffffff', '#8ff0dc', '#ff8fdc', '#8fb8ff'], size: 0.24, spread: [1.9, 0.5, 0.6], dir: [0, -1.6, 0], scatter: [0.9, 0.5, 0.5], wobble: 0.14, rate: 0.55, once: true, grow: [1.1, 0.5] }),
+        jump = (s) => hops.reduce((y, [t, long, high]) => y + high * arc(s, t, t + long), 0) + 0.95 * Math.sin(ease((s - brake) / 1.35) * pi),
+        // At last they stand in a bow above her ears.
+        bow = [[-1.75, 4.6, 0.1], [0, 5.55, 0.1], [1.75, 4.6, 0.1]],
+        seat = [0, 2, 1];
+      return {
+        lead: (s) => ({ x: 0, y: jump(s), z: 0, air: clamp(jump(s) * 1.5, 0, 1), free: false, walk: 0 }),
+        act(s) {
+          const y = jump(s),
+            quick = hops.map(([t]) => t);
+          return {
+            nod: -0.3 * span(s, 0.3, 0.6, 1.7, 2.0) - 0.34 * span(s, 7.7, 8.1, 9.2, 9.6) + 0.3 * arc(s, 9.5, 10.3),
+            look: 0.5 * (arc(s, 0.9, 1.35) - arc(s, 0.4, 0.9)) + 0.45 * (arc(s, 2.3, 3.2) - arc(s, 1.85, 2.4)) + 0.22 * Math.sin(turned(s)) * span(s, 3.4, 3.7, 6.3, 6.9),
+            tilt: 0.14 * Math.sin(s * 3.1) * span(s, 0.4, 0.8, 9, 9.5),
+            both: 0.55 * clamp(y * 1.4, 0, 1) + 0.5 * span(s, 8.3, 8.6, 9.3, 9.7),
+            squash: 0.12 * [...quick, brake].reduce((sum, t) => sum + arc(s, t - 0.22, t + 0.06), 0) + 0.12 * landings.reduce((sum, { t }) => sum + arc(s, t - 0.06, t + 0.2), 0),
+            wag: 0.9 * span(s, 0.5, 0.8, 1.7, 2.0) + 0.7 * span(s, 8.3, 8.6, 9.6, 10.1),
+            shine: span(s, 0.4, 0.9, 9, 10),
+            joy: span(s, 4.55, 4.65, 6.1, 6.25) + span(s, 8.45, 8.55, 9.5, 9.7),
+          };
+        },
+        dress(s, k) {
+          const wide = span(s, brake + 0.05, brake + 0.4, brake + 1.1, brake + 1.6),
+            up = span(s, 7.7, 8.2, 9.3, 9.9);
+          ears(kit, k * span(s, 0.15, 0.5, 9.4, 10.1), (d) => {
+            const mine = plan.reduce((sum, q) => sum + Number(q.ear === d) * arc(s, q.call - 0.3, q.call + 0.75), 0),
+              flick = hops.reduce((sum, [t]) => sum + arc(s, t, t + 0.55), 0);
+            return {
+              open: 0.1 + 0.9 * wide + 0.1 * mine,
+              droop: 0.05,
+              wave: 0.12 * Math.sin(s * 9 + d) * wide,
+              turn: [0.12, 0, 0.72 * mine + 0.5 * flick * Math.cos(turned(s)) * d + 0.25 * up + 0.12],
+              long: 1 + 0.12 * mine,
+            };
+          });
+        },
+        light(s, k) {
+          const y = jump(s) * 0.55;
+          planets.forEach((q, i) => {
+            // From where it was made into its course, and at last above her head.
+            const angle = q.begin + q.pace * turned(s),
+              drawn = step(s, q.call, q.call + 0.95),
+              home = step(s, 7.55 + 0.08 * i, 8.25 + 0.08 * i),
+              pop = 8.45 + 0.25 * seat[i],
+              grown = step(s, q.born + 0.35, q.born + 0.95),
+              course = q.on(angle),
+              [hx, hy, hz] = bow[seat[i]],
+              bob = 0.12 * Math.sin(s * 2.4 + i * 2),
+              at = [0, 1, 2].map((j) => mix(mix(q.at[j] + (j === 1 ? bob : 0), course[j] + (j === 1 ? y : 0), drawn), [hx, hy + bob, hz][j], home));
+            at[2] += 0.7 * Math.sin(drawn * pi);
+            q.place.set(...at);
+            q.ball.position.set(...at);
+            q.ball.rotation.set(0.25, s * (0.8 + i * 0.3) + angle, 0.3);
+            q.ball.scale.setScalar(Math.max(0.01, grown * (1 + 0.3 * arc(s, q.born + 0.6, q.born + 1.1) + 0.35 * arc(s, pop - 0.3, pop + 0.05))));
+            q.ball.fade(k * grown * Number(s < pop));
+            q.dust.mesh.position.set(...at);
+            q.dust.set(k * (s < pop - 0.05 ? 1 - step(s, q.born + 0.8, q.born + 1.2) : 1) * Number(s > q.born), s < pop - 0.05 ? clamp((s - q.born) / 0.8, 0, 1) : 1, clamp((s - pop) / 1.3, 0, 1));
+            const f = ((angle % tau) + tau) / (2 * tau),
+              quick = speed(s);
+            q.path.mesh.position.y = q.comet.mesh.position.y = y;
+            q.path.set(k * 0.62 * drawn * (1 - home), 0, 1);
+            q.comet.set(k * drawn * (1 - home) * clamp(quick * 1.5, 0, 1), Math.max(0, f - 0.05 - 0.3 * quick), f);
+          });
+          // A string of light from the tip of the ear that calls it.
+          parts.ears.forEach(({ joint, d, pose }) => { for (const q of planets) if (q.ear === d) kit.on(joint, ...pose.tip, q.tip); });
+          for (const { string, place: p, tip, call } of planets) {
+            const pull = span(s, call - 0.15, call + 0.1, call + 0.5, call + 0.8),
+              long = Math.hypot(p.x - tip.x, p.y - tip.y, p.z - tip.z);
+            string.mesh.position.copy(tip);
+            string.mesh.quaternion.setFromUnitVectors(vec(1, 0, 0), vec(p.x - tip.x, p.y - tip.y, p.z - tip.z).normalize());
+            string.mesh.scale.set(long, 1 + 0.8 * Math.sin(s * 30), 1);
+            string.set(k * 0.9 * pull, 0, clamp((s - call + 0.15) / 0.3, 0, 1));
+          }
+          const own = planets[2],
+            m = s * 4.2;
+          moon.position.set(own.place.x + 0.62 * Math.cos(m), own.place.y + 0.22 * Math.sin(m), own.place.z + 0.62 * Math.sin(m));
+          moon.fade(k * step(s, own.born + 0.9, own.born + 1.3) * Number(s < 8.7));
+          landings.forEach(({ t, ring: r }) => { const u = clamp((s - t) / 0.8, 0, 1); r.set(k * (u > 0 ? (1 - u) ** 0.8 : 0), 0.4 + 1.9 * u ** 0.7); });
+          fallen.mesh.position.set(0, 4.9, 0.1);
+          fallen.set(s - 8.5, k * Number(s > 8.5));
+        },
+        view: (s) => ({ x: 0, y: mix(2.75, 3.15, step(s, 7.2, 8.4)), wide: 8.4, high: 8.6, tilt: mix(0.34, 0.28, step(s, 7.2, 8.4)) }),
+      };
+    },
+  },
+
+  // With the tips of her ears she draws a circle, and it becomes a gate as clear
+  // as moonlight. Time goes slowly in there: she turns head over heels in the
+  // middle of it, and lands on the other side.
+  36: {
+    seconds: 10.8,
+    still: 5.85,
+    room: 3.2,
+    from: [2.35, 0],
+    hush: [[4.55, 2.2, 'whirl'], [7.35, 0.7, 'steam']],
+    tune: [[0.7, 0, 0.8, 0.34], [1.0, 4, 0.8, 0.34], [1.3, 7, 0.8, 0.34], [1.6, 11, 0.8, 0.34], [1.95, 14, 0.9, 0.36], [2.3, 19, 1.8, 0.46], [2.36, 7, 1.8, 0.36], [3.95, 12, 0.8, 0.4], [4.7, 0, 1.6, 0.4], [5.1, 7, 1.6, 0.4], [5.5, 11, 1.6, 0.42], [5.9, 14, 1.6, 0.42], [6.3, 16, 1.6, 0.42], [6.7, 19, 1.8, 0.44], [7.45, 7, 1.2, 0.4], [7.5, 12, 1.4, 0.4], [9.55, 24, 1.6, 0.36], [9.7, 31, 1.4, 0.26]],
+    stage(kit) {
+      const { parts } = kit,
+        r = 2.38,
+        // Round the roots of her ears, where the tips can reach.
+        drawnAt = [2.2, 2.84, 0.2],
+        gateAt = [-0.1, 2.62, 0],
+        moon = ['#ffffff', '#9fc4ff', '#c9a8ff'],
+        gate = group(kit.g, 0, 0, 0, true),
+        half = (d, size, y0 = 0) => curve(40, (f) => [d * Math.sin(f * pi) * size, Math.cos(f * pi) * size + y0, 0]),
+        line = kit.stroke([-1, 1].map((d) => ({ points: half(d, 1) })), { width: 0.075, colors: ['#ffffff', '#6fb4ff', '#a98bff', '#ffffff'], core: 0.7, edge: 0.6, soft: 0, taper: 0, tip: 26, parent: gate, order: 5 }),
+        film = kit.disc(0.98, ['#dbe8ff', '#6f9bff'], { face: [0, 0, 1], core: 0, edge: 0.3, parent: gate, order: 2 }),
+        rim = kit.ring(['#ffffff', '#bcd6ff', '#d6b8ff'], { face: [0, 0, 1], width: 0.17, core: 0.35, edge: 1, parent: gate, order: 3 }),
+        // Its seas and craters, as on the moon.
+        craters = kit.stroke([[-0.42, 0.38, 0.23], [0.3, 0.52, 0.15], [0.48, -0.12, 0.26], [-0.18, -0.42, 0.3], [-0.62, -0.18, 0.12], [0.12, 0.08, 0.13], [0.3, -0.66, 0.11]].map(([x, y, q]) => ({ points: place(figures.circle, q * 0.62, [x, y, 0.004], { n: 20 }), width: q * 0.4 })), { colors: ['#7f8fff', '#b9a0ff', '#7f8fff'], core: 0, edge: 0.7, taper: 0, soft: 0, tip: 1000, shimmer: 0.05, parent: gate, order: 2 }),
+        halo = [1.16, 1.3].map((q, i) => kit.stroke([0, 1, 2].map((j) => ({ points: curve(26, (f) => { const a = ((j + f * (0.62 + 0.16 * i)) / 3) * tau; return [Math.sin(a) * q, Math.cos(a) * q, 0]; }) })), { width: 0.022, colors: ['#ffffff', '#8fc8ff', '#ffb8f0'], core: 0.6, edge: 0.7, tip: 1000, soft: 0.2, parent: gate, order: 3 })),
+        beads = kit.motes(Array.from({ length: 18 }, (_, i) => { const a = (i / 18) * tau; return [Math.sin(a) * 1.23, Math.cos(a) * 1.23, 0, ['#ffffff', '#ffe08a', '#9fe0ff', '#ffb8f0'][i % 4]]; }), { size: 0.17, from: (f, [x, y]) => [x * 0.4, y * 0.4, 0.3], parent: gate, burst: 1.1 }),
+        dustOf = kit.motes(curve(43, (f) => { const [a, b] = figures.circle(f), q = f * 44 % 3 > 1 ? 0.96 : 0.6; return [a * q, b * q, 0]; }), { colors: ['#ffffff', '#9fd0ff', '#ffe9a0', '#d8b8ff'], size: 0.26, burst: 0.9, parent: gate }),
+        ripples = [0, 1, 2].map((i) => kit.ring([['#ffffff', '#8fd0ff'], ['#ffe0ff', '#b08fff'], ['#ffffff', '#9fe8ff']][i], { face: [0, 0, 1], width: 0.05, core: 0.5, parent: gate, order: 4 })),
+        puffs = [0, 1].map(() => kit.ring(['#ffffff', '#a9b8ff'], { width: 0.12 })),
+        meet = kit.disc(0.75, ['#ffffff', '#9fc8ff'], { face: [0, 0.2, 1], core: 0.8, order: 6 }),
+        way = track([[3.95, 2.35, 0, 0], [4.4, 1.7, 0.75, 0.1], [4.95, 0.75, 1.25, 0.05], [5.85, -0.1, 1.38, 0], [6.65, -0.95, 1.2, 0.05], [7.1, -1.75, 0.62, 0.2], [7.5, -2.45, 0, 0.35]]),
+        roll = (s) => tau * ease((s - 4.85) / 1.9),
+        still = (s) => span(s, 4.55, 5.1, 6.4, 6.95),
+        sweep = (s) => ease((s - 0.75) / 1.35) * pi,
+        size = (s) => mix(r, 2.28, step(s, 2.45, 3.35)) * (1 + 0.03 * arc(s, 2.2, 2.6)) * mix(1, 0.1, step(s, 8.7, 9.55));
+      return {
+        lead(s) {
+          const [x, y, z] = way(s),
+            fly = s > 3.95 && s < 7.5,
+            left = -pi / 2 + 0.35;
+          return { x, y, z, heading: s < 3.4 ? kit.front : s < 7.35 ? mix(kit.front, left, step(s, 3.4, 3.85)) : mix(left, kit.front, step(s, 7.4, 7.95)) + 0.75 * span(s, 8.0, 8.4, 9.4, 9.9), air: fly ? 1 : 0, free: s > 4 && s < 7.3, walk: 0 };
+        },
+        act(s) {
+          return {
+            nod: -0.22 * span(s, 0.2, 0.55, 2.1, 2.5) + 0.35 * still(s) - 0.35 * span(s, 8.2, 8.6, 9.5, 10),
+            look: 0.12 * Math.sin(s * 3) * span(s, 0.8, 1, 2, 2.2) - 0.4 * span(s, 2.5, 2.8, 3.3, 3.5),
+            tilt: 0.12 * span(s, 8.5, 8.8, 9.3, 9.7),
+            squash: 0.17 * arc(s, 3.45, 4.02) + 0.13 * arc(s, 7.45, 7.9),
+            both: 0.9 * still(s) + 0.4 * span(s, 0.7, 0.9, 2.1, 2.4),
+            wag: 0.8 * span(s, 3.4, 3.55, 3.85, 3.95) + 0.6 * span(s, 7.9, 8.2, 9.6, 10.1),
+            shine: span(s, 2.2, 2.7, 9.3, 10),
+            joy: span(s, 5.2, 5.35, 6.4, 6.55) + span(s, 7.75, 7.9, 8.9, 9.1),
+          };
+        },
+        dress(s, k) {
+          kit.turn('x', roll(s) % tau, 0, 0.92, 0);
+          const small = still(s);
+          for (const { leg } of parts.legs) leg.scale.y *= 1 - 0.3 * k * small;
+          const draw = span(s, 0.3, 0.7, 2.15, 2.75),
+            glide = span(s, 6.7, 7.0, 7.4, 7.9),
+            wave = span(s, 8.3, 8.6, 9.3, 9.8);
+          ears(kit, k * Math.max(draw, small, glide, wave), (d) => {
+            // Drawing, their tips run down both sides of the circle.
+            if (draw >= Math.max(small, glide, wave)) return { open: 0.08, droop: 0, flop: 0, wave: 0, back: 0, turn: [0.05, 0, Math.min(sweep(s), 2.25) - 0.13], long: 1.02 };
+            if (small >= Math.max(glide, wave)) return { open: 0.15, droop: 0.1, flop: 0, wave: 0, back: 0.9, turn: [-1.0, 0, 0.1], long: 0.8 };
+            if (glide >= wave) return { open: 1, droop: 0, wave: 0.1 * Math.sin(s * 9), back: 0.2, turn: [0, 0, 0.5] };
+            return { open: 0.1, droop: d < 0 ? 0 : 0.35, turn: [0, 0, d < 0 ? 0.15 + 0.3 * Math.sin((s - 8.4) * 11) : 0.25] };
+          });
+        },
+        light(s, k) {
+          const move = step(s, 2.5, 3.4),
+            rise = step(s, 8.7, 9.6),
+            left = 1 - step(s, 9.5, 9.62),
+            q = size(s);
+          gate.position.set(mix(drawnAt[0], gateAt[0], move) + 0.35 * rise, mix(drawnAt[1], gateAt[1], move) + 2.6 * rise + 0.04 * Math.sin(s * 1.7) * move, mix(drawnAt[2], gateAt[2], move));
+          gate.rotation.y = 1.02 * move * (1 - rise);
+          gate.scale.setScalar(q);
+          line.set(k * left * step(s, 0.85, 1.15), 0, s < 2.35 ? Math.min(1, (sweep(s) + (s > 1.9 ? 0.5 * step(s, 1.9, 2.3) : 0)) / pi) : 1);
+          meet.mesh.position.set(drawnAt[0], drawnAt[1] - r, drawnAt[2] + 0.1);
+          meet.set(k * arc(s, 2.2, 2.75));
+          const open = step(s, 2.4, 3.3);
+          film.set(k * left * open * (0.42 - 0.26 * still(s) + 0.4 * rise));
+          craters.set(k * left * open * (0.5 - 0.35 * still(s)));
+          rim.set(k * left * open * (0.55 + 0.35 * still(s)), 1.02);
+          halo.forEach(({ mesh, set }, i) => { mesh.rotation.z = (i ? -0.5 : 0.7) * s; set(k * open * (0.5 + 0.5 * still(s)) * (1 - rise)); });
+          beads.mesh.rotation.z = -0.35 * s;
+          beads.set(k * (0.6 + 0.4 * still(s)) * (1 - rise), clamp((s - 2.6) / 1.1, 0, 1), 0);
+          ripples.forEach((ring, i) => { const u = clamp((s - 4.95 - 0.55 * i) / 1.5, 0, 1); ring.set(k * (u > 0 ? (1 - u) * Math.min(1, u * 6) : 0), 0.12 + 0.86 * u, 0, 0, 0.01); });
+          dustOf.set(k * Number(s > 9.5), 1, clamp((s - 9.5) / 1.2, 0, 1), 1);
+          puffs.forEach((ring, i) => { const u = clamp((s - [3.98, 7.5][i]) / 1.0, 0, 1); ring.set(k * (u > 0 ? (1 - u) ** 0.8 : 0), 0.3 + 1.8 * u ** 0.6, [2.35, -2.45][i], 0.1, [0, 0.35][i]); });
+          kit.sky(k * 0.5 * span(s, 0.8, 3.2, 8.8, 10.2), evening);
+        },
+        view: (s) => ({ x: mix(0.55, -0.1, step(s, 2.6, 4.6)), y: 2.65, wide: 8.7, high: 8.8, tilt: 0.3 }),
       };
     },
   },

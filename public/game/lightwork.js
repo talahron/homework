@@ -75,6 +75,8 @@ export function moves(tracks) {
 // ---- Figures ------------------------------------------------------------
 // n + 1 places along f(0) … f(1).
 export const curve = (n, f) => Array.from({ length: n + 1 }, (_, i) => f(i / n));
+// The blue hour, for drawings that need a darker world to shine in (`kit.sky`).
+export const evening = { light: [0.6, 0.63, 0.88], shade: [0.6, 0.6, 0.86], rim: [0.85, 0.9, 1.2], fill: [0.9, 0.95, 1.3], dusk: [0.56, 0.58, 0.84] };
 // Closed lines of size 1 around the middle, upright and seen from the front:
 // answered as [x, y] for a share of the way round.
 export const figures = {
@@ -586,6 +588,8 @@ export function workshop(stage, g, more = {}) {
       body.quaternion.premultiply(quat);
       body.position.sub(u).applyQuaternion(quat).add(u);
     },
+    // A turn about an axis, to be put before or behind that of any part.
+    spin: (axis, angle) => part.setFromAxisAngle(axes[axis] ?? axis, angle),
     // Bends a part so that its end points at a place, or `k` of the way there.
     reach(joint, tip, goal, k = 1) {
       joint.parent.updateWorldMatrix(true, false);
@@ -636,11 +640,12 @@ export function workshop(stage, g, more = {}) {
     // ---- The world around
     // A wave of magic through grass, leaves and flowers: a ring `r` wide, or
     // with `full` everything inside it.
-    wave(k, { x = 0, z = 0, r = 0, push = 0, gust = [0, 0], color = '#ffffff', gleam = 0, breadth = 2, full = false } = {}) {
+    wave(k, { x = 0, z = 0, r = 0, push = 0, lift = 0, gust = [0, 0], color = '#ffffff', gleam = 0, breadth = 2, full = false } = {}) {
       surge.wave.value = [x + g.position.x, z + g.position.z, r, k];
       surge.gust.value = [...gust, push, full ? 0 : 1];
       surge.gleam.value = [...rgb(color), gleam];
       surge.breadth.value = breadth;
+      surge.lift.value = lift;
       stirred = true;
     },
     // Another light over everything, for a moment.

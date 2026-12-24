@@ -17,6 +17,7 @@ import { singer } from './voices.js';
 //   still    the moment that is shown to whoever prefers reduced motion
 //   room     how much free ground it needs around her
 //   from     [x, z] where she begins, from the middle of the show
+//   friend   -1 or 1: on which side the other one should rather sit
 //   site     a place on this island where it happens: land → { x, z } or null
 //   tune     [second, tone, seconds, loudness]: a small music box
 //   hush     [second, seconds, kind]: wind and water
@@ -71,7 +72,8 @@ export function compose(score, stage, sing) {
     front = 0.08,
     long = pet.long > 0,
     hand = 1,
-    place = (!still && score.site?.(land)) || clearing(from.x - land.x, from.z, land, still ? 0.5 : (score.room ?? 1.4)),
+    site = still ? null : score.site?.(land),
+    place = site ?? clearing(from.x - land.x, from.z, land, still ? 0.5 : (score.room ?? 1.4)),
     home = { x: land.x + place.x, z: place.z },
     start = { x: from.x, z: from.z },
     [fx, fz] = score.from ?? [0, 0],
@@ -136,6 +138,7 @@ export function compose(score, stage, sing) {
         const at = clearing(place.x + d * (away + (d < 0 ? (wide ? 1.4 : 0) : train)), place.z - 1.6, land, 1.2);
         return { x: land.x + at.x, z: at.z, speed: 4.4, free: Math.min(Math.abs(at.x - place.x) - (d > 0 ? train : 0), 5) - 0.05 * Math.abs(land.x + at.x - q.x) };
       });
+      seats[Number(score.friend > 0)].free += score.friend ? 3 : 0;
       return seats[Number(seats[1].free > seats[0].free)];
     },
     seconds: way + seconds,
@@ -153,6 +156,8 @@ export function compose(score, stage, sing) {
         front,
         hand,
         still,
+        // Whether she performs at the place in the garden that it was made for.
+        there: !!site,
         voice,
         toward,
         speech: voice ?? sing.voice(pet.kind),
@@ -161,6 +166,12 @@ export function compose(score, stage, sing) {
         loud: () => voice?.level(now - score.before) ?? 0,
       });
       show = score.stage(kit);
+      // Whoever prefers reduced motion sees one moment of it. She stays where
+      // she is, and everything around her comes to that place instead.
+      if (still) {
+        const { x, y, z } = show.lead?.(score.still) ?? nobody;
+        g.position.set(home.x - x, -y, home.z - z);
+      }
       // High in the air she is far from where her model was put together.
       pet.root.traverse((m) => {
         if (!m.userData.rig) return;
@@ -188,8 +199,7 @@ export function compose(score, stage, sing) {
     },
     leads(held) {
       now = held - way;
-      if (still) return { altitude: 0, inside: false };
-      const q = path(held),
+      const q = still ? { ...show.lead?.(score.still), y: 0, fly: false, walk: 0, air: 0, along: false, free: false } : path(held),
         a = path(Math.max(0, held - 0.05)),
         b = path(Math.min(way + seconds, held + 0.05)),
         [dx, dz] = [b.x - a.x, b.z - a.z],
@@ -226,8 +236,10 @@ export function compose(score, stage, sing) {
       show.during?.(held - at);
     },
     dress(_, held, weight) {
-      show.dress?.(Math.max(0, moment(held)), weight * (moment(held) < 0 ? 0 : 1));
-      const back = clamp(0.5 - 0.9 * Math.cos(pet.root.rotation.y + pet.parts.body.rotation.y), 0, 1);
+      // The glow about her would wash her out from behind. A show in which she
+      // lies on her back says itself how much of it is held back.
+      const veil = show.dress?.(Math.max(0, moment(held)), weight * (moment(held) < 0 ? 0 : 1)) ?? 0,
+        back = Math.max(veil, clamp(0.5 - 0.9 * Math.cos(pet.root.rotation.y + pet.parts.body.rotation.y), 0, 1));
       for (const dim of halos) dim.value = back;
     },
     view(held, aspect) {
