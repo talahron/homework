@@ -12,6 +12,8 @@ export function enchanter(stage) {
     coming = null,
     known = null,
     told = '';
+  // Who of her two companions has learned something that nobody has seen yet.
+  const fresh = new Set();
   // What the companion in the lead can do. Everybody is grown by then.
   const learned = () => (stage.pet && !stage.pet.egg ? abilityStages(shared, stage.lead) : []);
   function call() {
@@ -24,22 +26,25 @@ export function enchanter(stage) {
   const leave = () => book?.close();
   return {
     // The shared stage, as often as the server tells it. Something new while
-    // she plays lets the wand shine until she looks.
+    // she plays lets the wand shine until she looks, for the one who learned it.
     set(next) {
-      if (known !== null && next > known && abilityStages(next, 0).length + abilityStages(next, 1).length) {
-        wand.classList.add('new');
+      const more = [0, 1].map((who) => (known === null ? 0 : abilityStages(next, who).length - abilityStages(known, who).length)),
+        mine = more[stage.lead];
+      more.forEach((n, who) => n > 0 && fresh.add(who));
+      if (more.some((n) => n > 0)) {
         stage.note(7);
-        stage.say('קסם חדש מחכה במטה');
+        stage.say(mine > 1 ? 'קסמים חדשים מחכים במטה' : mine > 0 ? 'קסם חדש מחכה במטה' : 'קסם חדש ל' + stage.friend.slice(1) + '! נגעי בתמונה שלה');
       }
       known = shared = next;
     },
     update() {
       const shown = String(stage.awake() && learned().length > 0 && stage.free());
       if (shown !== told) wand.hidden = (told = shown) === 'false';
+      if (wand.classList.contains('new') !== fresh.has(stage.lead)) wand.classList.toggle('new');
     },
     tap() {
       if (wand.hidden) return;
-      wand.classList.remove('new');
+      fresh.delete(stage.lead);
       if (book) return book.toggle();
       wand.classList.add('busy');
       call().then(() => {
@@ -59,6 +64,7 @@ export function enchanter(stage) {
     drop() {
       leave();
       book?.drop();
+      fresh.clear();
       known = null;
     },
   };

@@ -240,17 +240,26 @@ async function rules() {
   await page.open();
   assert.deepEqual(await page.blades(), [[22, 'קול הפניקס']]);
   await page.keyboard.press('Escape');
+  // The next one is for the dragon again. She is told whose it is, and the wand
+  // shines in the right hands.
+  const shines = () => frames(page, 2).then(() => page.evaluate(() => document.getElementById('wand').classList.contains('new')));
+  await grown(() => home.award('advanced', { english: 1, reading: 1 }));
+  await page.refresh();
+  await page.told('קסם חדש לדרקונית! נגעי בתמונה שלה');
+  assert.deepEqual([await page.wand(), await shines()], [true, false]);
   await page.lead('dragon');
+  await page.waitForFunction(() => document.getElementById('wand').classList.contains('new'));
   await page.open();
-  assert.deepEqual(await page.blades(), [[21, 'קול הדרקונית']]);
+  assert.deepEqual([await page.blades(), await shines()], [[[21, 'קול הדרקונית'], [23, 'מכחול הזנב']], false]);
   // Whoever comes back later has everything that was earned, and no news.
   await page.reload();
   await page.waitForSelector('canvas[data-area=advanced][data-hour]');
   await page.waitForFunction(() => !document.getElementById('wand').hidden);
-  assert.doesNotMatch((await page.getAttribute('#wand', 'class')) ?? '', /new/);
-  // Progress from before counts at once, up to 40 and not beyond.
+  assert.equal(await shines(), false);
+  // Much at once is there at once, up to 40 and not beyond.
   await grown(() => home.award('advanced', { math: 20, english: 24, reading: 25 }));
   await page.refresh();
+  await page.told('קסמים חדשים מחכים במטה');
   await page.open();
   const first = await page.blades();
   await page.click('#fan [data-act=more]');
@@ -266,12 +275,17 @@ async function rules() {
 // The fan on small and large screens, with a finger and with the keys.
 async function fan() {
   const { girl, end } = await family({ beginner: all(40) }),
-    page = await girl('beginner');
+    page = await girl('beginner'),
+    // The fan has unfolded.
+    still = async () => {
+      await frames(page, 2);
+      await page.evaluate(() => Promise.all(document.querySelector('#fan svg').getAnimations().map((a) => a.finished)));
+    };
   await page.open();
   for (const [width, height] of [[320, 568], [360, 640], [390, 844], [568, 320], [640, 360], [1024, 768]]) {
     await page.setViewportSize({ width, height });
-    await page.waitForTimeout(350);
     for (const side of [1, 2]) {
+      await still();
       const found = await page.evaluate(() => {
         const svg = document.querySelector('#fan svg');
         return [...svg.querySelectorAll('[role=menuitem]')].map((g) => {
@@ -299,7 +313,6 @@ async function fan() {
       }
       if (width === 360) await page.photo(out + '/ability-fan-' + side + '.png');
       await page.click('#fan [data-act=more]');
-      await page.waitForTimeout(350);
     }
   }
   await page.setViewportSize(phone);

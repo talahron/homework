@@ -15,10 +15,20 @@ const js = await build({
   legalComments: 'none',
   // faces.mjs writes files only when it is run by itself.
   define: { 'import.meta.main': 'false', 'import.meta.url': '""' },
-  // `worlds.js?v=5` and `worlds.js` are one file, and it is needed once.
   plugins: [{
+    // `worlds.js?v=5` and `worlds.js` are one file, and it is needed once.
     name: 'one copy',
     setup: ({ onResolve }) => onResolve({ filter: /\?v=\d+$/ }, ({ path, resolveDir }) => ({ path: resolve(resolveDir, path.replace(/\?.*/, '')) })),
+  }, {
+    // The menu of the wand fetches its style sheet, and there is nothing to
+    // fetch from here.
+    name: 'style sheet inside',
+    setup: ({ onLoad }) => onLoad({ filter: /game\/fan\.js$/ }, ({ path }) => {
+      const text = readFileSync(path, 'utf8'),
+        link = "Object.assign(document.createElement('link'), { rel: 'stylesheet', href: new URL('fan.css', import.meta.url).href })";
+      if (!text.includes(link)) throw Error('fan.js fetches its style sheet in another way');
+      return { contents: text.replace(link, () => "Object.assign(document.createElement('style'), { textContent: " + JSON.stringify(read('../../public/game/fan.css')) + ' })') };
+    }),
   }],
 });
 const html = read('../../public/game/index.html')

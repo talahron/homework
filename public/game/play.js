@@ -962,9 +962,12 @@ export function createGame(sendGift, picture = (name) => './faces/' + name + '.s
     get pet() {
       return pet;
     },
-    // Which of her two companions she leads.
+    // Which of her two companions she leads, and what the other one is called.
     get lead() {
       return lead;
+    },
+    get friend() {
+      return callNames[crew[1 - lead]?.pet.kind ?? pet.kind];
     },
     get player() {
       return data.player;
