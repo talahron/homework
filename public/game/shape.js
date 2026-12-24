@@ -141,7 +141,7 @@ const themes = new Map();
 function theme(name) {
   if (!themes.has(name)) {
     const day = moods[name] ?? between(0.5);
-    themes.set(name, { day, lights: Object.fromEntries(Object.keys(day).map((k) => [k, { value: [0, 0, 0] }])) });
+    themes.set(name, { day, actor: name === 'actor', lights: Object.fromEntries(Object.keys(day).map((k) => [k, { value: [0, 0, 0] }])) });
     relight(themes.get(name));
   }
   return themes.get(name);
@@ -149,10 +149,10 @@ function theme(name) {
 function between(k) {
   return Object.fromEntries(Object.keys(moods.advanced).map((key) => [key, blend(moods.advanced[key], moods.beginner[key], k)]));
 }
-const tinted = (key) => (cast ? hour[key].map((v, i) => v * (1 + ((cast.light[key] ?? noon[key])[i] - 1) * cast.k)) : hour[key]);
-function relight({ day, lights }) {
+const tinted = (key, own = 0) => (cast ? hour[key].map((v, i) => v * (1 + ((cast.light[key] ?? noon[key])[i] - 1) * cast.k * (1 - own))) : hour[key]);
+function relight({ day, lights, actor }) {
   for (const key in lights) {
-    const now = tinted(key);
+    const now = tinted(key, actor && cast ? cast.own : 0);
     lights[key].value = day[key].map((v, i) => v * now[i]);
   }
 }
@@ -161,10 +161,11 @@ function relightAll() {
   for (const all of themes.values()) relight(all);
 }
 // `light` holds what each part of the light is multiplied by, as in `sunset`
-// above. It is gone again with k = 0.
-export function passing(k, light) {
+// above. The characters keep the share `own` of the light that they have. It is
+// gone again with k = 0.
+export function passing(k, light, own = 0) {
   if (!k && !cast) return;
-  cast = k ? { k, light } : null;
+  cast = k ? { k, light, own } : null;
   relightAll();
 }
 // The character is lit by the island around it, blended along the bridge.

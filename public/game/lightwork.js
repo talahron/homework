@@ -480,6 +480,7 @@ export function workshop(stage, g, more = {}) {
         { mesh, uniforms, set } = kit.stroke(petals, { face: [0, 1, 0], core: 0.3, rim: 0.25, taper: 0, tip: 30, edge: 0.16, shimmer: 0.05, ...look });
       return {
         mesh,
+        uniforms,
         set(power, open = 0, drawn = 1) {
           uniforms.cup.value = [r0, open, curl * open];
           set(power, 0, drawn);
@@ -660,9 +661,10 @@ export function workshop(stage, g, more = {}) {
       surge.lift.value = lift;
       stirred = true;
     },
-    // Another light over everything, for a moment.
-    sky(k, light) {
-      passing(k, light);
+    // Another light over everything, for a moment. It falls less on those who
+    // perform: they keep the share `own` of their colours.
+    sky(k, light, own = 0.3) {
+      passing(k, light, own);
       tinted = k > 0;
     },
     free() {

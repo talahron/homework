@@ -1,4 +1,4 @@
-import { arc, curve, ease, mix, slant, span, step, struck, track } from './lightwork.js';
+import { arc, bars, curve, ease, mix, slant, span, step, struck, track } from './lightwork.js';
 import { clamp, pi, tau } from './shape.js';
 
 // The ten abilities of the phoenix (see spells.js for what a row means). She is
@@ -804,6 +804,191 @@ export const scores = {
           const far = span(s, 1.1, 2.7, 9.3, 10.9),
             [x, y] = way(clamp(s, 1.3, landed));
           return { x: mix(0.3, 0.18 * x, far), y: mix(2.2, 3.4 + 0.22 * y, far), wide: mix(8.6, 11.6, far), high: mix(8.6, 11.4, far), tilt: mix(0.36, 0.2, far) };
+        },
+      };
+    },
+  },
+
+  // The birth of the dawn. All light of the world gathers in her, and she folds
+  // herself into a bud. It opens, and she rises on slow wings before the
+  // mountains as the sun does, in a wreath of golden feathers. Her train leaves
+  // ribbons of light above the peaks, the sky turns to rose and gold, and a
+  // flower of light opens for her to land in.
+  40: {
+    seconds: 20.4,
+    still: 17.3,
+    room: 4.4,
+    seat: [5.6, 1.4],
+    friend: -1,
+    site: () => ({ x: 1.2, z: 2.2 }),
+    hush: [[1.2, 1.6, 'whirl'], [4.8, 1.6, 'wind'], [9.4, 2.2, 'wind'], [13.4, 2.4, 'wind']],
+    tune: [
+      // The world goes to sleep, and a heart beats in the bud.
+      [0.4, 7, 1.4, 0.32], [0.95, 4, 1.4, 0.32], [1.5, 0, 1.6, 0.34], [2.1, -3, 1.8, 0.36], [2.7, -8, 1.8, 0.4],
+      ...[3.3, 3.95, 4.5].flatMap((t) => [[t, -12, 0.7, 0.44], [t + 0.14, -5, 0.6, 0.36]]),
+      ...bars(4.72, 0.085, 0.4, [[0, 0, 12], [1, 4, 11], [2, 7, 10], [3, 12, 9], [4, 16, 8], [5, 19, 7], [6, 24, 9]]),
+      // The sun rises, and she flies along the mountains.
+      ...bars(5.42, 0.42, 0.42, [
+        [0, 0, 3], [3, -7, 3], [6, -5, 3], [9, -12, 3], [9, 0, 3], [12, -3, 3], [15, -7, 3], [18, 0, 3], [21, -10, 3], [24, -7, 3], [27, -5, 3],
+        [1, 7, 1, 0.5], [4, 5, 1, 0.5], [7, 6, 1, 0.5], [10, 7, 1, 0.6], [11, 12, 1, 0.6], [13, 7, 1, 0.5], [16, 5, 1, 0.5], [19, 7, 1, 0.5], [22, 5, 1, 0.5], [25, 5, 1, 0.5],
+        [0, 7, 2], [2, 9], [3, 12, 2], [5, 14], [6, 16, 2], [8, 19], [9, 24, 3.4, 1.15], [9, 16, 3, 0.8], [12, 23], [13, 21], [14, 19], [15, 21, 2], [17, 16], [18, 19, 3], [21, 17], [22, 16], [23, 14], [24, 16, 2], [26, 12], [27, 14, 1], [28, 18, 1],
+      ]),
+      [16.9, -12, 2.6, 0.5], [16.9, 0, 2.6, 0.46], [16.93, 7, 2.6, 0.42], [16.96, 12, 2.6, 0.44], [16.99, 16, 2.6, 0.42], [17.02, 19, 2.6, 0.42], [17.05, 24, 2.8, 0.46], [17.6, 28, 0.9, 0.3], [17.9, 31, 0.9, 0.3], [18.2, 28, 0.9, 0.28], [18.9, 24, 1, 0.28], [19.25, 19, 1, 0.28], [19.6, 12, 1.8, 0.3], [19.6, 0, 1.8, 0.3],
+    ],
+    stage(kit) {
+      const { parts, vec } = kit,
+        [opens, crowned, landed] = [4.7, 9.2, 16.9],
+        way = track([
+          // Below 0.4 she still keeps her wings folded.
+          [3.1, 0, 0, 0], [4.95, 0, 0.37, 0], [5.7, 0, 1.5, 0], [6.9, 0, 4.0, -0.6], [crowned, 0, 7.4, -1.6],
+          [10.2, -2.9, 8.5, -3.6], [11.15, -5.0, 9.6, -6.0], [12.1, -2.2, 10.5, -7.6], [13.1, 2.9, 10.2, -7.0], [14.1, 5.0, 8.3, -4.4], [15.05, 3.1, 5.8, -1.7], [16.0, 0.8, 2.5, -0.3], [landed, 0, 0, 0],
+        ]),
+        // Light, night and dawn over everything.
+        night = { light: [0.34, 0.35, 0.62], shade: [0.34, 0.33, 0.6], rim: [0.55, 0.6, 1.0], fill: [0.6, 0.62, 1.05], dusk: [0.24, 0.26, 0.5] },
+        morning = { light: [1.12, 0.93, 0.9], shade: [1.08, 0.82, 0.92], rim: [1.4, 1.02, 0.88], fill: [1.25, 0.9, 0.95], dusk: [1.36, 0.86, 0.94] },
+        between = (u) => Object.fromEntries(Object.keys(night).map((name) => [name, night[name].map((v, i) => mix(v, morning[name][i], u))])),
+        // The light of the whole world on its way into her.
+        gather = kit.motes(Array.from({ length: 150 }, (_, i) => { const a = i * 2.399963, y = ((i * 37) % 150) / 150, r = 0.9 * Math.sin(pi * (0.12 + 0.8 * y)); return [Math.cos(a) * r, 0.2 + 2.7 * y, Math.sin(a) * r, ['#ffd45c', '#ffffff', '#ff9ac4', '#ffb35c'][i % 4]]; }), { size: 0.3, burst: 2.2, heart: [0, 1.5, 0], seed: 4, order: 6, from: (f) => { const a = f * 91, r = 5 + 5 * ((f * 7.7) % 1); return [Math.cos(a) * r, 0.3 + 5.5 * ((f * 13.3) % 1), Math.sin(a) * r * 0.7]; } }),
+        // The bud: petals that rise and close above her.
+        bud = [[9, 0.42, 4.1, 1.2, ['#ff4f86', '#ff8a5c', '#ffd66b'], 0], [7, 0.3, 3.6, 1.15, ['#ff7a4a', '#ffc04a', '#fff0b0'], 0.3]].map(([n, r0, long, wide, colors, turn]) => ({ r0, long, ...kit.flower(n, { r0, long, wide, colors, turn, rim: 0.55, edge: 0.3, tip: 1000, order: 5 }) })),
+        cup = ({ uniforms, r0, long }, u, tight = 1) => {
+          // u = 0: closed above her, 1: open and hanging down.
+          const rise = mix(0.4, 0.05, u),
+            top = Math.acos(clamp((-r0 * tight) / long, -1, 1));
+          uniforms.cup.value = [r0, rise, mix((top - 0.4) / long, -0.06, u)];
+        },
+        ember = kit.disc(2.6, ['#fff6c8', '#ff8f3c'], { face: [0, 0.2, 1], core: 0.45, edge: 1, order: 2 }),
+        // The sun behind her: a disc, and a wreath of long feathers.
+        sun = kit.disc(2.7, ['#fffbe0', '#ffb63c'], { face: [0, 0, 1], core: 0.5, edge: 0.3, order: 1 }),
+        corona = kit.disc(6.6, ['#ffd88a', '#ff7fa8'], { face: [0, 0, 1], core: 0, edge: 1, order: 0 }),
+        wreath = kit.stroke(
+          Array.from({ length: 23 }, (_, i) => {
+            const d = i - 11,
+              a = pi / 2 + (d / 11) * 2.35,
+              [from, to] = [2.3, (d % 2 ? 4.5 : 5.5) * (1 - 0.18 * Math.abs(d / 11))],
+              [c, q] = [Math.cos(a), Math.sin(a)];
+            return { points: curve(12, (f) => { const r = mix(from, to, f), bend = 0.22 * Math.sign(d) * f * f; return [c * r + q * bend, q * r - c * bend, d % 2 ? -0.02 : 0]; }), width: (f) => (d % 2 ? 0.3 : 0.36) * Math.sin(pi * Math.min(1, 0.05 + 0.95 * f ** 0.75)) ** 0.7, colors: d % 2 ? ['#ff5f7f', '#ff9a4c', '#ffd66b'] : ['#ff9a2e', '#ffcb4a', '#fff3b0'] };
+          }),
+          { face: [0, 0, 1], core: 0.15, rim: 0.4, edge: 0.25, taper: 0, soft: 0, tip: 20, shimmer: 0.05, order: 2 },
+        ),
+        // Silk of light that her train draws above the mountains.
+        since = crowned + 0.25,
+        hues = [['#ff3f7f', '#ff7fb0'], ['#ff6a4c', '#ffa07a'], ['#ff9a2e', '#ffc86b'], ['#ffc93a', '#ffe9a0'], ['#ff8fc4', '#ffc4e0'], ['#c97bff', '#e4b8ff'], ['#8f7bff', '#bfb4ff']],
+        silk = hues.map((colors, i) => kit.trail((u) => {
+          const [x, y, z] = way(u + since),
+            f = u / (landed - since),
+            wide = Math.sin(pi * clamp(f * 1.04, 0, 1)) ** 0.7;
+          return [x, y + 1.1 + (i - 3) * (0.1 + 0.36 * wide) + 0.34 * wide * Math.sin(u * 1.5 + i * 0.45), z - 0.5 - 0.06 * i];
+        }, landed - since, { width: 0.33, colors, core: 0.22, edge: 0.85, soft: 0.25, shimmer: 0.1, tip: 30, order: 1 + (i % 2) })),
+        dust = kit.spray(54, { colors: ['#ffd45c', '#ffffff', '#ff9ac8'], size: 0.26, spread: [0.5, 0.5, 0.5], dir: [0, -0.8, 0], scatter: [0.9, 0.7, 0.9], rate: 0.7, grow: [1.1, 0.3] }),
+        // The flower that waits for her.
+        lotus = [[11, 0.8, 4.0, 1.2, ['#ff2f86', '#ff5f96', '#ffa9c9'], 0, 0.1, 0.03], [9, 0.55, 3.1, 1.04, ['#ff4f7f', '#ff8a7a', '#ffd0b0'], 0.35, 0.36, 0.05], [7, 0.35, 2.1, 0.8, ['#ff9a3c', '#ffc45c', '#fff3c0'], 0, 0.72, 0.06]].map(([n, r0, long, wide, colors, turn, rise, curl], i) => ({ r0, long, rise, curl, ...kit.flower(n, { r0, long, wide, colors, turn, rim: 0.85, edge: 0.2, tip: 1000, shimmer: 0.02, order: 2 + i }) })),
+        glowing = kit.disc(2.2, ['#fff6c0', '#ffb02e'], { core: 0.4, edge: 1, order: 1 }),
+        pollen = kit.spray(46, { colors: ['#ffd45c', '#ffffff', '#ffb0d0'], size: 0.24, spread: [1.6, 0.1, 1.6], dir: [0, 3.4, 0], scatter: [1.2, 0.8, 1.2], wobble: 0.14, rate: 0.42, grow: [1, 0.5] }),
+        petals = kit.spray(44, { shape: 'leaf', colors: ['#ff6f9f', '#ffb35c', '#ff9ac4', '#ffe08a'], size: 0.36, spread: [3.0, 0.3, 2.6], dir: [0.8, 3.6, 0], scatter: [1.6, 0.9, 0.8], wobble: 0.34, rate: 0.4, once: true, grow: [0.8, 1.1] }),
+        rings = [0, 1, 2].map((i) => kit.ring([['#ffb52e', '#fff0a0', '#ff8fa8'], ['#ffd45c', '#ffffff'], ['#ff7fa8', '#ffe08a']][i], { width: 0.16 })),
+        heart = vec(0, 0, 0),
+        beats = [3.3, 3.95, 4.5],
+        hidden = (s) => span(s, 1.3, 2.4, opens + 0.1, opens + 1.0),
+        // First the petals make room, then her wings open.
+        regal = (s) => span(s, opens + 0.3, opens + 1.3, 9.6, 10.1),
+        proud = (s) => span(s, landed + 0.05, landed + 0.5, 17.9, 18.3);
+      return {
+        lead(s) {
+          const [x, y, z] = way(s),
+            away = s > 9.5 && s < landed - 0.35;
+          return { x, y, z, along: away, fly: s > opens + 0.3 && s < landed, air: s > opens + 0.3 && s < landed, free: s > 9.3 && s < landed - 0.3, level: span(s, 9.5, 10.3, 15.4, 16.4), walk: 0 };
+        },
+        act(s) {
+          const up = span(s, 9.5, 10.0, landed - 0.6, landed),
+            [climb, bank] = slant(way, clamp(s, 9.6, landed - 0.15)),
+            asleep = hidden(s),
+            bows = span(s, 18.0, 18.45, 18.9, 19.5);
+          return {
+            nod: -0.3 * span(s, 0.15, 0.5, 0.9, 1.3) + 0.85 * asleep - 0.26 * regal(s) + 0.1 * up - 0.28 * proud(s) + 0.5 * bows,
+            look: 0.3 * Math.sin((s - 0.2) * 3.2) * span(s, 0.15, 0.4, 0.9, 1.2),
+            tilt: 0.07 * Math.sin((s - 5) * 1.6) * regal(s),
+            lean: -0.7 * climb * up - 0.08 * regal(s),
+            roll: 0.4 * bank * up,
+            squash: 0.12 * asleep + 0.12 * arc(s, landed - 0.05, landed + 0.4),
+            spread: 0.7 * span(s, 0.3, 0.7, 1.0, 1.5) + regal(s) + proud(s) + 0.35 * bows,
+            wag: 0.5 * span(s, 0.3, 0.5, 0.9, 1.1) + 0.4 * proud(s),
+            shine: span(s, 1.2, 2.2, 18.6, 19.8),
+            joy: asleep * Number(s < opens) + span(s, 7.6, 7.8, 9.0, 9.2) + span(s, landed + 0.4, landed + 0.55, 18.9, 19.1),
+          };
+        },
+        dress(s, k) {
+          const asleep = k * hidden(s),
+            bows = k * span(s, 18.0, 18.45, 18.9, 19.5);
+          bow(kit, 0.26 * asleep + 0.42 * bows, 0.12 * asleep + 0.1 * bows);
+          // She makes herself small, and her train goes into the bud with her.
+          parts.body.scale.multiplyScalar(1 - 0.38 * asleep);
+          parts.body.position.x += 0.35 * asleep;
+          parts.tail.scale.multiplyScalar(1 - 0.78 * asleep);
+          parts.crest.scale.multiplyScalar(1 + 0.2 * k * regal(s));
+          parts.crest.rotation.x -= 0.2 * k * regal(s);
+          return 0;
+        },
+        light(s, k) {
+          const [x, y, z] = way(s),
+            pulse = struck(beats, s, 4);
+          gather.set(k * span(s, 0.7, 1.1, 3.0, 3.6), ease(clamp((s - 0.9) / 1.7, 0, 1)), 0, 1 - 0.4 * step(s, 2.6, 3.4));
+          bud.forEach((q, i) => {
+            const shut = step(s, 1.5 + 0.2 * i, 2.9 + 0.1 * i),
+              open = step(s, opens - 0.15 + 0.1 * i, opens + 0.75 + 0.15 * i);
+            q.set(k * 0.86 * step(s, 1.3, 1.9) * (1 - step(s, opens + 0.6, opens + 1.25)), 1, step(s, 1.3 + 0.1 * i, 2.5 + 0.1 * i));
+            cup(q, s < opens - 0.1 ? 1 - shut : open, 1);
+            q.mesh.position.set(x, y + 0.03 - 0.9 * step(s, opens + 0.3, opens + 1.7), z);
+            q.mesh.rotation.y = (i ? -0.3 : 0.3) * (s - 1.3);
+            q.mesh.scale.setScalar((1 + 0.06 * pulse) * (1 + 0.3 * step(s, opens, opens + 1.4)));
+          });
+          ember.mesh.position.set(x, y + 1.6, z - 0.2);
+          ember.mesh.scale.setScalar(0.7 + 0.25 * pulse + 0.7 * arc(s, opens - 0.1, opens + 1.1));
+          ember.set(k * span(s, 2.2, 3.1, opens + 0.3, opens + 1.4) * (0.35 + 0.5 * pulse));
+          // Up it comes behind her, and there it stays while she flies.
+          const lit = span(s, opens + 0.1, opens + 1.3, 14.6, 17.0),
+            [a, b, c] = way(Math.min(s, crowned));
+          sun.mesh.position.set(a, b + 1.9, c - 1.6);
+          sun.mesh.scale.setScalar(0.55 + 0.45 * step(s, opens, 8.6));
+          sun.set(k * lit * 0.9);
+          corona.mesh.position.set(a, b + 1.9, c - 1.8);
+          corona.mesh.scale.setScalar(0.7 + 0.5 * step(s, 5, 9.4) + 0.03 * Math.sin(s * 2));
+          corona.set(k * lit * 0.6);
+          wreath.mesh.position.set(a, b + 1.9, c - 1.5);
+          wreath.mesh.rotation.z = 0.05 * Math.sin(s * 0.9);
+          // Its feathers come out from behind her on all sides.
+          wreath.mesh.scale.setScalar(0.34 + 0.66 * step(s, 5.6, 8.6) + 0.02 * Math.sin(s * 2.4));
+          wreath.set(k * 0.92 * span(s, 5.6, 6.8, 9.8, 11.4));
+          silk.forEach((q) => q.set(k * 0.9 * span(s, since, since + 0.5, 16.8, 18.3), Math.min(s, landed) - since - 0.3, 20));
+          dust.mesh.position.set(x, y + 1.3, z);
+          dust.set(s, k * span(s, opens, opens + 0.4, landed - 0.6, landed));
+          // The morning comes over the mountains and wakes the land.
+          const day = step(s, opens + 0.1, 9.0);
+          kit.sky(k * span(s, 0.4, 2.4, 17.6, 20.1), between(day), mix(0.3, 0.92, step(s, opens - 0.3, opens + 0.5)) * (1 - 0.6 * day));
+          kit.wave(k * span(s, 5.0, 6.4, 14.0, 17.0), { x: 0, z: -34, r: 14 + 46 * step(s, 5.0, 10.4), breadth: 5, color: '#ffc27a', gleam: 0.6, push: 1.2, lift: 5 });
+          lotus.forEach((q, i) => {
+            const open = step(s, 14.2 + 0.45 * i, 16.1 + 0.4 * i),
+              gone = step(s, 18.7, 20.0),
+              breath = 0.02 * Math.sin(s * 2.2 + i) + 0.12 * arc(s, landed - 0.05, landed + 0.7);
+            q.set(k * step(s, 14.0 + 0.3 * i, 14.8 + 0.3 * i) * (1 - gone), 1, 1);
+            q.uniforms.cup.value = [q.r0, mix(1.35, q.rise + breath, open), mix(0.1, q.curl, open)];
+            q.mesh.scale.setScalar(mix(0.25, 1, open) * (1 + 0.25 * gone));
+            q.mesh.position.y = 0.05 + 0.02 * i + 0.5 * gone;
+            q.mesh.rotation.y = 0.12 * (i % 2 ? -1 : 1) * (s - landed);
+          });
+          glowing.mesh.position.y = 0.06;
+          glowing.set(k * 0.85 * span(s, 14.6, 16.4, 18.4, 19.8));
+          pollen.mesh.position.set(0, 0.4, 0);
+          pollen.set(s, k * span(s, 15.8, 16.8, 18.0, 19.0));
+          petals.mesh.position.set(0, 0.5, 0);
+          petals.set(s - 18.5, k * Number(s > 18.5));
+          rings.forEach((ring, i) => { const t = [opens, crowned, landed][i], u = clamp((s - t) / 1.4, 0, 1), [p, q, r] = i < 2 ? way(t) : [0, 0.1, 0]; ring.set(k * (u > 0 ? (1 - u) ** 0.8 : 0), 0.5 + [4.2, 6, 5][i] * u ** 0.6, p, q + (i === 1 ? 1.6 : 0.1), r); });
+        },
+        view(s) {
+          const [x, y] = way(clamp(s, 3.1, landed)),
+            far = span(s, 4.4, 8.4, 14.4, 17.0),
+            low = span(s, 1.0, 3.0, 13.4, 16.2);
+          return { x: mix(0.2, 0.2 * x, far), y: mix(2.4, 3.1 + 0.52 * y, far) + 0.5 * span(s, 14.6, 16.6, 18.6, 20.2), wide: mix(8.8, 13.2, far) + 1.0 * span(s, 14.6, 16.4, 18.4, 20), high: mix(8.6, 12.2, far), tilt: mix(0.36, 0.16, low) + 0.16 * span(s, 14.2, 16.6, 18.4, 20) };
         },
       };
     },

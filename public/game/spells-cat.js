@@ -1,6 +1,6 @@
 import { starShape } from './grove.js';
-import { arc, curve, ease, figures, line, mix, place, slant, span, step, track } from './lightwork.js';
-import { clamp, lit, oval, pi, relief, tau } from './shape.js';
+import { arc, bars, curve, ease, evening, figures, line, mix, place, slant, span, step, struck, track } from './lightwork.js';
+import { blend, clamp, group, lathe, lit, oval, pi, relief, ring, tau } from './shape.js';
 
 // The ten abilities of the winged cat (see spells.js for what a row means). She
 // is playful and proud of her balance: everything is a toy or a tightrope.
@@ -47,6 +47,16 @@ function sit({ parts, turn }, k, swish = 0) {
   }
   parts.neck.rotation.z += 0.5 * k;
   parts.tail.rotation.z += (0.55 + swish) * k;
+}
+
+// Up on her hind legs like an artist, with her front paws in the air.
+function rear({ parts, turn }, k, wave = 0) {
+  if (!k) return;
+  turn('z', -0.82 * k, 0.45, 0.1, 0);
+  parts.body.position.y += 0.2 * k;
+  for (const { leg, d } of parts.legs) leg.rotation.z += (d < 0 ? -0.75 + wave : 0.8) * k;
+  parts.neck.rotation.z += 0.6 * k;
+  parts.tail.rotation.z += 0.4 * k;
 }
 
 export const scores = {
@@ -932,6 +942,292 @@ export const scores = {
         view(s) {
           const out = span(s, 1.0, 2.0, 5.6, 7.4);
           return { x: mix(0.2, 3.1, out), y: mix(1.95, 1.5, out) + 0.8 * arc(s, 5.9, 7.6), z: mix(0.3, 0.7, out), wide: mix(7.8, 8.8, out), high: mix(8, 8.6, out), tilt: mix(0.38, 0.56, out) };
+        },
+      };
+    },
+  },
+
+  // The royal circus of the stars. A stage of light opens in the evening sky, and
+  // three cradles hang above it like trapezes. From one to the next she leaps
+  // higher and wilder, until she catches a falling star and somersaults all the
+  // way down with it. The star bursts, and its sparks become her two paws, which
+  // dance to the music while the stage brings her home.
+  39: {
+    seconds: 19,
+    still: 16.72,
+    room: 3.4,
+    from: [0, 3.7],
+    seat: [4.0, 4.3],
+    friend: 1,
+    site: () => ({ x: 1.2, z: -0.6 }),
+    hush: [[1.8, 1.1, 'wind'], [5.8, 0.9, 'whirl'], [8.0, 1.0, 'whirl'], [10.9, 1.5, 'whirl']],
+    tune: [
+      // A fanfare, a curtsy, and the march of the crescents.
+      ...bars(0.35, 0.15, 0.34, [[0, 7], [1, 7], [2, 7], [3, 12, 3], [6, 7], [7, 12], [8, 16, 5, 1.1]]),
+      ...bars(1.8, 0.2, 0.34, [[0, 12], [1, 14], [2, 16], [3, 17], [4, 19]]),
+      [3.05, 0, 1.1, 0.44], [3.05, 7, 1.1, 0.36], [3.05, 16, 1.1, 0.36], [3.05, 24, 1.1, 0.42], [3.3, 23, 0.4, 0.3], [3.5, 21, 0.4, 0.3], [3.7, 19, 0.4, 0.3],
+      ...bars(4.0, 0.25, 0.4, [
+        [0, 0], [1, 7, 1, 0.5], [2, -5], [3, 7, 1, 0.5], [4, 0], [5, 7, 1, 0.5], [6, -5], [7, 2], [8, 5], [9, 9, 1, 0.5], [10, 5], [11, 7], [12, 14, 1, 0.5], [13, 7], [14, 14, 1, 0.5], [15, 2], [16, 0], [17, 7, 1, 0.5], [18, 2], [19, 6], [20, 7],
+        [0, 19], [1, 16], [2, 12], [3, 16], [4, 24, 2, 1.1], [6, 23], [7, 21], [8, 21], [9, 24], [10, 21], [11, 26, 2, 1.1], [13, 24], [14, 23], [15, 21], [16, 19], [17, 21], [18, 23], [19, 24], [20, 28, 4, 1.1],
+      ]),
+      // The falling star, and the long way down.
+      ...bars(9.5, 0.13, 0.24, [[0, 36], [1, 33], [2, 31], [3, 28], [4, 31], [5, 33], [6, 36], [7, 33], [8, 31]]),
+      [10.8, 24, 1.4, 0.4], [10.83, 28, 1.4, 0.4], [10.86, 31, 1.4, 0.42],
+      ...bars(11.05, 0.115, 0.32, [[0, 28], [1, 26], [2, 24], [3, 23], [4, 21], [5, 19], [6, 17], [7, 16], [8, 14], [9, 12], [10, 11], [11, 7]]),
+      [12.45, -5, 1.4, 0.48], [12.45, 0, 1.4, 0.46], [12.47, 12, 1.4, 0.42], [12.49, 16, 1.4, 0.4], [12.51, 24, 1.4, 0.46], [12.95, 19, 0.3, 0.36], [13.1, 19, 0.3, 0.36], [13.25, 24, 1, 0.42],
+      ...bars(13.7, 0.11, 0.34, [[0, 12], [1, 16], [2, 19], [3, 24], [4, 28, 8], [4, 31, 8, 0.8], [4, 19, 8, 0.8]]),
+      // Left, right, left, right, and both.
+      ...[[14.7, 0, 12, 19], [14.98, 7, 16, 24], [15.26, 5, 12, 21], [15.54, 9, 17, 26], [15.82, 2, 18, 24], [15.96, 9, 21, 26], [16.1, 6, 18, 24], [16.24, 14, 21, 23]].flatMap(([t, a, b, c]) => [[t, a, 0.5, 0.4], [t, b, 0.4, 0.3], [t, c, 0.5, 0.36]]),
+      [16.52, 0, 1.6, 0.48], [16.52, 7, 1.6, 0.4], [16.55, 12, 1.6, 0.42], [16.58, 16, 1.6, 0.4], [16.61, 24, 1.6, 0.44], [17.3, 28, 0.6, 0.28], [17.5, 24, 0.6, 0.28], [17.7, 19, 0.6, 0.28], [17.9, 16, 0.9, 0.28], [18.3, 12, 1.4, 0.3], [18.3, 0, 1.4, 0.3],
+    ],
+    stage(kit) {
+      const { parts, vec } = kit,
+        high = 3.0,
+        [low, rope] = [0.8, 4.6],
+        // In a curve round the edge, up to the stage.
+        up = track([[1.7, 0, 0, 3.7], [2.1, 0, 1.7, 4.3], [2.5, 0, 4.0, 3.4], [2.8, 0, 4.2, 1.4], [3.05, 0, high, 0]]),
+        // The stage, which brings her down at the end.
+        deck = line([14.75, high, 16.5, 0]),
+        kick = (s, t, a, w = 2.6, fade = 0.8) => (s > t ? a * Math.sin(w * (s - t)) * Math.exp((t - s) * fade) : 0),
+        // Three cradles on long ropes: where the floor of each hangs at rest, and
+        // how it swings when she comes and goes.
+        moons = [
+          { x: 2.55, y: 4.8, z: -0.5, c: ['#ff86d2', '#ffeafa'], swing: (s) => kick(s, 5.0, 0.15) + kick(s, 5.75, 0.12), on: [5.0, 5.75] },
+          { x: -2.2, y: 6.4, z: -0.9, c: ['#6fa8ff', '#ecf8ff'], swing: (s) => (s < 8 ? kick(s, 6.75, -0.3, pi, 0) : -0.3 * Math.sin(pi * (s - 6.75)) * Math.exp((8 - s) * 0.7)), on: [6.75, 8.0] },
+          { x: 1.5, y: 8.5, z: -1.3, c: ['#ffd27a', '#fffdf0'], swing: (s) => kick(s, 9.0, 0.13) + kick(s, 10.2, 0.14), on: [9.0, 10.2] },
+        ],
+        // Her feet on a cradle.
+        perch = (i, s) => {
+          const { x, y, z, swing, on } = moons[i],
+            a = swing(s),
+            l = rope + low;
+          return [x + l * Math.sin(a), y + l * (1 - Math.cos(a)) - 0.2 * arc(s, on[0], on[0] + 0.45), z, a];
+        },
+        caught = 10.8,
+        landed = 12.45,
+        catchAt = [-0.7, 10.3, -0.9],
+        hop = (s, a, b, from, to, up) => {
+          const u = clamp((s - a) / (b - a), 0, 1);
+          return [mix(from[0], to[0], u), mix(from[1], to[1], u) + 4 * up * u * (1 - u), mix(from[2], to[2], u), 0];
+        },
+        floor = (s) => [0, deck(s), 0, 0],
+        way = (s) => {
+          if (s < 3.05) return [...up(s), 0];
+          if (s < 4) return floor(s);
+          if (s < 5) return hop(s, 4, 5, floor(4), perch(0, 5), 1.2);
+          if (s < 5.75) return perch(0, s);
+          if (s < 6.75) return hop(s, 5.75, 6.75, perch(0, 5.75), perch(1, 6.75), 1.5);
+          if (s < 8) return perch(1, s);
+          if (s < 9) return hop(s, 8, 9, perch(1, 8), perch(2, 9), 1.3);
+          if (s < 10.2) return perch(2, s);
+          if (s < caught) {
+            const u = (s - 10.2) / (caught - 10.2),
+              from = perch(2, 10.2);
+            return [mix(from[0], catchAt[0], u), mix(from[1], catchAt[1], 1 - (1 - u) ** 2), mix(from[2], catchAt[2], u), 0];
+          }
+          if (s < landed) {
+            const u = (s - caught) / (landed - caught);
+            return [mix(catchAt[0], 0, ease(u)), mix(catchAt[1], high, u ** 1.9), mix(catchAt[2], 0, ease(u)), 0];
+          }
+          return floor(s);
+        },
+        // She turns round by way of the viewer: 0 is left, π is right.
+        turned = line([0.4, 0, 0.9, 0.35, 1.6, 0.35, 1.75, 0.3, 3.45, 0.45, 3.9, pi, 5.15, pi, 5.6, 0, 6.95, 0, 7.75, pi, 9.25, pi, 9.7, 0.1, 10.2, 0, 12.5, 0, 12.8, 0.42, 16.6, 0.42, 17.2, 0.5, 18.9, 0.1]),
+        flips = (s) => tau * (ease((s - 5.85) / 0.8) + 3 * mix(clamp((s - 10.95) / 1.4, 0, 1), ease((s - 10.95) / 1.4), 0.5)),
+        twist = (s) => 2 * tau * ease((s - 8.08) / 0.85),
+        balls = (s) => span(s, 5.82, 6.05, 6.45, 6.68) + span(s, 10.92, 11.15, 12.1, 12.38),
+        // The stage itself: royal violet with a golden rim.
+        board = group(kit.g, 0, 0, 0, true),
+        // A new moon that lies on its back.
+        moon = [...curve(22, (f) => { const a = mix(pi - 0.4, tau + 0.4, f); return [1.62 * Math.cos(a), 1.62 * Math.sin(a)]; }), ...curve(22, (f) => { const a = mix(tau + 0.02, pi - 0.02, f); return [1.49 * Math.cos(a), 0.6 + 1.49 * Math.sin(a)]; }).slice(1, -1)],
+        stand = kit.thing((o) => {
+          lathe(o, { c: ['#4b2fb0', '#a583ff'], glow: 0.35, shine: 0.5 }, [[0.02, -0.95], [0.5, -0.9], [1.5, -0.66], [2.6, -0.42], [3.1, -0.3], [3.24, -0.16], [3.18, -0.03], [3.0, 0], [0.02, 0]], 40);
+          ring(o, { c: ['#ffab1f', '#fff0b0'], glow: 0.5, shine: 0.8 }, 0, -0.06, 0, 3.2, 0.075, 1, true, 6, 48);
+          for (let i = 0; i < 16; i++) {
+            const a = (i / 16) * tau;
+            oval(o, { c: ['#ffd23f', '#ffffff'], glow: 0.9 }, Math.sin(a) * 3.24, -0.2, Math.cos(a) * 3.24, 0.11, 0.11, 0.11, 8);
+          }
+        }, board),
+        shine = kit.disc(2.95, ['#fff0c8', '#ff9ae0'], { core: 0.1, order: 2, parent: board }),
+        emblem = kit.stroke([{ points: place(figures.star, 2.3, [0, 0.03, 0], { flat: true, n: 60 }), width: 0.09 }, { points: place(figures.circle, 2.62, [0, 0.03, 0], { flat: true, n: 60 }), width: 0.07 }], { colors: ['#ffb51f', '#fff3b8', '#ff8fd8', '#fff3b8', '#ffb51f'], face: [0, 1, 0], core: 0.4, edge: 0.4, taper: 0, soft: 0, tip: 20, parent: board }),
+        // The tent, drawn in thin lines behind her.
+        round = (f, w = 1.75) => pi + mix(-w, w, f),
+        tent = kit.stroke(
+          [
+            ...Array.from({ length: 9 }, (_, i) => { const a = round(i / 8), [c, d] = [Math.sin(a), Math.cos(a)]; return { points: curve(26, (f) => { const u = f < 0.45 ? f / 0.45 : 1, w = f < 0.45 ? 0 : (f - 0.45) / 0.55, r = f < 0.45 ? mix(0.1, 4.0, u ** 0.8) : mix(4.0, 3.2, ease(w)), y = f < 0.45 ? mix(13.2, 10.2, u ** 1.7) : mix(10.2, 3.0, w); return [c * r, y, d * r]; }), width: 0.045, colors: ['#fff3b8', '#ff8fd8', '#8f7bff', '#7fd0ff'] }; }),
+            { points: curve(96, (f) => { const a = round(f, 1.45); return [Math.sin(a) * 4.0, 10.2 - 0.55 * Math.abs(Math.sin(f * pi * 8)), Math.cos(a) * 4.0]; }), width: 0.07, colors: ['#ff8fd8', '#fff3b8', '#ff8fd8', '#fff3b8', '#ff8fd8'] },
+          ],
+          { core: 0.3, edge: 0.7, taper: 0, soft: 0, tip: 12, shimmer: 0.2, order: 1 },
+        ),
+        cradles = moons.map(({ x, y, z, c }) => {
+          const g = group(kit.g, x, y + low + rope, z, true),
+            seat = kit.thing((o) => {
+              const q = group(o, 0, -rope, 0);
+              relief(q, { c, glow: 0.5, shine: 0.6 }, 0, 0, 0, moon, 0.84, 0.1, 4);
+              for (const d of [-1, 1]) oval(q, { c: ['#ffc83a', '#fff6c8'], glow: 0.8 }, d * 1.5, 0.7, 0, 0.15, 0.15, 0.15, 8);
+              // Craters.
+              for (const [a, r] of [[-2.35, 0.14], [-2.0, 0.09], [-1.45, 0.16], [-0.95, 0.1], [-0.7, 0.13]]) oval(q, { c: [blend(c[0], '#6a4fd0', 0.25), c[0]], glow: 0.3 }, 1.28 * Math.cos(a), 1.28 * Math.sin(a), 0.5, r, r * 0.8, 0.06, 10);
+            }, g),
+            ropes = kit.stroke([-1, 1].map((d) => ({ points: curve(12, (f) => [d * mix(1.5, 1.2, f), mix(0.72 - rope, 0.8, f), -0.1]), width: 0.04 })), { colors: ['#ffffff', c[1], '#a99bff'], core: 0.4, edge: 0.6, taper: 0, soft: 0, fade: 1, tip: 1000, shimmer: 0.25, parent: g });
+          const gleam = kit.disc(2.3, [c[1], c[0]], { face: [0, 0, 1], core: 0, edge: 1, parent: g });
+          gleam.mesh.position.set(0, -rope - 0.6, -0.7);
+          return { g, seat, ropes, gleam };
+        }),
+        // Two spotlights follow her wherever she goes.
+        beams = ['#ffc4f0', '#c4e0ff'].map((c) => kit.stroke(curve(10, (f) => [f, 0, 0]), { width: (f) => 0.12 + 0.95 * f, colors: ['#ffffff', c, c], core: 0, edge: 1, taper: 0, soft: 0, fade: 1, tip: 1000, shimmer: 0, order: 0 })),
+        // The falling star.
+        fall = track([[9.4, -7.6, 15.2, -5.0], [10.0, -4.4, 13.4, -3.2], [caught, -1.15, 11.4, -0.8]]),
+        toy = star(kit, 0.46, true),
+        glow = kit.disc(1.1, ['#fff3b0', '#ffb02e'], { face: [0, 0.3, 1], core: 0.15 }),
+        tail = kit.trail((u) => fall(u + 9.4), caught - 9.4, { width: 0.2, colors: ['#5a8bff', '#ff6fd0', '#ffc83a', '#fff0b0'], core: 0.5, edge: 0.5, soft: 0.2 }),
+        // Her own path stays in the air for a while.
+        comet = kit.trail((u) => { const [x, y, z] = way(u + 3.95); return [x, y + 1.25, z - 0.35]; }, landed - 3.95, { width: 0.17, colors: ['#ff6fd0', '#ffb02e', '#5fb4ff', '#b06bff', '#ff6fd0', '#ffc83a'], core: 0.4, edge: 0.6, soft: 0.3 }),
+        coil = kit.stroke(curve(90, (f) => { const [x, y, z] = way(mix(caught, landed, f)), a = f * tau * 3; return [x + Math.sin(a) * 1.35 * (1 - f * 0.3), y + 1.25, z + Math.cos(a) * 1.35 * (1 - f * 0.3)]; }), { width: 0.13, colors: ['#ffc83a', '#fff3b8', '#ff8fd8', '#ffc83a'], core: 0.45, edge: 0.5, soft: 0.3 }),
+        rays = kit.stroke(Array.from({ length: 10 }, (_, i) => { const a = (i / 10) * tau, r = i % 2 ? 1.1 : 1.9; return { points: curve(6, (f) => [Math.cos(a) * mix(0.45, r, f), Math.sin(a) * mix(0.45, r, f), 0]), width: (f) => 0.1 * (1 - f), colors: ['#ffffff', '#ffd65c'] }; }), { core: 0.6, tip: 1000 }),
+        rings = [0, 1, 2, 3].map((i) => kit.ring([['#ff8fd8', '#fff3b8'], ['#ff6fd0', '#ffd0f0'], ['#5fb4ff', '#d8f0ff'], ['#ffc83a', '#fff3b8']][i], { width: 0.14 })),
+        confetti = kit.spray(90, { shape: 'star', colors: ['#ff6fd0', '#ffc83a', '#5fb4ff', '#9f7bff', '#ffffff'], size: 0.27, spread: [2.6, 0.1, 0.8], dir: [0, 14, 0], scatter: [2.4, 2.6, 0.6], fall: 14, wobble: 0.16, rate: 0.42, once: true, grow: [1, 0.8] }),
+        // Her two paws: the pad and four toes, each a soft shape full of stars.
+        toes = [[0, -0.42, 0.74, 0.52, 0], [-0.83, 0.3, 0.25, 0.35, 0.42], [-0.3, 0.78, 0.26, 0.38, 0.12], [0.3, 0.78, 0.26, 0.38, -0.12], [0.83, 0.3, 0.25, 0.35, -0.42]],
+        size = 1.36,
+        inside = (j, u, v) => { const [x, y, a, b, t] = toes[j], [p, q] = [u * a * (j ? 1 : 1 - 0.2 * v), v * b], [c, d] = [Math.cos(t), Math.sin(t)]; return [(x + p * c - q * d) * size, (y + p * d + q * c) * size, 0]; },
+        paws = [-1, 1].map((d) => {
+          const g = group(kit.g, d * 1.95, 8, -1.0, true),
+            soft = kit.stroke(toes.map((_, j) => ({ points: curve(12, (f) => inside(j, 2 * f - 1, 0)), width: (f) => toes[j][3] * size * Math.sqrt(Math.max(0, 1 - (2 * f - 1) ** 2)) * 1.05, colors: j ? ['#ff9ae0', '#ffd0f2', '#ff9ae0'] : ['#ff7fd4', '#ffc4ee', '#ff7fd4'] })), { face: [0, 0, 1], core: 0.1, rim: 0.4, edge: 0.3, taper: 0, soft: 0, tip: 1000, shimmer: 0.1, parent: g, order: 2 }),
+            points = toes.flatMap((_, j) => {
+              const [n, m] = j ? [13, 5] : [26, 14];
+              return [...Array.from({ length: n }, (_, i) => { const a = (i / n) * tau; return [...inside(j, Math.cos(a) * 1.04, Math.sin(a) * 1.04), i % 2 ? '#ffc83a' : '#fff3b8']; }), ...Array.from({ length: m }, (_, i) => { const a = i * 2.4, r = 0.72 * Math.sqrt((i + 0.5) / m); return [...inside(j, Math.cos(a) * r, Math.sin(a) * r), ['#ffffff', '#8fd8ff', '#ffffff'][i % 3]]; })];
+            }),
+            stars = kit.motes(points, { size: 0.3, burst: 1.5, seed: 5 + d, heart: [0, 1.4, 0], parent: g, order: 5, from: (f) => { const a = f * 60, r = 2.6 * Math.sqrt((f * 7.3) % 1); return [-d * 1.95 + Math.cos(a) * r, Math.sin(a) * r, 0]; } });
+          return { g, soft, stars, d };
+        }),
+        steps = [[14.7, 15.26, 15.82, 15.96, 16.52], [14.98, 15.54, 16.1, 16.24, 16.52]],
+        [seat, nose, heart] = [vec(0, 0, 0), vec(0, 0, 0), vec(0, 0, 0)],
+        tossed = 13.62,
+        bursts = 14.14,
+        show = (s) => span(s, 12.55, 12.85, 14.3, 14.7),
+        look = track([[0.3, 0.2, 2.0, 0.2], [1.6, 0, 4.4, 0], [3.0, 0, 5.8, 0], [4.6, 0.3, 6.2, 0], [6.6, -0.3, 7.6, -0.3], [8.9, 0.1, 9.0, -0.5], [10.7, -0.2, 9.9, -0.5], [11.8, 0, 7.4, -0.2], [12.7, 0, 6.2, 0], [14.6, 0, 6.6, 0], [16.4, 0, 3.6, 0], [17.4, 0, 3.4, 0], [18.8, 0.2, 2.0, 0.2]]),
+        zoom = line([0.3, 8.6, 1.8, 9.6, 12.4, 9.6, 14.2, 9.8, 17.2, 9.4, 18.8, 8.5]);
+      return {
+        lead(s) {
+          const [x, y, z] = way(s),
+            air = (s > 1.7 && s < 2.95) || (s > 4 && s < 4.92) || (s > 5.75 && s < 6.67) || (s > 8 && s < 8.92) || (s > 10.2 && s < landed - 0.1);
+          return { x, y, z, heading: turned(s), fly: air, air: s > 1.7 && s < 16.5 && y > 0.05, walk: 0 };
+        },
+        act(s) {
+          const lands = [3.05, 5.0, 6.75, 9.0, landed],
+            leaves = [1.7, 4, 5.75, 8, 10.2],
+            swings = span(s, 6.85, 7.1, 7.7, 8),
+            sees = span(s, 9.45, 9.7, 10.05, 10.2),
+            bow = span(s, 3.1, 3.3, 3.45, 3.75) + span(s, 17.2, 17.55, 17.9, 18.4),
+            dance = Number(s > 14.6 && s < 16.9) * span(s, 14.6, 14.75, 16.7, 16.9);
+          return {
+            squash: lands.reduce((sum, t, i) => sum + (i === 4 ? 0.2 : 0.14) * arc(s, t - 0.03, t + 0.42), 0) + leaves.reduce((sum, t) => sum + 0.14 * arc(s, t - 0.36, t + 0.04), 0) + 0.05 * dance * Math.abs(Math.sin((s - 14.7) * 11.2)),
+            nod: -0.5 * span(s, 0.45, 0.8, 1.4, 1.7) + 0.4 * bow - 0.6 * sees - 0.5 * span(s, tossed - 0.05, tossed + 0.2, 16.4, 16.9) + 0.25 * arc(s, tossed - 0.25, tossed),
+            look: 0.22 * Math.sin((s - 14.7) * 5.6) * dance,
+            tilt: 0.18 * swings * Math.sin((s - 6.85) * 4) + 0.14 * span(s, 17.9, 18.2, 18.6, 18.9),
+            lean: 0.2 * bow,
+            roll: 0.12 * swings,
+            spread: 0.9 * span(s, 2.95, 3.2, 3.45, 3.75) + 0.7 * (span(s, 5.02, 5.15, 5.5, 5.7) + swings + span(s, 9.02, 9.2, 9.4, 9.6)) + show(s) + 0.6 * dance + 0.6 * span(s, 17.2, 17.5, 18.0, 18.5),
+            raise: 0.85 * span(s, 3.0, 3.2, 3.4, 3.7),
+            wag: 0.4 * span(s, 0.4, 0.6, 1.3, 1.6) + 0.5 * dance + 0.6 * span(s, 17.8, 18.1, 18.6, 18.9),
+            shine: span(s, 1.2, 1.8, 17.6, 18.8),
+            joy: span(s, 3.05, 3.15, 3.7, 3.85) + span(s, 7.1, 7.2, 7.6, 7.75) + span(s, 12.75, 12.85, 13.5, 13.6) + span(s, 15.8, 15.9, 17.0, 17.1) + span(s, 17.9, 18.0, 18.7, 18.85),
+          };
+        },
+        dress(s, k) {
+          const [, , , a] = way(s),
+            ball = balls(s),
+            reach = span(s, 4.02, 4.2, 4.7, 4.95) + span(s, 10.22, 10.4, 10.75, 10.95),
+            slim = clamp(ball + span(s, 8.0, 8.15, 8.75, 8.95) + 0.8 * reach, 0, 1),
+            up = show(s);
+          // The cradle takes her along.
+          kit.turn('z', k * a * Math.cos(turned(s)), 0, 0, 0);
+          kit.turn('z', flips(s) % tau);
+          kit.turn('x', twist(s) % tau);
+          for (const { leg, d } of parts.legs) {
+            leg.rotation.z += k * d * (0.95 * reach - 0.8 * ball);
+            leg.scale.y *= 1 - 0.3 * k * ball;
+          }
+          for (const { joint, d } of parts.wings) joint.rotation.z = mix(joint.rotation.z, d < 0 ? -1.95 : -0.7, k * slim);
+          rear(kit, k * up, 0.12 * Math.sin(s * 9) * up);
+          parts.tail.rotation.z += k * (0.5 * ball - 0.35 * reach + 0.2 * Math.sin(s * 3) * span(s, 6.8, 7, 7.8, 8));
+          ears(kit, -0.15 * k * span(s, 9.45, 9.6, 10.0, 10.2), 0.15 * k * span(s, 9.45, 9.6, 10.0, 10.2), 0.3 * k * slim);
+        },
+        light(s, k) {
+          const [x, y, z] = way(s),
+            on = span(s, 0.75, 1.7, 17.0, 17.9);
+          board.position.y = deck(s) - 0.02;
+          board.rotation.y = 0.12 * s;
+          board.scale.setScalar(0.3 + 0.7 * step(s, 0.7, 1.6) + 0.03 * arc(s, landed, landed + 0.4));
+          stand.fade(k * on);
+          shine.mesh.position.y = 0.025;
+          shine.set(k * on * (0.5 + 0.3 * struck([3.05, landed, 16.52], s, 2)));
+          emblem.set(k * on, 0, step(s, 1.0, 2.2));
+          tent.set(k * 0.55 * span(s, 0.9, 1.6, 15.4, 16.6), 0, step(s, 0.9, 2.8));
+          cradles.forEach(({ g, seat: q, ropes, gleam }, i) => {
+            const { swing, on: [t], y: rest } = moons[i],
+              here = k * span(s, 1.9 + 0.25 * i, 2.5 + 0.25 * i, 11.6 + 0.2 * i, 12.4 + 0.2 * i);
+            g.rotation.z = swing(s) + 0.03 * Math.sin(s * 1.6 + i * 2);
+            g.position.y = rest + low + rope - 0.2 * arc(s, t, t + 0.45) + 2.2 * (1 - step(s, 1.9 + 0.25 * i, 2.7 + 0.25 * i)) + 3 * step(s, 11.6, 13);
+            q.fade(here);
+            ropes.set(0.8 * here);
+            gleam.set(here * (0.3 + 0.4 * struck([t], s, 1.6)));
+          });
+          // The spotlights look for her heart.
+          heart.set(x, y + 1.3, z - 1.3);
+          beams.forEach(({ mesh, set }, i) => {
+            nose.set((i ? 1 : -1) * 5.6, 14.5, -3.4);
+            kit.aim(mesh, nose, heart);
+            set(k * 0.36 * span(s, 0.9, 1.5, 14.0, 15.0));
+          });
+          kit.on(parts.body, -0.42, 0.42, 0.34, seat);
+          kit.on(kit.pet.head, -0.06, 0.62, 0.02, nose);
+          // The star falls, she hugs it, it dances on her head, and up it goes.
+          const [p, q, r] = fall(s),
+            hug = step(s, caught - 0.12, caught + 0.12),
+            crown = step(s, landed + 0.05, landed + 0.4),
+            up = clamp((s - tossed) / (bursts - tossed), 0, 1),
+            rise = 1 - (1 - up) ** 2;
+          toy.position.set(mix(mix(p, seat.x, hug), nose.x, crown), mix(mix(q, seat.y, hug), nose.y + 0.4 * arc(s, landed + 0.05, landed + 0.4) + 0.1 * Math.abs(Math.sin((s - landed) * 7)) * crown, crown), mix(mix(r, seat.z, hug), nose.z, crown));
+          if (up) toy.position.set(mix(nose.x, 0, rise), mix(nose.y, 8.6, rise), mix(nose.z, -0.6, rise));
+          toy.rotation.set(0, 0.3 * Math.sin(s * 1.9) * crown, s < caught ? (s - caught) * -3 : 0.14 * Math.sin(s * 5) * crown + up * 5);
+          toy.scale.setScalar(mix(0.6, 1, step(s, 9.4, 10.6)) * (1 + 0.35 * up));
+          const there = k * span(s, 9.4, 9.7, bursts - 0.02, bursts + 0.05);
+          toy.fade(there);
+          glow.mesh.position.copy(toy.position).z -= 0.25;
+          glow.mesh.scale.setScalar(0.85 + 0.12 * Math.sin(s * 8) + 0.9 * arc(s, caught - 0.1, caught + 0.6) + 0.8 * up);
+          glow.set(0.85 * there);
+          tail.set(k * (s < caught ? 1 : 1 - step(s, caught, caught + 0.6)), Math.min(s, caught) - 9.4, 1.0);
+          comet.set(k * span(s, 4.0, 4.2, 10.2, 11.0), Math.min(s, landed) - 3.95, 1.25);
+          coil.set(k * span(s, caught, caught + 0.2, landed, landed + 0.9), step(s, landed - 0.1, landed + 0.9), clamp((s - caught) / (landed - caught), 0, 1));
+          const flash = s < 13 ? arc(s, caught - 0.05, caught + 1.0) : arc(s, bursts - 0.05, bursts + 0.8);
+          rays.mesh.position.set(...(s < 13 ? [catchAt[0] - 0.4, catchAt[1] + 0.9, catchAt[2]] : [0, 8.6, -0.6]));
+          rays.mesh.rotation.z = s * 0.8;
+          rays.mesh.scale.setScalar(0.8 + 0.7 * flash);
+          rays.set(k * flash);
+          rings.forEach((q, i) => {
+            const t = [3.05, 5.0, 6.75, landed][i],
+              u = clamp((s - t) / (i === 3 ? 1.3 : 0.8), 0, 1),
+              [a, b, c] = i === 0 || i === 3 ? [0, high + 0.06, 0] : perch(i - 1, t);
+            q.set(k * (u > 0 ? (1 - u) ** 0.8 : 0), 0.4 + (i === 3 ? 3.4 : 1.5) * u ** 0.65, a, b + 0.05, c);
+          });
+          confetti.mesh.position.set(0, high, -0.2);
+          confetti.set(s - landed - 0.05, k * Number(s > landed + 0.05));
+          // The paws dance: whichever has the note comes nearer.
+          const gone = clamp((s - 17.15) / 1.5, 0, 1);
+          paws.forEach(({ g, soft, stars, d }, i) => {
+            const beat = struck(steps[i], s, 5);
+            g.position.set(d * 1.95, line([14.75, 8.2, 16.5, 5.1])(s) + (i ? 0.35 : 0) + 0.12 * beat, -1.0);
+            g.rotation.set(0, 0, -d * 0.16);
+            g.scale.setScalar(1 + 0.13 * beat);
+            stars.set(k * Number(s > bursts), ease(clamp((s - bursts) / 0.75, 0, 1)), gone, 1 + 0.4 * beat);
+            soft.set(k * span(s, 14.5, 14.8, 17.0, 17.4) * (0.42 + 0.58 * beat));
+          });
+          kit.sky(k * 0.85 * span(s, 0.4, 1.8, 17.0, 18.8), evening, 0.5);
+        },
+        view(s) {
+          const [x, y, z] = look(s);
+          return { x, y, z, wide: zoom(s), high: line([0.4, 8, 2, 9, 12.4, 9.2, 14, 9.6, 16.6, 8.6, 18.8, 8])(s), tilt: line([0.4, 0.36, 1.8, 0.22, 16.4, 0.22, 18.8, 0.36])(s) };
         },
       };
     },

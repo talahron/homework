@@ -135,7 +135,8 @@ export function compose(score, stage, sing) {
         train = pet.kind === 'phoenix' ? 2.6 : 0;
       if (Math.hypot(q.x - home.x, q.z - home.z) > away) return null;
       const seats = [-1, 1].map((d) => {
-        const at = clearing(place.x + d * (away + (d < 0 ? (wide ? 1.4 : 0) : train)), place.z - 1.6, land, 1.2);
+        const [aside, near] = score.seat ?? [away + (d < 0 ? (wide ? 1.4 : 0) : train), -1.6],
+          at = clearing(place.x + d * aside, place.z + near, land, 1.2);
         return { x: land.x + at.x, z: at.z, speed: 4.4, free: Math.min(Math.abs(at.x - place.x) - (d > 0 ? train : 0), 5) - 0.05 * Math.abs(land.x + at.x - q.x) };
       });
       seats[Number(score.friend > 0)].free += score.friend ? 3 : 0;

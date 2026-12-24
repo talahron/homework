@@ -1,5 +1,6 @@
-import { arc, curve, ease, evening, figures, line, mix, place, slant, span, step, track } from './lightwork.js';
-import { clamp, group, oval, pi, ring, tau } from './shape.js';
+import { starShape } from './grove.js';
+import { arc, bars, curve, ease, evening, figures, line, mix, place, slant, span, step, struck, track } from './lightwork.js';
+import { clamp, group, oval, pi, relief, ring, tau } from './shape.js';
 
 // The ten abilities of the moon rabbit (see spells.js for what a row means).
 // She is light and curious, and she does everything with her ears.
@@ -889,6 +890,236 @@ export const scores = {
           kit.sky(k * 0.45 * span(s, 0.9, 1.8, 8.6, 10.4), evening);
         },
         view: (s) => ({ x: 0, y: mix(2.2, 3.05, span(s, 0.6, 1.7, 8.8, 10.4)), wide: mix(8.2, 9.2, span(s, 0.6, 1.7, 8.8, 10.4)), high: 9.4, tilt: 0.36 }),
+      };
+    },
+  },
+
+  // The dancer of the galaxies. A leap without weight, and her ears open into
+  // two great sails. In a widening spiral her tail draws the arms of a galaxy,
+  // with her ears she sends rings of light into their orbits, and when all its
+  // stars are awake she glides through the middle of it, home in a soft rain
+  // of stars.
+  40: {
+    seconds: 20.6,
+    still: 18.6,
+    room: 3,
+    seat: [5.4, 1.2],
+    site: () => ({ x: 1.2, z: 1.6 }),
+    hush: [[0.9, 2.2, 'whirl'], [4.2, 2.4, 'wind'], [7.0, 2.2, 'wind'], [14.6, 1.6, 'whirl']],
+    tune: [
+      // Weightless.
+      ...bars(0.95, 0.31, 0.34, [[0, -5, 3], [1, 2, 2], [2, 7, 2], [3, 11, 2], [4, 14, 3], [5, 18, 2], [6, 23, 4], [6, 16, 4, 0.7], [7, 12, 3, 0.7]]),
+      // The spiral: a melody that goes round and always comes a step higher.
+      ...bars(4.05, 0.225, 0.38, [
+        [0, 0, 6], [0, 12], [1, 16], [2, 19], [3, 16], [4, 12], [5, 16], [6, -3, 6], [6, 14], [7, 16], [8, 21], [9, 16], [10, 14], [11, 16], [12, -7, 6], [12, 12], [13, 17], [14, 21], [15, 17], [16, 14], [17, 17],
+        [18, -5, 6], [18, 14], [19, 18], [20, 23], [21, 18], [22, 21], [23, 23], [24, 0, 4, 1.1], [24, 24, 4, 1.1], [24, 16, 4, 0.8],
+      ]),
+      // Three rings, each with its own voice.
+      [10.15, 7, 1.6, 0.4], [10.2, 14, 1.6, 0.36], [10.25, 19, 1.6, 0.36], [11.05, 9, 1.6, 0.4], [11.1, 16, 1.6, 0.36], [11.15, 21, 1.6, 0.36], [11.95, 11, 1.6, 0.42], [12.0, 18, 1.6, 0.38], [12.05, 23, 1.6, 0.38], [12.1, 26, 1.6, 0.36],
+      // It is whole.
+      [12.9, -12, 3, 0.48], [12.9, 0, 3, 0.46], [12.95, 7, 3, 0.42], [13.0, 12, 3, 0.44], [13.05, 16, 3, 0.42], [13.1, 19, 3, 0.42], [13.15, 24, 3, 0.46],
+      ...bars(13.55, 0.2, 0.34, [[0, 28], [1, 31], [2, 28], [3, 24], [4, 26], [5, 23], [6, 19], [7, 21], [8, 24], [9, 28]]),
+      [15.7, 5, 2, 0.46], [15.75, 12, 2, 0.42], [15.8, 17, 2, 0.42], [15.85, 21, 2, 0.42], [15.9, 28, 2, 0.44],
+      ...bars(16.4, 0.24, 0.32, [[0, 26], [1, 24], [2, 21], [3, 19], [4, 16], [5, 14], [6, 12]]),
+      [18.05, 0, 2.4, 0.46], [18.1, 7, 2.4, 0.4], [18.15, 12, 2.4, 0.42], [18.2, 16, 2.4, 0.4], [18.9, 24, 0.9, 0.3], [19.2, 28, 0.9, 0.3], [19.5, 31, 1.6, 0.3],
+    ],
+    stage(kit) {
+      const { parts, vec } = kit,
+        landed = 18.0,
+        [starts, drawn, whole, through] = [4.0, 9.4, 12.9, 15.7],
+        // The galaxy: its middle, how it is tilted, and a place in it, `r` from
+        // the middle in the direction `a` and `up` above it.
+        heart = [0, 7.9, -1.6],
+        [tx, tz] = [0.92, -0.26],
+        on = (r, a, up = 0) => {
+          const [px, pz] = [r * Math.cos(a), r * Math.sin(a)],
+            [x, y] = [px * Math.cos(tz) - up * Math.sin(tz), px * Math.sin(tz) + up * Math.cos(tz)];
+          return [heart[0] + x, heart[1] + y * Math.cos(tx) - pz * Math.sin(tx), heart[2] + y * Math.sin(tx) + pz * Math.cos(tx)];
+        },
+        // Along an arm, from 0 in the middle to 1 at its end.
+        turns = 9.6,
+        first = -0.9,
+        [r0, r1] = [0.45, 4.35],
+        arm = (f, more = 0) => [mix(r0, r1, f), first + turns * f + more],
+        // In the middle she turns quickly, and further out in wide curves.
+        spiral = (u) => 1.45 * u - 0.45 * u * u,
+        // Her tail is on the line that it draws, and her heart in the middle.
+        below = ([x, y, z], h) => [x, y - h, z],
+        way = track([
+          [0.95, 0, 0, 0], [1.7, 0, 1.5, 0.3], [2.6, 0, 4.1, 0.6], [3.3, 0.1, 5.4, 0.2],
+          ...Array.from({ length: 19 }, (_, i) => [mix(starts, drawn, i / 18), ...below(on(...arm(spiral(i / 18))), 0.95)]),
+          [9.9, 2.4, 3.9, 1.6], [10.3, 0.3, 3.4, 1.9], [11.4, 0, 3.6, 1.9], [12.8, 0, 3.5, 1.9],
+          // In front of it, up and over, and through the middle.
+          [13.5, 2.7, 4.6, 2.6], [14.2, 4.0, 7.6, 3.2], [14.9, 2.2, 10.6, 3.2], [15.35, 0.5, 9.3, 1.0], [through, ...below(heart, 1.4)], [16.1, -0.5, 5.8, -3.2], [16.8, -0.5, 3.0, -2.0], [landed, 0, 0, 0],
+        ]),
+        still = (s) => s > drawn + 0.75 && s < whole + 0.1,
+        gliding = (s) => span(s, 3.7, 4.2, drawn + 0.2, drawn + 0.8) + span(s, 13.2, 13.6, 16.8, 17.7),
+        // Where she is going, as a direction in the world.
+        course = (s) => {
+          const [a, b] = [way(s - 0.12), way(s + 0.12)],
+            l = Math.max(Math.hypot(...b.map((v, i) => v - a[i])), 0.25);
+          return b.map((v, i) => (v - a[i]) / l);
+        },
+        sails = (s) => span(s, 1.3, 2.7, 17.4, 18.7),
+        pose = (s) => span(s, 2.3, 2.8, 3.4, 3.9),
+        // An ear for each ring, and both for the last one.
+        calls = [[10.15, 1], [11.05, -1], [11.95, 0]],
+        beat = (s, d) => calls.reduce((sum, [t, e]) => sum + (e === 0 || e === d ? arc(s, t - 0.35, t + 0.55) : 0), 0),
+        disc = group(kit.g, ...heart, true),
+        flat = (r, a, y = 0) => [r * Math.cos(a), y, r * Math.sin(a)],
+        look = { core: 0.3, edge: 0.7, taper: 0, fade: 1, shimmer: 0.14, parent: disc },
+        tones = ['#fff0b0', '#ffb35c', '#ff6fc0', '#a86bff', '#5a8bff', '#6fd8ff'],
+        // What her tail draws, and what answers it from the other side.
+        arms = [0, pi].map((more) => kit.stroke([-0.17, 0, 0.17].map((q) => ({ points: curve(150, (f) => { const [r, a] = arm(f, more); return flat(r + q * (0.4 + f), a + q * 0.5, 0); }), width: (f) => (q ? 0.06 : 0.11) * (1 - 0.35 * f), colors: tones })), { ...look, soft: 0.02, tip: 90 })),
+        // Between them two faint ones wake up at the end.
+        faint = kit.stroke([pi / 2, -pi / 2].map((more) => ({ points: curve(110, (f) => { const [r, a] = arm(0.12 + 0.86 * f, more); return flat(r, a); }), width: (f) => 0.13 * (1 - 0.5 * f), colors: ['#ffd0f0', '#c98bff', '#7f8bff', '#8fd8ff'] })), { ...look, core: 0.1, edge: 1, soft: 0.15, tip: 1000 }),
+        haze = kit.disc(4.9, ['#ffb0e8', '#5a4fe0'], { core: 0, edge: 1, order: 0, parent: disc }),
+        core = kit.disc(1.5, ['#ffffff', '#ffc46b'], { face: [0, 0, 1], core: 0.7, edge: 1, order: 4 }),
+        corona = kit.disc(2.9, ['#ffd88a', '#ff7fd0'], { face: [0, 0, 1], core: 0, edge: 1, order: 1 }),
+        rays = kit.stroke(Array.from({ length: 12 }, (_, i) => { const a = (i / 12) * tau, r = i % 3 ? 1.5 : 2.7; return { points: curve(6, (f) => [Math.cos(a) * mix(0.3, r, f), Math.sin(a) * mix(0.3, r, f), 0]), width: (f) => 0.09 * (1 - f), colors: ['#ffffff', '#ffd0f0'] }; }), { core: 0.6, tip: 1000, order: 4 }),
+        stars = kit.motes(Array.from({ length: 230 }, (_, i) => {
+          const f = ((i * 0.618034) % 1) ** 0.8,
+            [r, a] = arm(f, (i % 4) * (pi / 2)),
+            q = Math.sin(i * 12.9) * (0.12 + 0.34 * f);
+          return [...flat(r + q, a + Math.sin(i * 7.7) * 0.2, 0.22 * Math.sin(i * 3.1) * (1 - 0.5 * f)), ['#ffffff', '#ffd45c', '#8fd8ff', '#ff9ae0', '#ffffff'][i % 5]];
+        }), { size: 0.34, burst: 2.4, heart: [0, 0, 0], seed: 7, parent: disc, order: 5, from: (f, p) => p.slice(0, 3).map((v) => v * 0.9) }),
+        // The rings, each on a way of its own round the middle.
+        orbits = [[2.35, 0.95, 0.5, ['#5fd8ff', '#ffffff', '#5a8bff']], [3.45, 1.2, -0.75, ['#ff8fdc', '#ffffff', '#b46bff']], [4.75, 0.7, -0.05, ['#ffd45c', '#ffffff', '#ff9a4c']]].map(([r, x, z, colors]) => ({ r, x, z, ring: kit.stroke([0, 0.045].map((q) => ({ points: place(figures.circle, 1 + q, [0, 0, 0], { flat: true, n: 80 }), width: q ? 0.012 : 0.028, colors: [...colors, ...colors, colors[0]] })), { core: 0.35, edge: 0.5, taper: 0, soft: 0, tip: 1000, shimmer: 0.25 }) })),
+        // Sparks run along the edges of her sails.
+        gems = kit.motes(Array.from({ length: 34 }, (_, i) => { const a = i * 2.4, r = 2.3 * Math.sqrt((i + 1) / 34); return [Math.cos(a) * r * 1.4, 1.7 + Math.sin(a) * r * 0.7, 0.2]; }), { size: 0.26, burst: 1.0, heart: [0, 1.6, 0], seed: 12, colors: ['#ffffff', '#8fe4ff', '#ffb0ec', '#ffe27a'], order: 6 }),
+        wake = kit.spray(60, { colors: ['#ffd45c', '#ffffff', '#ff9ae0', '#8fd8ff'], size: 0.27, spread: [0.35, 0.35, 0.35], dir: [0, -0.5, 0], scatter: [0.9, 0.9, 0.9], rate: 0.9, grow: [1.1, 0.3] }),
+        floats = kit.spray(34, { colors: ['#ffffff', '#ffd65c', '#6fd0ff', '#ff9ae0'], size: 0.24, spread: [4.6, 1.6, 2.6], dir: [0, 1.9, 0], scatter: [0.6, 0.8, 0.5], wobble: 0.18, rate: 0.3 }),
+        glide = kit.trail((u) => { const [x, y, z] = way(u + 13.0); return [x, y + 1.0, z - 0.2]; }, landed - 13.0, { width: 0.2, colors: ['#8fd8ff', '#ff9ae0', '#ffd45c', '#ffffff', '#ff9ae0', '#8fd8ff'], core: 0.45, edge: 0.6, soft: 0.35 }),
+        rain = kit.spray(80, { colors: ['#ffd45c', '#ffffff', '#ff9ae0', '#8fd8ff'], size: 0.3, spread: [5.2, 1.2, 2.4], dir: [0, -7.2, 0], scatter: [0.5, 0.8, 0.4], wobble: 0.18, rate: 0.26, grow: [1.1, 0.7] }),
+        rings = [0, 1, 2].map((i) => kit.ring([['#ffffff', '#a9d8ff'], ['#ffffff', '#ffd45c', '#ff9ae0'], ['#ffd45c', '#ffffff', '#8fd8ff']][i], { width: 0.14 })),
+        gift = kit.thing((o) => relief(o, { c: ['#ffb02e', '#fff3b0'], glow: 0.6, shine: 0.5 }, 0, 0, 0, starShape(0.3, 5, 0.52), 0.12, 0.04, 4)),
+        dust = kit.motes(place(figures.star, 0.3, [0, 0, 0], { n: 18 }), { size: 0.22, burst: 1.5, seed: 2, colors: ['#ffd45c', '#ffffff'], order: 6 }),
+        [mid, tip, to] = [vec(0, 0, 0), vec(0, 0, 0), vec(0, 0, 0)];
+      return {
+        lead(s) {
+          const [x, y, z] = way(s),
+            up = s > 0.95 && s < landed - 0.05,
+            round = s < 3.9 ? tau * ease((s - 1.0) / 1.7) : s < 13.2 ? tau * ease((s - 12.95) / 0.8) * Number(s > 12.95) : 0;
+          return { x, y, z, heading: kit.front + round + 0.85 * course(s)[0] * gliding(s), fly: up && !still(s) && s > 3.2, air: up ? 1 : 0, free: up, level: 0, walk: 0 };
+        },
+        act(s) {
+          const up = gliding(s),
+            leads = span(s, 9.9, 10.3, 12.4, 12.8),
+            spin = arc(s, 12.95, 13.7),
+            hold = span(s, 18.7, 19.0, 19.6, 20.0),
+            wish = arc(s, 19.6, 20.5);
+          return {
+            squash: 0.2 * arc(s, 0.4, 0.98) + 0.16 * arc(s, landed - 0.05, landed + 0.45),
+            nod: -0.34 * span(s, 0.1, 0.4, 0.6, 0.9) - 0.2 * pose(s) - 0.42 * leads - 0.2 * spin - 0.3 * span(s, 18.3, 18.7, 18.9, 19.1) + 0.42 * wish,
+            look: 0.34 * (beat(s, 1) - beat(s, -1)) * leads,
+            tilt: 0.12 * (beat(s, -1) - beat(s, 1)) * leads + 0.12 * hold,
+            lean: -0.12 * pose(s) - 0.16 * up,
+            both: 0.8 * pose(s) + 0.7 * leads + 0.9 * spin + 0.55 * hold + 0.25 * up,
+            wag: 0.6 * span(s, 18.9, 19.2, 20, 20.5),
+            shine: span(s, 1, 2, 18.6, 20.2),
+            joy: span(s, 2.5, 2.65, 3.6, 3.75) + span(s, 12.9, 13.0, 13.9, 14.1) + span(s, 18.7, 18.85, 20.2, 20.4),
+          };
+        },
+        dress(s, k) {
+          const open = sails(s),
+            leads = span(s, 9.9, 10.3, 12.5, 12.9),
+            show = pose(s),
+            flying = gliding(s),
+            w = k * flying,
+            [cx, cy, cz] = course(s),
+            h = kit.pet.root.rotation.y,
+            tip = 0.5 * cx * w;
+          // She lies on the air, with her head where she is going, and her tail
+          // streams out behind her.
+          kit.turn('z', -tip, 0, 0.9, 0);
+          const [dx, dz] = [-cx, -cz - 0.35],
+            [ex, ez] = [dx * Math.cos(h) - dz * Math.sin(h), dx * Math.sin(h) + dz * Math.cos(h)],
+            [fx, fy] = [ex * Math.cos(tip) + cy * Math.sin(tip), ex * Math.sin(tip) - cy * Math.cos(tip)],
+            { rotation } = parts.trail;
+          rotation.set(mix(rotation.x, 0, w), mix(rotation.y, Math.atan2(-ez, fx), w), mix(rotation.z, Math.asin(clamp(fy / Math.max(Math.hypot(fx, fy, ez), 0.01), -1, 1)), w));
+          parts.trail.scale.multiplyScalar(1 + 0.35 * w);
+          for (const { leg } of parts.legs) leg.rotation.x += 0.6 * k * span(s, 1.0, 1.6, 17.0, 17.8);
+          ears(kit, k * Math.max(open, 0.5 * span(s, 0.1, 0.4, 0.8, 1.3)), (d) => ({
+            open: clamp(open * (0.72 + 0.28 * Math.max(show, flying, beat(s, d))) - 0.35 * leads * (1 - beat(s, d)), 0, 1),
+            droop: 0.04,
+            wave: 0.12 * Math.sin(s * 2.6 + d) + 0.2 * beat(s, d) * Math.sin(s * 7),
+            back: 0.2 * flying,
+            turn: [0, 0, 0.1 * show + leads * (0.5 * beat(s, d) - 0.18)],
+            // Great sails: longer and much wider than when she glides.
+            long: 1 + 0.2 * Math.max(show, 0.7 * leads, 0.6 * flying),
+            wide: 1 + 0.55 * Math.max(show, 0.7 * leads, 0.6 * flying),
+          }));
+        },
+        light(s, k) {
+          const [x, y, z] = way(s),
+            f = spiral(clamp((s - starts) / (drawn - starts), 0, 1)),
+            // It fades from its rim and falls as a soft rain.
+            end = step(s, 17.2, 19.4),
+            there = k * (1 - end),
+            alive = step(s, whole - 0.4, whole + 0.5),
+            flash = struck([whole, through], s, 1.5);
+          disc.rotation.set(tx, 0, tz, 'XZY');
+          disc.rotation.y = 0.2 * Math.max(0, s - whole - 0.1) * step(s, whole, whole + 1.5);
+          disc.scale.setScalar(1 + 0.05 * arc(s, whole - 0.1, whole + 0.6) + 0.12 * end);
+          arms.forEach((q, i) => q.set(there * Number(s > starts) * (i ? 0.9 * step(s, starts, starts + 0.8) : 1), 0.0, f));
+          faint.set(there * 0.75 * alive);
+          haze.set(there * (0.16 * step(s, starts, drawn) + 0.3 * alive));
+          stars.set(k * Number(s > whole - 0.35), step(s, whole - 0.35, whole + 0.55), clamp((s - 17.3) / 2.2, 0, 1), 0.85 + 0.2 * Math.sin(s * 7) + 0.6 * flash);
+          mid.set(...heart);
+          for (const { mesh } of [core, corona, rays]) mesh.position.copy(mid);
+          core.mesh.scale.setScalar(0.35 + 0.35 * step(s, starts, drawn) + 0.35 * alive + 0.7 * flash);
+          core.set(there * step(s, starts + 0.1, starts + 0.7));
+          corona.mesh.scale.setScalar(0.5 + 0.5 * step(s, starts, whole) + 0.4 * flash);
+          corona.set(there * 0.7 * step(s, starts + 0.2, starts + 1.2));
+          rays.mesh.rotation.z = 0.4 * s;
+          rays.mesh.scale.setScalar(0.8 + 0.9 * flash);
+          rays.set(there * (0.35 * alive + 0.65 * flash));
+          // Each ring is born at the tip of an ear, and flies to its orbit.
+          orbits.forEach(({ r, x: rx, z: rz, ring }, i) => {
+            const [t, e] = calls[i],
+              u = ease((s - t) / 1.05);
+            if (e) { const ear = parts.ears.find((q) => q.d === e); kit.on(ear.joint, ear.pose.tip.x, ear.pose.tip.y, ear.pose.tip.z, tip); }
+            else tip.set(x, y + 4.4, z);
+            to.copy(tip).lerp(mid, u);
+            ring.mesh.position.copy(to);
+            ring.mesh.position.y += 0.9 * Math.sin(u * pi);
+            ring.mesh.rotation.set(mix(0.3, rx, u), 0, mix(0, rz, u) + 0.06 * Math.sin(s * 1.3 + i * 2));
+            ring.mesh.scale.setScalar(mix(0.28, r, u) * (1 + 0.1 * end));
+            ring.set(there * step(s, t - 0.2, t) * (0.85 + 0.3 * flash));
+          });
+          gems.mesh.position.set(x, y + 0.9, z);
+          gems.set(k * span(s, 2.4, 2.6, 4.2, 4.3), step(s, 2.4, 3.0), clamp((s - 3.3) / 0.9, 0, 1));
+          wake.mesh.position.set(x, y + 0.9, z);
+          wake.set(s, k * (span(s, starts, starts + 0.3, drawn, drawn + 0.4) + span(s, 13.4, 13.8, 17.2, 17.8)));
+          floats.mesh.position.y = 0.4;
+          floats.set(s, k * span(s, 0.9, 1.6, 3.6, 4.6));
+          glide.set(k * span(s, 13.3, 13.7, landed, landed + 0.9), Math.min(s, landed) - 13.0, 1.5);
+          rain.mesh.position.set(0, 8.4, -0.4);
+          rain.set(s, k * span(s, 16.2, 17.4, 19.0, 20.3));
+          rings.forEach((ring, i) => {
+            const u = clamp((s - [0.98, through, landed][i]) / 1.3, 0, 1);
+            ring.set(k * (u > 0 ? (1 - u) ** 0.8 : 0), 0.4 + [2.4, 4.6, 3.6][i] * u ** 0.6, ...(i === 1 ? heart : [0, 0.1, 0]));
+            if (i === 1) ring.mesh.rotation.set(tx, 0, tz, 'XZY');
+          });
+          // One star comes down into her paws.
+          const fall = step(s, 17.6, 18.8);
+          kit.on(parts.body, 0, 0.98, 0.62, tip);
+          gift.position.set(mix(1.6, tip.x, fall) - 1.5 * Math.sin(pi * fall), mix(8.5, tip.y, fall) + 0.1 * step(s, 19.2, 19.5), mix(0, tip.z, fall));
+          gift.rotation.z = 0.5 * Math.sin(s * 2) * (1 - fall) + 0.12 * Math.sin(s * 5);
+          gift.rotation.y = tau * ease((s - 17.6) / 1.2);
+          gift.scale.setScalar(1 + 0.4 * struck([18.8], s, 3));
+          gift.fade(k * span(s, 17.6, 17.8, 19.5, 19.6));
+          // And becomes dust in them.
+          dust.mesh.position.copy(gift.position);
+          dust.set(k * Number(s > 19.5), 1, clamp((s - 19.5) / 0.95, 0, 1));
+          kit.sky(k * 0.92 * span(s, 0.7, 2.6, 17.8, 20.2), evening, 0.45);
+        },
+        view(s) {
+          const far = span(s, 0.9, 3.6, 16.6, 18.4),
+            [x, y] = way(clamp(s, 0.95, landed)),
+            after = span(s, 3.4, 4.4, 16.0, 17.4);
+          return { x: 0.12 * x * far, y: mix(2.2, mix(1.6 + 0.8 * y, 6.6, after), far), wide: mix(8.4, 11.6, far), high: mix(8.2, 12.6, far), tilt: mix(0.36, 0.2, far) };
+        },
       };
     },
   },
