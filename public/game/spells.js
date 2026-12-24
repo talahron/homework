@@ -18,6 +18,7 @@ import { singer } from './voices.js';
 //   room     how much free ground it needs around her
 //   from     [x, z] where she begins, from the middle of the show
 //   friend   -1 or 1: on which side the other one should rather sit
+//   seat     [aside, nearer]: how far from the middle she sits there
 //   site     a place on this island where it happens: land → { x, z } or null
 //   tune     [second, tone, seconds, loudness]: a small music box
 //   hush     [second, seconds, kind]: wind and water
@@ -37,8 +38,9 @@ const books = {
 };
 
 // The nearest place with `r` of free ground around it: on the island, not in the
-// house, not in the water and not on a deck.
-export function clearing(x, z, land, r) {
+// house, not in the water and not on a deck. What is `tall` stands beside the
+// house and not before it, where the walls would hide the half of it.
+export function clearing(x, z, land, r, tall = false) {
   const { ids, rises = [], shape } = land,
     ponds = [ids.has('pond') && [14.2, 8.15, 1.7], ids.has('lagoon') && [13.3, 11, 2.9], ...rises.map((q) => [q.x, q.z, q.r])].filter(Boolean);
   for (let i = 0; i < 6; i++) {
@@ -55,7 +57,7 @@ export function clearing(x, z, land, r) {
       const west = left - r,
         east = left + width + r,
         south = porch + 0.8 + r * 0.8;
-      if (x > west && x < east && z > back - r && z < south) z = south;
+      if (x > west && x < east && z > back - r && z < south + (tall ? 3 : 0)) [x, z] = tall ? [east, z] : [x, south];
     }
     const m = Math.hypot(x / (walkX - r), z / (shape.z - Math.min(r, 3) * 0.9));
     if (m > 1) {
@@ -73,13 +75,15 @@ export function compose(score, stage, sing) {
     long = pet.long > 0,
     hand = 1,
     site = still ? null : score.site?.(land),
-    place = site ?? clearing(from.x - land.x, from.z, land, still ? 0.5 : (score.room ?? 1.4)),
+    // What has a place of its own is often as high as the sky.
+    place = site ?? clearing(from.x - land.x, from.z, land, score.room ?? 1.4, !!score.site),
     home = { x: land.x + place.x, z: place.z },
     start = { x: from.x, z: from.z },
-    [fx, fz] = score.from ?? [0, 0],
+    [fx, fz] = (!still && score.from) || [0, 0],
     away = Math.hypot(home.x + fx - start.x, home.z + fz - start.z),
-    // She flies there first, and that is already a part of it.
-    way = away > 0.4 && !still ? clamp(away / 7.5, 0.7, 2.6) : 0,
+    // She flies there first, and that is already a part of it. With reduced
+    // motion she walks, and only if there is no room where she is.
+    way = away > 0.4 ? clamp(away / (still ? 4.6 : 7.5), 0.7, 2.6) : 0,
     // Her voice, with or without a sound, tells how long she performs.
     voice = score.voice ? sing.voice(pet.kind) : null,
     seconds = voice ? score.before + voice.seconds + score.after : still ? 3.4 : score.seconds,
@@ -95,7 +99,9 @@ export function compose(score, stage, sing) {
     resting = null,
     sung = 0,
     said = false,
-    now = 0,
+    // By how much a still picture is moved to where she stands.
+    moved = nobody,
+    now = -way,
     over = false;
   const halos = [],
     culled = [],
@@ -109,16 +115,16 @@ export function compose(score, stage, sing) {
       joint.scale.copy(size);
     }
   };
-  const moment = (held) => (still ? score.still : held - way);
+  const moment = (held) => (still && held >= way ? score.still : held - way);
+  const at = (s) => (!still && show.lead?.(s)) || nobody;
   function path(held) {
-    if (still) return nobody;
     const s = held - way;
-    if (s >= 0) return show.lead?.(s) ?? nobody;
+    if (s >= 0) return at(s);
     const k = ease(held / way),
-      first = show.lead?.(0) ?? nobody,
+      first = at(0),
       dx = home.x + first.x - start.x,
       dz = home.z + first.z - start.z;
-    return { x: mix(start.x - home.x, first.x, k), y: Math.sin(k * pi) * Math.min(1.9, away * 0.3) + first.y * k, z: mix(start.z - home.z, first.z, k), fly: away > 2, walk: 1, heading: held < way * 0.86 ? toward(dx, dz) : front, free: held < way * 0.86 };
+    return { x: mix(start.x - home.x, first.x, k), y: still ? 0 : Math.sin(k * pi) * Math.min(1.9, away * 0.3) + first.y * k, z: mix(start.z - home.z, first.z, k), fly: !still && away > 2, walk: 1, heading: held < way * 0.86 ? toward(dx, dz) : front, free: held < way * 0.86 };
   }
   // The same angle, by the shortest way from the one before.
   function near(goal) {
@@ -127,17 +133,18 @@ export function compose(score, stage, sing) {
   const spell = {
     home,
     hand,
-    // Where her friend `q` may watch from: beside the show, a step further back,
-    // and on the side that she is on already, if there is a place.
+    // Where her friend `q` may watch from, once the show is made: beside it, a
+    // step further back, and on the side that she is on already, if she can.
     audience(q, wide) {
-      const away = Math.max(still ? 1.4 : (score.room ?? 1.4), 2.2) + 3.9,
+      const away = Math.max(score.room ?? 1.4, 2.2) + 3.9,
         // The long train of a phoenix lies on this side of her.
-        train = pet.kind === 'phoenix' ? 2.6 : 0;
-      if (Math.hypot(q.x - home.x, q.z - home.z) > away) return null;
+        train = pet.kind === 'phoenix' ? 2.6 : 0,
+        middle = place.x - moved.x;
+      if (Math.hypot(land.x + middle - q.x, q.z - home.z) > away) return null;
       const seats = [-1, 1].map((d) => {
         const [aside, near] = score.seat ?? [away + (d < 0 ? (wide ? 1.4 : 0) : train), -1.6],
-          at = clearing(place.x + d * aside, place.z + near, land, 1.2);
-        return { x: land.x + at.x, z: at.z, speed: 4.4, free: Math.min(Math.abs(at.x - place.x) - (d > 0 ? train : 0), 5) - 0.05 * Math.abs(land.x + at.x - q.x) };
+          at = clearing(middle + d * aside, place.z - moved.z + near, land, 1.2);
+        return { x: land.x + at.x, z: at.z, speed: 4.4, free: Math.min(Math.abs(at.x - middle) - (d > 0 ? train : 0), 5) - 0.05 * Math.abs(land.x + at.x - q.x) };
       });
       seats[Number(score.friend > 0)].free += score.friend ? 3 : 0;
       return seats[Number(seats[1].free > seats[0].free)];
@@ -168,10 +175,12 @@ export function compose(score, stage, sing) {
       });
       show = score.stage(kit);
       // Whoever prefers reduced motion sees one moment of it. She stays where
-      // she is, and everything around her comes to that place instead.
+      // she is, and everything around her comes to that place instead. Just
+      // above the ground she is standing on it, and so are the drawings there.
       if (still) {
         const { x, y, z } = show.lead?.(score.still) ?? nobody;
-        g.position.set(home.x - x, -y, home.z - z);
+        moved = { x, y: y > 0.7 ? y : 0, z };
+        g.position.set(home.x - x, -moved.y, home.z - z);
       }
       // High in the air she is far from where her model was put together.
       pet.root.traverse((m) => {
@@ -184,12 +193,13 @@ export function compose(score, stage, sing) {
       for (const q of [own.body, own.neck, own.tail, own.trail, own.crest, own.jaw, ...[...legs, ...arms, ...wings, ...ears].map((p) => p.leg ?? p.arm ?? p.joint ?? p), ...whisk]) if (q) joints.push([q, q.position.clone(), q.quaternion.clone(), q.scale.clone()]);
       return ({ held, weight }) => {
         const s = moment(held);
-        show.light?.(Math.max(0, s), (s < 0 ? 0 : 1) * weight * (still ? ease(held / 0.6) * ease((seconds - held) / 0.5) : 1), s);
+        show.light?.(Math.max(0, s), (s < 0 ? 0 : 1) * weight * (still ? ease((held - way) / 0.6) * ease((way + seconds - held) / 0.5) : 1), s);
       };
     },
     act: (f, held) => {
       loosen();
-      const s = moment(held),
+      // With reduced motion this `held` stands still, but she may be on her way.
+      const s = moment(still ? now + way : held),
         act = s < 0 ? {} : (show.act?.(s) ?? {});
       if (long) act.look = (act.look ?? 0) - turned * (1 - Math.cos(pet.root.rotation.y)) + turned * (1 - Math.cos(front));
       return act;
@@ -200,7 +210,7 @@ export function compose(score, stage, sing) {
     },
     leads(held) {
       now = held - way;
-      const q = still ? { ...show.lead?.(score.still), y: 0, fly: false, walk: 0, air: 0, along: false, free: false } : path(held),
+      const q = still && now >= 0 ? { ...show.lead?.(score.still), y: 0, fly: false, walk: 0, air: 0, along: false, free: false } : path(held),
         a = path(Math.max(0, held - 0.05)),
         b = path(Math.min(way + seconds, held + 0.05)),
         [dx, dz] = [b.x - a.x, b.z - a.z],
@@ -228,13 +238,12 @@ export function compose(score, stage, sing) {
         if (!said && held - way >= score.before) said = sing.sing(pet.kind) || true;
         return;
       }
-      const tune = still ? [[0.3, 0, 1.4, 0.4], [0.5, 4, 1.4, 0.4], [0.7, 7, 1.6, 0.5]] : (show.tune ?? score.tune ?? []),
-        at = still ? 0 : way;
-      while (sung < tune.length && tune[sung][0] + at <= held) {
+      const tune = still ? [[0.3, 0, 1.4, 0.4], [0.5, 4, 1.4, 0.4], [0.7, 7, 1.6, 0.5]] : (show.tune ?? score.tune ?? []);
+      while (sung < tune.length && tune[sung][0] + way <= held) {
         const [, tone, long, loud] = tune[sung++];
         sing.chime(tone, long, loud);
       }
-      show.during?.(held - at);
+      show.during?.(held - way);
     },
     dress(_, held, weight) {
       // The glow about her would wash her out from behind. A show in which she
@@ -246,9 +255,9 @@ export function compose(score, stage, sing) {
     view(held, aspect) {
       const s = moment(held),
         { x: px, y: py, z: pz } = path(held),
-        q = { x: px, y: 1.95 + py * 0.8, z: pz, wide: 8.4, high: 8, tilt: 0.36, yaw: 0, ...(s >= 0 && !still && show.view?.(s)) },
+        q = { x: px + moved.x, y: 1.95 + py * 0.8 + moved.y, z: pz + moved.z, wide: 8.4, high: 8, tilt: 0.36, yaw: 0, ...(s >= 0 && show.view?.(s)) },
         k = ease(held / 0.9) * ease((way + seconds - held + 0.1) / 0.8);
-      return { x: home.x + q.x, y: q.y, z: home.z + q.z, w: Math.max(q.wide, q.high * aspect), k, yaw: q.yaw, tilt: q.tilt, back: 0, cut: false };
+      return { x: home.x + q.x - moved.x, y: still ? Math.max(q.y - moved.y, 1.95) : q.y, z: home.z + q.z - moved.z, w: Math.max(q.wide, q.high * aspect), k, yaw: q.yaw, tilt: q.tilt, back: 0, cut: false };
     },
     over() {
       if (over) return;

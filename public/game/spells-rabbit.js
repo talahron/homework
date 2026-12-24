@@ -146,7 +146,7 @@ export const scores = {
   // she ends in a pirouette around her own star.
   26: {
     seconds: 9.4,
-    still: 7.6,
+    still: 8,
     room: 3.6,
     from: [0, 0],
     hush: [[0.4, 5.6, 'whirl'], [6.3, 1.8, 'whirl']],
@@ -649,7 +649,7 @@ export const scores = {
   // middle of it, and lands on the other side.
   36: {
     seconds: 10.8,
-    still: 5.85,
+    still: 4.9,
     room: 3.2,
     from: [2.35, 0],
     hush: [[4.55, 2.2, 'whirl'], [7.35, 0.7, 'steam']],
@@ -901,7 +901,7 @@ export const scores = {
   // of stars.
   40: {
     seconds: 20.6,
-    still: 18.6,
+    still: 13.02,
     room: 3,
     seat: [5.4, 1.2],
     site: () => ({ x: 1.2, z: 1.6 }),

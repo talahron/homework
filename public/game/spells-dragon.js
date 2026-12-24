@@ -248,7 +248,7 @@ export const scores = {
   27: {
     seconds: 9,
     speaks: true,
-    still: 2.6,
+    still: 3.4,
     room: 1.8,
     stage(kit) {
       const { parts, speech } = kit,
@@ -681,7 +681,7 @@ export const scores = {
   // to glitter. When she is back on the grass, the garden is what it was.
   37: {
     seconds: 12,
-    still: 6.6,
+    still: 8.6,
     room: 5,
     site: ({ ids }) => (ids.has('lagoon') && ids.has('arch') ? { x: 11.4, z: 0.6 } : null),
     hush: [[1.2, 1.8, 'wind'], [4.0, 1.8, 'wind'], [6.6, 1.6, 'wind']],
@@ -706,7 +706,7 @@ export const scores = {
           return { petals, t };
         }),
         // Above every bed a blossom of light opens for a moment.
-        beds = [[-2.92, 4.27, 1.15, ['#ff5fa0', '#ffd0e4']], [-1.33, 2.82, 1.05, ['#8f6bff', '#e0d0ff']], [0.83, 2.76, 1.15, ['#ffb52e', '#fff3b8']], [4.77, 3.95, 1.5, ['#ffc21f', '#fff6c8']], [2.8, 7.4, 0.45, ['#ff6fb0', '#ffe0ee']], [1.6, 10.1, 0.3, ['#ff8fc8', '#fff0f6']]].map(([x, z, y, colors], i) => {
+        beds = [[-2.92, 4.27, 1.15, ['#ff5fa0', '#ffd0e4']], [-1.33, 2.82, 1.05, ['#8f6bff', '#e0d0ff']], [0.83, 2.76, 1.15, ['#ffb52e', '#fff3b8']], [4.77, 3.95, 1.5, ['#ffc21f', '#fff6c8']], [2.8, 7.4, 0.45, ['#ff6fb0', '#ffe0ee']], [3.3, 10.2, 0.3, ['#ff8fc8', '#fff0f6']]].map(([x, z, y, colors], i) => {
           // When she comes closest to it.
           const near = curve(60, (f) => mix(1.6, 8.2, f)).reduce((a, b) => { const [p, , q] = way(a), [u, , v] = way(b); return Math.hypot(u - x, v - z) < Math.hypot(p - x, q - z) ? b : a; }),
             bloom = kit.flower(8, { r0: 0.1, long: 1.0, wide: 0.34, turn: i, colors: [colors, [colors[1], colors[0]]], curl: -0.3, order: 4 }),

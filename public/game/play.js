@@ -999,13 +999,13 @@ export function createGame(sendGift, picture = (name) => './faces/' + name + '.s
       fly = preview = false;
       target = null;
       jump.start = -10;
+      activities.perform('spell', vec(p.x, 0, p.z), t, { show, side: show.hand, long: pet.long });
+      engaged = area;
       const other = friend();
       if (other && !other.pet.egg && !other.rest && !other.p.floor && side(other.p.x) === area && !indoors(other.p, land)) {
         const seat = show.audience(other.p, other.pet.long > 0);
         if (seat) Object.assign(other, { gesture: null, goal: seat });
       }
-      activities.perform('spell', vec(p.x, 0, p.z), t, { show, side: show.hand, long: pet.long });
-      engaged = area;
     },
     stop: () => activities.current(t) === 'spell' && stand(),
     // For how long this show has been running, or -1.

@@ -65,16 +65,37 @@ const make = (name, attributes = {}, ...children) => {
 const at = (a, r) => [Math.cos(a) * r, -Math.sin(a) * r].map((v) => v.toFixed(1)).join(' ');
 // One blade of the fan, between two angles and two distances from its hinge.
 const blade = (a, b, r, R) => 'M' + at(a, r) + 'L' + at(a, R) + 'A' + R + ' ' + R + ' 0 0 0 ' + at(b, R) + 'L' + at(b, r) + 'A' + r + ' ' + r + ' 0 0 1 ' + at(a, r) + 'Z';
-// Two lines of about the same length.
-function halves(name) {
+// From where to where a blade between the angles a and b is, `high` above its
+// hinge.
+function room(a, b, high) {
+  const rim = Math.sqrt(176 ** 2 - high ** 2),
+    hub = Math.sqrt(Math.max(0, 66 ** 2 - high ** 2)),
+    from = Math.max(high / Math.tan(b), -rim),
+    to = Math.min(high / Math.tan(a), rim);
+  return a + b < Math.PI ? [Math.max(from, hub), to] : [from, a + b > Math.PI + 0.01 ? Math.min(to, -hub) : to];
+}
+// All ways to write a name in one to three lines.
+function lines(name) {
   const words = name.split(' ');
-  let best = [name, ''];
-  for (let i = 1; i < words.length; i++) {
-    const pair = [words.slice(0, i).join(' '), words.slice(i).join(' ')],
-      long = (q) => Math.max(...q.map((v) => v.length));
-    if (!best[1] || long(pair) < long(best)) best = pair;
+  return Array.from({ length: 2 ** (words.length - 1) }, (_, cut) => words.reduce((rows, word, i) => (i && !((cut >> (i - 1)) & 1) ? [...rows.slice(0, -1), rows.at(-1) + ' ' + word] : [...rows, word]), [])).filter((rows) => rows.length < 4);
+}
+// The one that can be written largest where a blade is this wide: the size, the
+// middle and the rows. Whatever letters a phone has, they stay inside.
+const em = 12.5;
+let pen = null;
+function fit(name, a, b, top) {
+  if (!pen) {
+    pen = document.createElement('canvas').getContext('2d');
+    pen.font = '700 ' + em + 'px ' + getComputedStyle($('ui')).fontFamily;
   }
-  return best;
+  return lines(name)
+    .map((rows) => {
+      const rooms = rows.map((_, i) => room(a, b, top - i * em * 1.06)),
+        [from, to] = [Math.max(...rooms.map((q) => q[0])) + 4, Math.min(...rooms.map((q) => q[1])) - 4],
+        size = em * Math.min(1, (to - from) / Math.max(...rows.map((row) => pen.measureText(row).width)));
+      return { rows, size, x: (from + to) / 2, rank: size - 0.7 * Math.abs(rows.length - 2) };
+    })
+    .sort((p, q) => q.rank - p.rank)[0];
 }
 const drawing = (d, x, y, k) => make('path', { d, class: 'sign', transform: 'translate(' + x.toFixed(1) + ' ' + y.toFixed(1) + ') scale(' + k + ') translate(-12 -12)' });
 
@@ -98,12 +119,14 @@ export function createFan({ choose, closed }) {
     // The first one is on the right, where reading begins.
     shown.forEach(({ stage, name, d }, i) => {
       const mid = Math.PI / 2 + (i - (shown.length - 1) / 2) * wide,
+        [a, b] = [Math.max(mid - wide / 2, 0.02), Math.min(mid + wide / 2, Math.PI - 0.02)],
         // The lowest blades lie nearly flat: their names keep off the edge.
-        [x, y] = [Math.cos(mid) * 124, -Math.sin(mid) * 124 - (Math.sin(mid) < 0.5 ? 8 : 0)],
-        lines = halves(name),
-        label = make('text', { x: x.toFixed(1), y: (y + 21).toFixed(1), class: lines.some((v) => v.length > 11) ? 'long' : '' });
-      lines.forEach((words, k) => words && label.append(make('tspan', { x: x.toFixed(1), dy: k ? '1.05em' : 0 }, words)));
-      svg.append(make('g', { class: 'blade', role: 'menuitem', tabindex: -1, 'aria-label': name, 'data-stage': stage }, make('path', { d: blade(mid - wide / 2 + 0.014, mid + wide / 2 - 0.014, 66, 176), class: 'pane' }), drawing(d, x, y - 8, 1.42), label));
+        low = Math.sin(mid) < 0.5,
+        [x, high] = [Math.cos(mid) * (low ? 124 : 139), Math.sin(mid) * (low ? 124 : 139) + (low ? 14 : 0)],
+        { rows, size, x: middle } = fit(name, a, b, high - 30),
+        label = make('text', { y: (30 - high).toFixed(1), 'font-size': size.toFixed(2) });
+      rows.forEach((row, k) => label.append(make('tspan', { x: middle.toFixed(1), dy: k ? '1.06em' : 0 }, row)));
+      svg.append(make('g', { class: 'blade', role: 'menuitem', tabindex: -1, 'aria-label': name, 'data-stage': stage }, make('path', { d: blade(mid - wide / 2 + 0.014, mid + wide / 2 - 0.014, 66, 176), class: 'pane' }), drawing(d, x, -high, 1.42), label));
     });
     // The hinge closes the fan, and turns it over when there is a second one.
     const hinge = (from, to, name, act, icon, x) => make('g', { class: 'hinge', role: 'menuitem', tabindex: -1, 'aria-label': name, 'data-act': act }, make('path', { d: blade(from, to, 0.1, 58), class: 'pane' }), drawing(icon, x, -25, 1.1));
@@ -154,6 +177,7 @@ export function createFan({ choose, closed }) {
       root.dataset.theme = theme;
       root.hidden = false;
       $('ui').classList.add('fanned');
+      $('wand').setAttribute('aria-expanded', 'true');
       draw();
     },
     close() {
@@ -161,6 +185,7 @@ export function createFan({ choose, closed }) {
       root.hidden = true;
       root.replaceChildren();
       $('ui').classList.remove('fanned');
+      $('wand').setAttribute('aria-expanded', 'false');
       if (before?.isConnected && before !== document.body) before.focus({ preventScroll: true });
       closed?.();
     },
