@@ -119,6 +119,32 @@ test('the game page asks for exactly the modules that the game imports, all at o
   const main = readFileSync('public/game/main.js', 'utf8');
   assert.deepEqual([...main.matchAll(/^import[^;]*?from '([^']+)'/gms)].map(([, from]) => from), ['./progress.js', './daylight.js']);
 });
+test('a part that comes on demand is fetched with all of its files before it is imported', () => {
+  // A browser may never repeat an import that has failed, so a lost connection
+  // has to be noticed before it.
+  const at = (file, from) => new URL(file, 'file:///' + from).pathname.slice(1),
+    text = (path) => readFileSync(path, 'utf8'),
+    needs = (path, found = new Set()) => {
+      if (found.has(path)) return found;
+      found.add(path);
+      if (!path.endsWith('/three.js')) for (const [, file] of text(path).matchAll(/^import[^;]*?from '([^']+)'/gms)) needs(at(file, path), found);
+      return found;
+    },
+    game = needs('public/game/play.js'),
+    parts = [];
+  for (const name of readdirSync('public/game').filter((name) => name.endsWith('.js') && name !== 'three.js' && name !== 'main.js')) {
+    const path = 'public/game/' + name,
+      calls = [...text(path).matchAll(/bring\(\[([^\]]*)\], \(\) => import\('([^']+)'\)\)/g)];
+    assert.equal(calls.length, text(path).split(/\bimport\(/).length - 1, path + ' imports nothing without fetching it first');
+    for (const [, files, entry] of calls) {
+      const named = [...files.matchAll(/'([^']+\.js)'/g)].map(([, file]) => at(file, path)),
+        there = needs(path);
+      assert.deepEqual(named.sort(), [...needs(at(entry, path))].filter((file) => !game.has(file) && !there.has(file)).sort(), entry);
+      parts.push(entry);
+    }
+  }
+  assert.deepEqual(parts, ['./bubbles.js', './spells-dragon.js', './spells-phoenix.js', './spells-cat.js', './spells-rabbit.js', './spells.js']);
+});
 test('a painted shape is a light note until it is baked', () => {
   const root = group(),
     arm = group(root, 1, 0, 0, true);

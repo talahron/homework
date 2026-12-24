@@ -1,6 +1,7 @@
 import { abilityName } from '../abilities.js';
 import { createFan, sign } from './fan.js';
 import { ease, mix, primeLight, workshop } from './lightwork.js';
+import { bring } from './parts.js';
 import { back, front as porch, left, width } from './places.js';
 import { walkX } from './route.js';
 import { clamp, pi, tau } from './shape.js';
@@ -31,10 +32,10 @@ import { singer } from './voices.js';
 //     view   what the camera looks at: { x, y, z, wide, high, tilt, yaw }
 // Nothing of it is saved, rewarded or sent to the server.
 const books = {
-  dragon: () => import('./spells-dragon.js'),
-  phoenix: () => import('./spells-phoenix.js'),
-  cat: () => import('./spells-cat.js'),
-  rabbit: () => import('./spells-rabbit.js'),
+  dragon: () => bring(['spells-dragon.js'], () => import('./spells-dragon.js')),
+  phoenix: () => bring(['spells-phoenix.js'], () => import('./spells-phoenix.js')),
+  cat: () => bring(['spells-cat.js'], () => import('./spells-cat.js')),
+  rabbit: () => bring(['spells-rabbit.js'], () => import('./spells-rabbit.js')),
 };
 
 // The nearest place with `r` of free ground around it: on the island, not in the

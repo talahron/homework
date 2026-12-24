@@ -206,6 +206,8 @@ async function rules() {
   const stages = { advanced: { math: 24, reading: 22, english: 20 }, beginner: all(20) },
     { home, girl, grown, end } = await family(stages),
     [page, sister] = await Promise.all([girl('advanced'), girl('beginner')]);
+  // The wand follows with the next picture, however long that takes.
+  const shines = () => frames(page, 2).then(() => page.evaluate(() => document.getElementById('wand').classList.contains('new')));
   assert.deepEqual([await page.wand(), await sister.wand()], [false, false]);
   await page.keyboard.press('KeyC');
   await frames(page, 6);
@@ -225,7 +227,7 @@ async function rules() {
   assert.equal(await page.getAttribute('#wand', 'aria-expanded'), 'true');
   assert.deepEqual(await page.blades(), [[21, 'קול הדרקונית']]);
   assert.equal(await page.$('#fan [data-act=more]'), null, 'one page is enough');
-  assert.doesNotMatch((await page.getAttribute('#wand', 'class')) ?? '', /new/);
+  assert.equal(await shines(), false);
   // A blade that says something else teaches her nothing.
   await page.$eval('#fan .blade', (g) => (g.dataset.stage = '39'));
   await page.click('#fan .blade');
@@ -243,7 +245,6 @@ async function rules() {
   await page.keyboard.press('Escape');
   // The next one is for the dragon again. She is told whose it is, and the wand
   // shines in the right hands.
-  const shines = () => frames(page, 2).then(() => page.evaluate(() => document.getElementById('wand').classList.contains('new')));
   await grown(() => home.award('advanced', { english: 1, reading: 1 }));
   await page.refresh();
   await page.told('קסם חדש לדרקונית! נגעי בתמונה שלה');
@@ -630,11 +631,15 @@ async function offline() {
   const { girl, end } = await family({ beginner: all(30) }),
     page = await girl('beginner'),
     sorry = 'אין חיבור כרגע. אפשר לנסות שוב';
-  await mishap(page, '**/game/spells.js', (route) => route.abort());
-  await page.click('#wand');
-  await page.told(sorry);
-  assert.deepEqual([await page.$('#fan'), await page.wand()], [null, true]);
-  // The next tap asks for it again, without loading the page.
+  for (const file of ['spells.js', 'lightwork.js']) {
+    await mishap(page, '**/game/' + file, (route) => route.abort());
+    await page.click('#wand');
+    await page.told(sorry);
+    assert.deepEqual([await page.$('#fan'), await page.wand()], [null, true]);
+    await page.waitForFunction(() => !document.getElementById('toast').textContent);
+  }
+  // The next tap asks for it again, without loading the page, also in a browser
+  // that never repeats an import that has failed.
   await page.open();
   await page.choose(23);
   await page.until('activity', 'spell');

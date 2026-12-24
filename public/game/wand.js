@@ -1,4 +1,5 @@
 import { $ } from './controls.js';
+import { bring } from './parts.js';
 import { abilityStages, SHARED_STAGE_CAP } from '../progression.js';
 
 // The shared stage at which she last looked into the fan of a companion, on
@@ -34,7 +35,7 @@ export function enchanter(stage) {
   // What the companion in the lead can do. Everybody is grown by then.
   const learned = () => (stage.pet && !stage.pet.egg ? abilityStages(shared, stage.lead) : []);
   function call() {
-    const now = (coming ??= import('./spells.js').then(
+    const now = (coming ??= bring(['spells.js', 'fan.js', 'fan.css', 'lightwork.js', 'voices.js', '../abilities.js'], () => import('./spells.js')).then(
       ({ createSpells }) => coming === now && (book = createSpells(stage, learned)),
       () => coming === now && (coming = null),
     ));

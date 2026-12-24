@@ -34,6 +34,10 @@ const js = await build({
       change('voices', /(?<=^export const files = ).*(?=;$)/m, (list) =>
         list.replace(/'([\w-]+)\.(\w+)'/g, (_, name, kind) => "'data:audio/" + ({ m4a: 'mp4', mp3: 'mpeg' }[kind] ?? kind) + ';base64,' + readFileSync(new URL('../../public/game/' + name + '.' + kind, root), 'base64') + "'"));
     },
+  }, {
+    // Every part is in the one file already.
+    name: 'nothing to fetch',
+    setup: ({ onLoad }) => onLoad({ filter: /game\/parts\.js$/ }, () => ({ contents: 'export const bring = (files, load) => load();' })),
   }],
 });
 const html = read('../../public/game/index.html')
