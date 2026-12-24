@@ -445,6 +445,7 @@ export function createGame(sendGift, picture = (name) => './faces/' + name + '.s
     if (land.house && inHome(at.x - land.x, at.z)) at.z = front + 0.9;
     Object.assign(slip, { x: q.x - at.x, z: q.z - at.z });
     Object.assign(p, { x: at.x, z: at.z, floor: 0 });
+    altitude = Math.max(0, altitude - level(p, land, false, false));
   }
   function goFloor(floor) {
     stand();
@@ -975,8 +976,9 @@ export function createGame(sendGift, picture = (name) => './faces/' + name + '.s
     get land() {
       return land;
     },
-    get altitude() {
-      return altitude;
+    // How high above the grass she is: in the air, or on a deck of the garden.
+    get height() {
+      return altitude + level(p, land, false, false);
     },
     get outfit() {
       return crew[lead].dressed;
@@ -1267,11 +1269,12 @@ export function createGame(sendGift, picture = (name) => './faces/' + name + '.s
       land.house.fade(behind);
     }
     elevation = mix(elevation, inside ? p.floor * step : 0, 1 - Math.exp(-dt * 8));
-    const y = level(p, land, inside, crossingNow) + elevation;
+    let y = level(p, land, inside, crossingNow) + elevation;
     pose = activities.pose(t);
     const active = activities.current(t);
-    // In a show she is as high as the show says, and looks where it leads her.
-    if (pose.altitude !== undefined) altitude = pose.altitude;
+    // In a show she is as high above the grass as the show says, wherever she
+    // was when it began, and looks where it leads her.
+    if (pose.altitude !== undefined) [altitude, y] = [pose.altitude, 0];
     for (const k in slip) slip[k] *= Math.exp(-dt * 6.2);
     // The newer friend is on the left of a pair, and turns to the other one.
     if (pose.heading === undefined) angle -= tau * Math.round(angle / tau);

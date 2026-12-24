@@ -252,10 +252,30 @@ async function rules() {
   await page.open();
   assert.deepEqual([await page.blades(), await shines()], [[[21, 'קול הדרקונית'], [23, 'מכחול הזנב']], false]);
   // Whoever comes back later has everything that was earned, and no news.
-  await page.reload();
-  await page.waitForSelector('canvas[data-area=advanced][data-hour]');
-  await page.waitForFunction(() => !document.getElementById('wand').hidden);
+  const back = async () => {
+    await page.reload();
+    await page.waitForSelector('canvas[data-area=advanced][data-hour]');
+    await page.waitForFunction(() => !document.getElementById('wand').hidden);
+  };
+  await back();
   assert.equal(await shines(), false);
+  // Most of it is earned while the game is closed. The wand tells her when she
+  // comes, and again until she has looked.
+  await grown(() => home.award('advanced', { english: 1, reading: 1 }));
+  for (let i = 0; i < 2; i++) {
+    await back();
+    await page.told('קסם חדש לפניקסית! נגעי בתמונה שלה');
+    assert.equal(await shines(), false, 'the dragon has nothing new');
+  }
+  await page.lead('phoenix');
+  await page.waitForFunction(() => document.getElementById('wand').classList.contains('new'));
+  await page.open();
+  assert.deepEqual(await page.blades(), learned('advanced', 1, 24));
+  await page.keyboard.press('Escape');
+  await back();
+  await page.lead('phoenix');
+  assert.equal(await shines(), false, 'she has seen it');
+  await page.lead('dragon');
   // Much at once is there at once, up to 40 and not beyond.
   await grown(() => home.award('advanced', { math: 20, english: 24, reading: 25 }));
   await page.refresh();

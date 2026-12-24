@@ -81,9 +81,11 @@ export function compose(score, stage, sing) {
     start = { x: from.x, z: from.z },
     [fx, fz] = (!still && score.from) || [0, 0],
     away = Math.hypot(home.x + fx - start.x, home.z + fz - start.z),
+    // She may have been in the air or on a deck when she was asked.
+    high = stage.height,
     // She flies there first, and that is already a part of it. With reduced
     // motion she walks, and only if there is no room where she is.
-    way = away > 0.4 ? clamp(away / (still ? 4.6 : 7.5), 0.7, 2.6) : 0,
+    way = away > 0.4 || high > 0.1 ? clamp(Math.hypot(away, high) / (still ? 4.6 : 7.5), 0.7, 2.6) : 0,
     // Her voice, with or without a sound, tells how long she performs.
     voice = score.voice ? sing.voice(pet.kind) : null,
     seconds = voice ? score.before + voice.seconds + score.after : still ? 3.4 : score.seconds,
@@ -124,8 +126,18 @@ export function compose(score, stage, sing) {
     const k = ease(held / way),
       first = at(0),
       dx = home.x + first.x - start.x,
-      dz = home.z + first.z - start.z;
-    return { x: mix(start.x - home.x, first.x, k), y: still ? 0 : Math.sin(k * pi) * Math.min(1.9, away * 0.3) + first.y * k, z: mix(start.z - home.z, first.z, k), fly: !still && away > 2, walk: 1, heading: held < way * 0.86 ? toward(dx, dz) : front, free: held < way * 0.86 };
+      dz = home.z + first.z - start.z,
+      down = high * (1 - k),
+      ahead = away > 0.4 && held < way * 0.86;
+    return {
+      x: mix(start.x - home.x, first.x, k),
+      y: down + (still ? 0 : Math.sin(k * pi) * Math.min(1.9, away * 0.3) + first.y * k),
+      z: mix(start.z - home.z, first.z, k),
+      fly: down > 0.4 || (!still && away > 2),
+      walk: 1,
+      heading: ahead ? toward(dx, dz) : front,
+      free: ahead,
+    };
   }
   // The same angle, by the shortest way from the one before.
   function near(goal) {

@@ -66,7 +66,7 @@ function inventoryOf(scene) {
 
 // Lets her show it once, the way play.js does. `from` is where she stands on her
 // island, `until` the moment when somebody calls her away.
-function show({ girl, lead, row }, { still = false, from = [0.5, 3.4], until = Infinity, each } = {}) {
+function show({ girl, lead, row }, { still = false, from = [0.5, 3.4], height = 0, until = Infinity, each } = {}) {
   const house = theatre(girl, lead),
     { scene, land, pet } = house,
     p = { x: land.x + from[0], z: from[1], floor: 0 },
@@ -79,7 +79,7 @@ function show({ girl, lead, row }, { still = false, from = [0.5, 3.4], until = I
   pet.root.position.set(p.x, 0, p.z);
   pet.root.rotation.set(0, 0.08, 0);
   pet.root.scale.x = 1;
-  const stage = { scene, camera: new T.OrthographicCamera(), land, pet, player: girl, still, here: () => p, altitude: 0, outfit: null, say() {}, note: () => {} },
+  const stage = { scene, camera: new T.OrthographicCamera(), land, pet, player: girl, still, here: () => p, height, outfit: null, say() {}, note: () => {} },
     engine = activities(scene, pet, still, { space: girl === 'beginner', finish: (was) => ended.push(was.about.show.goal) }),
     piece = compose(row, stage, sing),
     start = house.clock;
@@ -323,6 +323,29 @@ test('wherever she stands when she is asked, she finds room for it', () => {
   }
 });
 
+test('asked in the air or on a deck of the garden, she comes down to begin and never drops', () => {
+  for (const q of forty)
+    for (const [height, still] of [[1.986, false], [0.36, false], [1.986, true]]) {
+      const name = q.name + ' from ' + height + (still ? ' without motion' : '');
+      let lowest = height;
+      const run = show(q, {
+        height,
+        still,
+        until: 4.5,
+        each({ held, x, y, z, heading }, last) {
+          if (!last) return assert(Math.abs(y - height) < 0.12, name + ' begins at ' + y);
+          assert(Math.hypot(x - last.x, y - last.y, z - last.z) / (held - last.held) < 18, name + ' at ' + held.toFixed(2));
+          assert(Math.abs(heading - last.heading) < Math.PI + 0.01, name + ' turns the short way round');
+          if (still) assert(y <= last.y + 1e-9, name + ' only comes down');
+          lowest = Math.min(lowest, y);
+        },
+      });
+      // Only the leap out of a show that begins in the air may be high again.
+      if (still) assert(lowest < 0.001, name + ' stands in the picture');
+      clean(run, name);
+    }
+});
+
 test('with reduced motion every ability is one quiet picture, and she stays on the ground', () => {
   for (const q of forty) {
     const seen = new Set();
@@ -440,7 +463,7 @@ test('a sound file is fetched on demand, once, moves the mouth and sets the leng
     assert(level(0.4) > 0.8 && level(1.2) > 0.8 && level(0.8) < 0.35 && level(0.02) < 0.35, 'her mouth follows how loud it is');
     // The performance waits for the end of the file.
     const { scene, land, pet } = theatre('advanced', 0),
-      stage = { scene, land, pet, still: false, here: () => ({ x: 0.5, z: 3.4 }) };
+      stage = { scene, land, pet, still: false, here: () => ({ x: 0.5, z: 3.4 }), height: 0 };
     assert(Math.abs(compose(dragon[21], stage, sing).seconds - (dragon[21].before + 1.6 + dragon[21].after)) < 1e-9);
     // It is heard through the volume of the game, and a second one ends the first.
     assert.equal(sing.sing('dragon'), true);
@@ -469,7 +492,10 @@ test('the whole chapter saves nothing, sends nothing and arrives only when it is
   const own = ['wand', 'spells', 'spells-dragon', 'spells-phoenix', 'spells-cat', 'spells-rabbit', 'lightwork', 'voices', 'fan'];
   for (const name of own) {
     const text = readFileSync('public/game/' + name + '.js', 'utf8').replace(/^\s*\/\/.*$/gm, '');
-    for (const word of ['localStorage', 'sessionStorage', 'indexedDB', 'XMLHttpRequest', 'sendBeacon', 'WebSocket', '/api/', 'getUserMedia', 'MediaRecorder', 'speechSynthesis', 'setInterval', 'Math.random'])
+    // Only the wand remembers on this device how far she has looked, so that it
+    // can shine for what is new. Nothing else reads it.
+    assert.deepEqual(text.match(/localStorage\.\w+/g), name === 'wand' ? ['localStorage.getItem', 'localStorage.setItem'] : null, name + '.js');
+    for (const word of ['sessionStorage', 'indexedDB', 'XMLHttpRequest', 'sendBeacon', 'WebSocket', '/api/', 'getUserMedia', 'MediaRecorder', 'speechSynthesis', 'setInterval', 'Math.random'])
       assert(!text.includes(word), name + '.js has no ' + word);
     assert.equal(/\bfetch\(/.test(text), name === 'voices', name + '.js');
     // Only the wand itself is there from the beginning.
