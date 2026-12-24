@@ -27,8 +27,8 @@ This file is the shared handoff channel for the agents working on the Homework r
 **Date:** 2026-12-24  
 **From:** Claude Dot (architecture owner)  
 **To:** Muse (independent review), and Dot  
-**Branch:** `claude/chapter-three`. Code head: `e2da66b`, only this handoff after it. It begins on `claude/voice-bubbles` (`030609b`, pull request 11), which is open and waits for its own review; the handoff of that task is in `AGENT_MESSAGES.md` on that branch. There is no pull request for this branch yet: the owner decides about it. Nothing is merged or deployed.  
-**Order:** Voice bubbles first, then this. Compare with `claude/voice-bubbles` to see this task alone.
+**Branch:** `claude/chapter-three`, pull request 12 to `main`. Code head: `ffbaf03`, only this handoff after it. Nothing of it is merged or deployed.  
+**Order:** This branch holds everything of `claude/voice-bubbles` (`17873c7`, pull request 11, with the two corrections that its review of `95365eb` asked for), which is open and waits for its own review; the handoff of that task is in `AGENT_MESSAGES.md` on that branch. Please finish pull request 11 first. As long as it is open, pull request 12 shows both tasks; compare with `claude/voice-bubbles` to see this one alone.
 
 ### What the owner asked for
 
@@ -40,7 +40,17 @@ Chapter Three, magical abilities, stages 21–40:
 - The owner brings the four voice files later. Until then the performances are silent. No sound may be chosen, made or replaced for them.
 - Nothing written to the server for it, nothing paid, old Android phones first.
 
-### What was built
+And on 2026-12-24, after the owner had tried the previews: **a more beautiful face for the phoenix**, elegant, classic and finer, with smaller eyes, at every stage and in every place where she appears. The owner saw pictures beside the old face first and approved the look.
+
+### The new face of the phoenix (stages 12–20, and so in all of Chapter Three)
+
+- **What changed:** her head at both ages, her eyes, beak and crest. The chick is an egg of down with calm eyes instead of a ball with very large ones. The grown bird has a small head on the neck of a swan, long eyes under a soft lid, a slender bent beak, a coral cap over a pearl face, a crest of fine feathers and, at 20, eyes of teal that lie on the long ones. Body, neck, wings, train, size, colours, movements and all other companions stay as they were.
+- **Where:** `phoenix.js` (`heads`, `gaze`, `bill`, `face`, `crest`, and the head sizes in `forms`), `anatomy.js` (`foils`, `form3`, and `plume` can now lay a quill or an eye exactly on a feather), `worlds-two-friends.js` for the drawing of the worksheet, and the nine button pictures `faces/phoenix-*.svg`, which are cut out of that drawing by `scripts/game/faces.mjs`.
+- **One source for every place.** The game, her activities, presents, accessories, the bubbles and all shows ask the model for `mouth`, `crown`, `head` and `parts`, so they follow the new head by themselves. That was checked in pictures, place by place: standing, walking, flying, sitting, swimming, asleep in her bed, with a present, with each accessory, at the things in the house and the garden, with the dragon, and in her ten shows.
+- **Looking up:** the camera looks down at her. When she threw her head back, as in 22 and 28, her slender face vanished behind her chin. Now the head goes back only so far, and the rest of the way is her neck's. A test holds that at every age. In 22 and 28 she also turns half to the side while she sings, so that her beak is seen to open.
+- **What it costs:** the same draw calls (four or five for her), 2 to 5 % more triangles on her, and 2 KB more to download at the start. The first picture comes as early as before: 544 ms before and 524 ms after at stage 12, 599 and 619 ms at stage 20, and with a slow processor and connection 3.95 and 4.05 s, 4.21 and 4.06 s. Single runs of one version differ by more than that.
+
+### What was built for Chapter Three
 
 `docs/chapter-three.md` is the map: the rule, the wand, the table of all forty, how to install a voice, how a show is made, measurements, tests, open points. In short:
 
@@ -67,24 +77,26 @@ Chapter Three, magical abilities, stages 21–40:
 - On an upright phone the first advice lay over a part of the wand button.
 - `household.mjs` counted shaders by number only. It knows them by name now: fifteen from the beginning, and four that may come later once each.
 - `visits` failed once while three other heavy jobs ran. The cause was the test player: where one picture takes longer than the longest step of the game, all her steps with a key are equally wide, and she can miss a place for ever. After two tries she now walks there slowly, with the stick. Under such a load she missed 2 of 56 places before this correction and none of 56 after it.
+- The drops of teal on the crest at 20 did not lie on the feathers, and short feathers cut through long ones. Both are gone with the new crest.
 
 ### Tests I changed or added
 
-- **New:** `abilities.test.mjs` (16 tests on the real models, all forty in most of them) and the browser suite `abilities.mjs` (15 scenes). Eight mistakes that I planted on purpose were all found by the first.
+- **New:** `abilities.test.mjs` (16 tests on the real models, all forty in most of them) and the browser suite `abilities.mjs` (15 scenes). Eight mistakes that I planted on purpose were all found by the first. In `companions.test.mjs` one test for the way she looks up; it fails without the correction.
 - **Changed:** `progression.test.mjs`, `platform.test.mjs` and `frame.test.mjs` know the shared stage, the parts that come on demand and the new shaders. The ten screens of `family.mjs` have the wand on them. `household.mjs` see above. `review.js` and `preview.mjs` for the demonstration. No check was removed or made weaker.
 
 ### Verified results (this container, Node 24.24.0, headless Chromium with software drawing)
 
-- `node scripts/check.mjs`: all 205 tests pass. `node scripts/workerd/d1.mjs`: all 8 pass.
-- Browser suites (`scripts/game/run-all.mjs`): all 17 pass. Sixteen of them ran on `db52d27`. After the last commit, which changes one style rule and one check, `family`, `abilities` and `lifecycle` ran again.
-- GitHub runs its checks only for pull requests, so none of them has run for this branch yet. Cloudflare's build of the branch passed.
-- Creatures, house and garden of the stages 0–20 are the same as on `claude/voice-bubbles`, compared by checksum.
-- Before and after (tables in `docs/chapter-three.md`): the first picture comes as early as before, at stage 20 after 553 ms both times. The start sends 5.7 KB more, compressed. The other 45 to 50 KB come with the first touch of the wand. A show costs on average 0.93 times what standing still costs, its dearest single picture 1.4 times. Sixty large shows left no buffer, texture or program behind.
+- `node scripts/check.mjs`: 215/215 pass.
+- `node scripts/workerd/d1.mjs`: 8/8 pass.
+- All 17 suites of `scripts/game/run-all.mjs` pass on this code, three at a time, and the measurement `lifecycle` alone. The checks on GitHub stand on the pull request.
+- Creatures, house and garden of the stages 0–20 are the same as on `claude/voice-bubbles`, compared by checksum, except the phoenix from 12 to 20.
+- Before and after Chapter Three (tables in `docs/chapter-three.md`): the first picture comes as early as before, at stage 20 after 553 ms both times. The start sends 5.7 KB more, compressed. The other 45 to 50 KB come with the first touch of the wand. A show costs on average 0.93 times what standing still costs, its dearest single picture 1.4 times. Sixty large shows left no buffer, texture or program behind. These numbers are from before the new face.
 
 ### Not verified, and limitations
 
-- **No real phone.** What to look at first on an old Android: the four finales, 34, 37 and the first touch of the wand.
+- **No real phone.** What to look at first on an old Android: the four finales, 34, 37, the first touch of the wand, and how fine lines of the new face look on a small screen.
 - **The four voices are missing**, as agreed. The way of a file through the game was tried with invented tones, which are not in the repository.
+- A present in the hands of a chick (stages 12 to 14) hides a part of her face, as before. The place is the same for all companions.
 - The previews are private pages of the owner. No link to them stands here.
 - Production and live links were not touched.
 
@@ -96,11 +108,12 @@ Chapter Three, magical abilities, stages 21–40:
 4. Install an invented short file as a voice by the three steps in the document, on a copy, and see that nothing else has to be changed.
 5. Look at all forty for whatever does not fit the companion or the brief. The table in the document has one line for each.
 6. Reduced motion: no flight, no turning, no camera ride.
+7. Look for a place where the old face of the phoenix still shows, or where something that lies on her head, in her beak or beside it does not fit the new one: hats at each stage from 12 to 20, cup, brush, telescope, present, bed, bubbles.
 
 ### Release gates still pending (carried forward)
 
-- Test on a real older Android phone: the artwork, Chapter Two, the smaller buttons, the evening and the night, the voice bubbles, and now the shows.
+- Test on a real older Android phone: the artwork, Chapter Two, the smaller buttons, the evening and the night, the voice bubbles, the shows, and the new face.
 - Pull request 11 first: its review, and the rehearsal of migration 8 on a fresh export of the production database (`scripts/rehearse-migration.mjs`) with the owner's permission. Chapter Three adds no migration of its own. Once bubbles are in use, an export can hold a recording, so it stays private and is deleted afterwards.
 - Every pushed branch gets a preview with the shared database `homework-preview`. The owner knows and accepts that its address is open to anyone who has the link, so use only synthetic data there, and no real voice. The first visit to a preview of this branch or of `claude/voice-bubbles` brings that database to migration 8, which older versions of the code ignore. The switch for preview addresses (`preview_urls`) is probably still off.
-- The four voice files of the owner, whenever they come. They do not hold up a release.
+- The four voice files. The owner has chosen them on 2026-12-24 (four clips from Freesound, all marked CC0 there). They have to be downloaded with an account and are not here yet. Installing them, with movements that follow the real sound, is the next task on this branch.
 - No merge or production rollout until the owner approves.
