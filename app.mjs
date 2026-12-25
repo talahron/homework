@@ -4,9 +4,12 @@ import {DEFAULT_ENGLISH_WORDS, MAX_ENGLISH_WORDS} from './vocabulary.mjs';
 import {dailyEnglish, savedEnglishSet, refreshedEnglish, recordEnglish} from './english-progress.mjs';
 import {readingFor, publicReading, MAX_READING_ANSWER, READING_LEVELS, defaultReadingLevel} from './reading.mjs';
 import {SUBJECTS, MAX_WORLD_LEVEL, prunePast, allProgress, studentProgress, awardManualProgress, approvedFor, submittedFor, submissionApprovals, decodeSubmission, eligibleSubjects, finishReview, pendingReviews, practicedWords, mathAnswered, completeSubmission} from './world.mjs';
-import {gameWorld} from './game-world.mjs';
+import {gameTables, gameWorld} from './game-world.mjs';
 import {extendVisit, grantBonus, timeLeft, timeRows} from './game-time.mjs';
 import {updateGift} from './game-gifts.mjs';
+import {forgetVoice, readVoice, releaseVoice, sendVoice, voiceSigns} from './game-voice.mjs';
+import {asVoice} from './voice-sound.mjs';
+import {heaviest} from './public/game/voice-rules.js';
 import {migrate, runBatch, changes, tables} from './schema.mjs';
 export { exercises };
 
@@ -22,10 +25,9 @@ export const israelDay = (date = new Date()) => dateFormat.format(date);
 const followingDay = day => new Date(Date.parse(day+'T00:00:00Z')+86400000).toISOString().slice(0,10);
 const isStudent = id => Object.hasOwn(tracks, id);
 const isAnswer = n => Number.isSafeInteger(n) && Math.abs(n) <= 100000;
-const asJSON = (value, status = 200) => Response.json(value, {
-  status, headers: { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex', 'Referrer-Policy': 'no-referrer',
-    'X-Content-Type-Options': 'nosniff' },
-});
+const personal = { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex', 'Referrer-Policy': 'no-referrer',
+  'X-Content-Type-Options': 'nosniff' };
+const asJSON = (value, status = 200) => Response.json(value, { status, headers: personal });
 // Client-generated idempotency key for a parent command (UUID or hex).
 const isCommand = id => typeof id === 'string' && /^[A-Za-z0-9-]{16,64}$/.test(id);
 const commandFor = body => isCommand(body?.commandId) ? body.commandId : crypto.randomUUID();
@@ -103,21 +105,59 @@ async function activeFor(db, student, day) {
   return {active:safeRow(student,day,row,list,english,reading),list,reading,row,plan};
 }
 
-async function payload(request) {
+// What was sent, if it is no more than so many bytes.
+async function content(request, most) {
   const reader = request.body?.getReader();
   if (!reader) return null;
-  let n = 0, text = '';
-  const decoder = new TextDecoder();
+  const parts = [];
+  let n = 0;
   try {
     while (true) {
       const {done, value} = await reader.read();
       if (done) break;
       n += value.byteLength;
-      if (n > 4096) { await reader.cancel(); return null; }
-      text += decoder.decode(value,{stream:true});
+      if (n > most) { await reader.cancel(); return null; }
+      parts.push(value);
     }
-    return JSON.parse(text + decoder.decode());
   } catch { return null; }
+  const bytes = new Uint8Array(n);
+  for (const part of parts.reverse()) bytes.set(part,n -= part.byteLength);
+  return bytes;
+}
+async function payload(request) {
+  const bytes = await content(request,4096);
+  try { return bytes && JSON.parse(new TextDecoder().decode(bytes)); }
+  catch { return null; }
+}
+// Voice bubbles: POST sends one, GET listens to one, DELETE lets it go once it
+// was heard to the end, or with `unplayable` when her device finds no sound in
+// it and she does not want to keep it.
+// Whose sister this is follows from the link alone. All of it belongs to a
+// visit, except letting go, which gives her nothing.
+async function voice(request, db, student, now) {
+  const {method} = request, {searchParams} = new URL(request.url), bubble = searchParams.get('id'), print = searchParams.get('unplayable');
+  if (!['GET','POST','DELETE'].includes(method)) return asJSON({error:'method'},405);
+  if (!isCommand(bubble)) return asJSON({error:'invalid'},400);
+  if (method === 'DELETE') {
+    if (print !== null && !/^[0-9a-f]{64}$/.test(print)) return asJSON({error:'invalid'},400);
+    if (!(await gameTables(db)).voice) return asJSON({ok:true});
+    if (print === null) await forgetVoice(db,student,bubble);
+    else if (!await releaseVoice(db,student,bubble,print)) return asJSON({error:'kept'},409);
+    return asJSON({ok:true});
+  }
+  const world=await gameWorld(db,student,now);
+  if (!world.time.running) return asJSON({error:'asleep',time:world.time},403);
+  if (!world.voice) return asJSON({error:'locked'},403);
+  if (method === 'GET') {
+    const sound=await readVoice(db,student,bubble);
+    return sound ? new Response(sound,{headers:{...personal,'Content-Type':'audio/webm'}}) : asJSON({error:'gone',voice:world.voice},404);
+  }
+  const sound=await content(request,heaviest);
+  if (!sound) return asJSON({error:'large'},413);
+  const clean=asVoice(request.headers.get('Content-Type'),sound);
+  if (!clean) return asJSON({error:'invalid'},400);
+  const sent=await sendVoice(db,student,bubble,clean,israelDay(now));
+  return asJSON({...(sent ? {} : {error:'waiting'}),voice:await voiceSigns(db,student)},sent ? 200 : 409);
 }
 
 export async function handleApi(request, db, now = new Date(), keys = access) {
@@ -126,10 +166,11 @@ export async function handleApi(request, db, now = new Date(), keys = access) {
   const id = await identify(request, keys);
   if (!id) return asJSON({error:'צריך לפתוח את הקישור האישי שקיבלתם.'}, 401);
   // Game requests bypass worksheet initialization and pruning. A child can
-  // write two things here: that her earned time begins, and, while it runs,
-  // explicit gift actions in the separate cosmetics table.
-  if (pathname === '/api/game/enter' || pathname === '/api/game/gift') {
+  // write three things here: that her earned time begins, and, while it runs,
+  // explicit gift actions in the separate cosmetics table and a voice bubble.
+  if (['/api/game/enter','/api/game/gift','/api/game/voice'].includes(pathname)) {
     if (!isStudent(id)) return asJSON({error:'link'},403);
+    if (pathname === '/api/game/voice') return voice(request,db,id,now);
     if (method !== 'POST') return asJSON({error:'method'},405);
     if (pathname === '/api/game/enter') return asJSON(await gameWorld(db,id,now,true));
     const body=await payload(request);

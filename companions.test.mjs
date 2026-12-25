@@ -23,7 +23,7 @@ const finite = (root, note) => {
   root.updateMatrixWorld(true);
   root.traverse((o) => assert(o.matrixWorld.elements.every(Number.isFinite), note));
 };
-const island = (child, progress) => buildIsland(new T.Scene(), child, progress);
+const island = (child, progress) => buildIsland(new T.Scene(), child, progress, { voice: true });
 
 test('a second friend arrives with math 11 and is another animal at each of ten stages', () => {
   for (const child of girls) {
@@ -420,7 +420,7 @@ test('every activity runs, ends and can be left, with each friend and with reduc
     for (const spot of land.spots.filter((s) => routines[s.kind])) {
       const turns = routines[spot.kind].choices?.length ?? 1;
       for (let i = 0; i < turns; i++) {
-        const { name, shown, heard } = rehearse(child, land, spot, pets[i % pets.length]);
+        const { name, shown, heard } = rehearse(child, land, spot, pets[i % pets.length], { about: { voice: { mode: 'speak', level: 1 } } });
         played.add(name);
         // Something always happens to the eye or to the ear.
         assert(shown > 0 || heard.length || routines[name].act || routines[name].seat, name);
@@ -428,7 +428,8 @@ test('every activity runs, ends and can be left, with each friend and with reduc
       rehearse(child, land, spot, pets[1], { leave: true });
       rehearse(child, land, spot, pets[2], { reduced: true });
     }
-    for (const kind of [...signature(20).moves, ...signature(16).moves, ...signature(14).moves, ...pairs]) {
+    for (const mode of ['', 'hear']) for (const pet of pets) rehearse(child, land, land.blower.spot, pet, { reduced: !mode, about: { voice: { mode, level: 0.6 } } });
+    for (const kind of [...signature(20).moves, ...signature(16).moves, ...signature(14).moves, ...pairs, 'farewell']) {
       const { name } = rehearse(child, land, { id: '', x: 0, y: 0, z: 0, floor: 0 }, pets[2], { kind, about: { side: 1, long: 0 } });
       played.add(name);
     }

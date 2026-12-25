@@ -5,14 +5,14 @@
 //
 // Loads the SQL export into an in-memory SQLite database, runs exactly the
 // migrations the Worker will run, and checks that every pre-existing row is
-// unchanged, that the progress counters equal the original ledger totals, and
-// that both children start game time with 0 minutes. Prints only counts and
-// totals, never homework content or keys.
+// unchanged (but for the number of the version), that the progress counters
+// equal the original ledger totals, and that both children start game time with
+// 0 minutes. Prints only counts and totals, never homework content or keys.
 // The export file contains family data: keep it out of the repository.
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { sqliteD1 } from '../sqlite-d1.mjs';
-import { migrate, schemaVersion } from '../schema.mjs';
+import { migrate, schemaVersion, SCHEMA_VERSION } from '../schema.mjs';
 import { allProgress, auditProgress, ledgerProgress } from '../world.mjs';
 import { timeLeft, timeRows } from '../game-time.mjs';
 
@@ -42,6 +42,8 @@ export async function rehearse(dump, day) {
     const result = await migrate(db, { day });
     const changed = [];
     for (const table of tables) {
+      // Its one row is the number of the version, which has to change.
+      if (table === 'app_schema') continue;
       const after = fingerprint(sql, table);
       // Rows may be added (reservations, launch day); none may change or vanish.
       const kept = new Set(after);
@@ -63,6 +65,7 @@ export async function rehearse(dump, day) {
       minutes,
       mismatches: await auditProgress(db),
       ok:
+        result.to === SCHEMA_VERSION &&
         !changed.length &&
         !(await auditProgress(db)).length &&
         (!ledger || JSON.stringify(ledger) === JSON.stringify(counters)) &&
@@ -82,6 +85,6 @@ if (import.meta.main) {
   }
   const report = await rehearse(readFileSync(file, 'utf8'), day);
   console.log(JSON.stringify(report, null, 2));
-  console.log(report.ok ? 'Rehearsal passed: no row changed, counters equal the ledgers, no game time for the past.' : 'Rehearsal FAILED.');
+  console.log(report.ok ? 'Rehearsal passed: no row changed, counters equal the ledgers' + (report.from < 7 ? ', no game time for the past.' : '.') : 'Rehearsal FAILED.');
   process.exit(report.ok ? 0 : 1);
 }

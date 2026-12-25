@@ -101,6 +101,17 @@ export const tables = Object.freeze({
   // Idempotency keys of the parent's five bonus minutes, kept as briefly as
   // the other command keys. They are no part of the learning record.
   game_bonus: `CREATE TABLE IF NOT EXISTS game_bonus (id TEXT PRIMARY KEY NOT NULL, student TEXT NOT NULL ${STUDENT_CHECK}, day TEXT NOT NULL)`,
+  // The voice bubble that waits for a child: at most one each, so never more
+  // than two rows. Only she can read the recording, and it is deleted as soon
+  // as she has heard it to the end.
+  voice_bubbles: `CREATE TABLE IF NOT EXISTS voice_bubbles (
+ recipient TEXT PRIMARY KEY NOT NULL CHECK(recipient IN ('beginner','advanced')),
+ id TEXT NOT NULL CHECK(length(id) BETWEEN 16 AND 64),
+ audio BLOB NOT NULL CHECK(typeof(audio)='blob' AND length(audio) BETWEEN 1 AND 49152)
+)`,
+  // Keys of the bubbles that were delivered, kept as briefly as the other
+  // command keys. They say nothing about a recording.
+  voice_receipts: `CREATE TABLE IF NOT EXISTS voice_receipts (id TEXT PRIMARY KEY NOT NULL, student TEXT NOT NULL ${STUDENT_CHECK}, day TEXT NOT NULL)`,
   app_schema: 'CREATE TABLE IF NOT EXISTS app_schema (id INTEGER PRIMARY KEY CHECK(id=1), version INTEGER NOT NULL CHECK(version>=0))',
 });
 
@@ -214,6 +225,18 @@ export const migrations = Object.freeze([
       `INSERT OR IGNORE INTO game_time(student,baseline)
   SELECT child.student,${fullSeries('child')}
   FROM (SELECT 'beginner' AS student UNION ALL SELECT 'advanced') AS child`,
+    ],
+  },
+  {
+    version: 8,
+    name: '0008_voice_bubbles',
+    steps: [
+      tables.voice_bubbles,
+      // Whether a bubble waits is asked with every look at the world. This
+      // index answers it, so those looks never open a recording.
+      'CREATE INDEX IF NOT EXISTS voice_bubbles_signs ON voice_bubbles(recipient,id)',
+      tables.voice_receipts,
+      'CREATE INDEX IF NOT EXISTS voice_receipts_day ON voice_receipts(day)',
     ],
   },
 ]);

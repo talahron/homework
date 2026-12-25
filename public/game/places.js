@@ -56,6 +56,9 @@ export const lagoonDepth = 1.75;
 // The bridge meets each island on one side only. Its new entrance stands at
 // the very end of the old ground, beyond every present.
 export const gateSite = { advanced: [20.25, 0], beginner: [-20.25, 0] };
+// The bubble blower stands behind the lamp of that bridge, at the rim: off the
+// plots and beyond every present too, at any stage (bubbles.test.mjs).
+export const bubbleSite = { advanced: [19.1, -5.2], beginner: [-19.1, -5.2] };
 // The second friend's egg stands on ground that was reserved from the start.
 // Once she can walk she waits a little further from her friend's wings.
 export const secondRest = [0, -0.984],

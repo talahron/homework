@@ -97,8 +97,10 @@ or subscription. Add reviewed items with unique stable IDs; retain existing
 order and IDs. The adventure bank replaces the original 60 passages for dates starting 2026-12-23; already-issued worksheets and saved submissions keep their original content. There are still 20 active passages per difficulty level. See the reading content guide for difficulty and sources.
 The question audio is synthesized offline at build time (Piper Hebrew, Noa voice for the adventure bank);
 the small bundled clips play on the same page, with device Hebrew TTS as
-fallback. The app never requests microphone access. System keyboard dictation
-is controlled by the phone's keyboard/accessibility settings, not a website.
+fallback. The homework and parent pages never request microphone access; the
+only place that does is a [voice bubble](docs/voice-bubbles.md) in the game.
+System keyboard dictation is controlled by the phone's keyboard/accessibility
+settings, not a website.
 
 
 To update the question clips once after editing the bank, install the optional
@@ -117,7 +119,7 @@ These tools are never installed or executed on the Cloudflare Worker.
 
 ## Separate 3D game
 
-[Play and review instructions](docs/game.md) · [Item and unlock matrix](docs/matrix.md) · [Chapter Two](docs/chapter-two.md) · [Earned game time](docs/game-time.md)
+[Play and review instructions](docs/game.md) · [Item and unlock matrix](docs/matrix.md) · [Chapter Two](docs/chapter-two.md) · [Earned game time](docs/game-time.md) · [Voice bubbles](docs/voice-bubbles.md)
 
 The optional `/game/` entry uses the same child link fragment and the existing
 approval counts. The worksheet keeps the original independent SVG. The standalone
@@ -130,6 +132,11 @@ clock. A small sun crosses the sky meanwhile, and after sunset the game leads
 back to the same homework page. The parent page shows what each girl has left
 and can add five minutes on an exceptional day. The homework, the picture of the
 world and every approval stay available without game time.
+
+From stage 11 a bubble blower stands in each world. A girl speaks into it for
+five seconds, and a soap bubble carries her voice over the bridge to her sister.
+One recording at most waits for each girl, in D1, and it is deleted as soon as
+she has heard it to the end.
 
 ## Personal worlds and parent approvals
 Each child starts with an egg on a bare surface. Math approvals develop the

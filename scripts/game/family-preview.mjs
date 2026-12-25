@@ -1,8 +1,11 @@
-// Builds a folder in which the whole family can be tried without a server: the
-// real homework page, the real game and the real parent page side by side,
-// answered by the real Worker code from an invented database in the browser.
+// Builds a folder in which the family can be tried without a server: the real
+// pages, answered by the real Worker code from an invented database in the
+// browser.
 //
 //   node scripts/game/family-preview.mjs <folder>
+//     the homework page and the game of one girl beside the page of her parent
+//   node scripts/game/family-preview.mjs <folder> sisters
+//     the games of both girls, with voice bubbles between them
 //
 // Open its index.html over HTTP. Everything is forgotten when it is closed.
 import { build } from 'esbuild';
@@ -13,6 +16,7 @@ import { fileURLToPath } from 'node:url';
 const here = fileURLToPath(new URL('./family-preview/', import.meta.url)),
   site = fileURLToPath(new URL('../../public/', import.meta.url)),
   out = resolve(process.argv[2] ?? 'review/family-preview'),
+  [page, script] = process.argv[3] === 'sisters' ? ['sisters.html', 'sisters.js'] : ['index.html', 'around.js'],
   pages = join(out, 'pages');
 rmSync(pages, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
@@ -48,9 +52,9 @@ for (const name of readdirSync(pages, { recursive: true }))
   }
 
 cpSync(join(here, 'inside.js'), join(pages, 'preview.js'));
-cpSync(join(here, 'index.html'), join(out, 'index.html'));
+cpSync(join(here, page), join(out, 'index.html'));
 await build({
-  entryPoints: [join(here, 'around.js')],
+  entryPoints: [join(here, script)],
   outfile: join(out, 'around.js'),
   bundle: true,
   format: 'esm',

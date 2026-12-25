@@ -12,9 +12,15 @@ export function decode(data) {
     throw Error('invalid world');
   if (!left) return { player: data.student, time };
   if (!valid(data.progress) || !valid(data.visit)) throw Error('invalid world');
+  // Which voice bubbles wait, once both worlds have a place for them. The
+  // voices themselves are never part of this answer.
+  const { waiting, sent } = data.voice ?? {},
+    signs = data.voice && { voice: { waiting, sent } };
+  if (signs && ![waiting, sent].every((id) => id === null || (typeof id === 'string' && /^[A-Za-z0-9-]{16,64}$/.test(id)))) throw Error('invalid world');
   return {
     player: data.student,
     time,
+    ...signs,
     gifts: validateGifts(data.gifts === undefined ? [] : data.gifts),
     islands: {
       [data.student]: levels(data.progress),
@@ -109,7 +115,7 @@ export function watchWorld(onWorld, onError, clock = () => 0) {
       const asked = clock();
       const data = await readWorld(key, ctrl.signal, undefined, enter);
       // An item movement must never remount the world, even halfway across.
-      const value = data.islands ? JSON.stringify([data.player, data.islands]) : previous;
+      const value = data.islands ? JSON.stringify([data.player, data.islands, !!data.voice]) : previous;
       onWorld(data, value !== previous, asked);
       previous = value;
       return data;

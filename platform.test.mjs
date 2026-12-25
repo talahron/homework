@@ -29,6 +29,11 @@ test('static assets carry a restrictive policy; the local server mirrors product
   assert.equal(headers['X-Content-Type-Options'], 'nosniff');
   assert.equal(headers['Referrer-Policy'], 'no-referrer');
   assert.match(headers['Permissions-Policy'], /microphone=\(\)/);
+  // Only the game may ask for the microphone, for itself and nobody else.
+  assert.deepEqual(staticHeaders('/game/'), { ...headers, 'Permissions-Policy': 'microphone=(self), camera=(), geolocation=()' });
+  assert.deepEqual(staticHeaders('/index.html'), headers);
+  // As Cloudflare reads the file: every block that fits adds, "!" takes back.
+  assert.deepEqual(staticHeaders('/a/b', '# no\n/*\n  X: 1\n  Y: 1\n/a/*\n  X: 2\n  ! Y\n  Y: 3\n/b/*\n  X: 4\n'), { X: '1, 2', Y: '3' });
   const db = new DatabaseSync(':memory:');
   const server = createLocalServer(db, keys).listen(0, '127.0.0.1');
   t.after(() => {
@@ -41,6 +46,7 @@ test('static assets carry a restrictive policy; the local server mirrors product
     const response = await fetch(origin + path);
     assert.equal(response.status, 200, path);
     assert.equal(response.headers.get('content-security-policy'), csp, path);
+    assert.match(response.headers.get('permissions-policy'), path.startsWith('/game/') ? /^microphone=\(self\), camera=\(\)/ : /^microphone=\(\), camera=\(\)/, path);
     assert.equal(response.headers.get('x-content-type-options'), 'nosniff');
   }
   const api = await fetch(origin + '/api/today', { headers: { Authorization: 'Bearer ' + tokens.beginner } });
@@ -82,14 +88,25 @@ test('no public asset contains a link digest; pages load no inline or external s
 });
 
 test('the game page asks for exactly the modules that the game imports, all at once', () => {
-  const found = new Set();
-  (function follow(path) {
-    if (found.has(path)) return;
+  // Everything about voices and soap bubbles waits until it is needed: only the
+  // station knows of it, and asks for it in the middle of the game.
+  const later = 'public/game/bubbles.js',
+    asks = [];
+  const follow = (path, found = new Set()) => {
+    if (found.has(path)) return found;
     found.add(path);
-    if (path.endsWith('/three.js')) return;
+    if (path.endsWith('/three.js')) return found;
     const text = readFileSync(new URL(path, 'file:///x/').pathname.replace('/x/', ''), 'utf8');
-    for (const [, a, b] of text.matchAll(/^import[^;]*?from '([^']+)'|\bimport\('([^']+)'\)/gms)) follow(new URL(a ?? b, 'file:///x/' + path).pathname.replace('/x/', ''));
-  })('public/game/main.js');
+    for (const [, a, b] of text.matchAll(/^import[^;]*?from '([^']+)'|\bimport\('([^']+)'\)/gms)) {
+      const next = new URL(a ?? b, 'file:///x/' + path).pathname.replace('/x/', '');
+      if (next === later) asks.push([path, !!b]);
+      else follow(next, found);
+    }
+    return found;
+  };
+  const found = follow('public/game/main.js');
+  assert.deepEqual(asks, [['public/game/blower.js', true]]);
+  assert.deepEqual([...follow(later)].filter((path) => !found.has(path)).sort(), ['public/game/beckon.js', 'public/game/bubbles.js', 'public/game/soap.js', 'public/game/voice-rules.js', 'public/game/voice.js']);
   const html = readFileSync('public/game/index.html', 'utf8'),
     ahead = [...html.matchAll(/<link rel="modulepreload" href="([^"]+)"/g)].map(([, href]) => new URL(href, 'file:///x/public/game/').pathname.replace('/x/', ''));
   assert.equal(new Set(ahead).size, ahead.length, 'a module is listed twice');
@@ -97,6 +114,32 @@ test('the game page asks for exactly the modules that the game imports, all at o
   // The first request needs two small modules only: it never waits for the game.
   const main = readFileSync('public/game/main.js', 'utf8');
   assert.deepEqual([...main.matchAll(/^import[^;]*?from '([^']+)'/gms)].map(([, from]) => from), ['./progress.js', './daylight.js']);
+});
+test('a part that comes on demand is fetched with all of its files before it is imported', () => {
+  // A browser may never repeat an import that has failed, so a lost connection
+  // has to be noticed before it.
+  const at = (file, from) => new URL(file, 'file:///' + from).pathname.slice(1),
+    text = (path) => readFileSync(path, 'utf8'),
+    needs = (path, found = new Set()) => {
+      if (found.has(path)) return found;
+      found.add(path);
+      if (!path.endsWith('/three.js')) for (const [, file] of text(path).matchAll(/^import[^;]*?from '([^']+)'/gms)) needs(at(file, path), found);
+      return found;
+    },
+    game = needs('public/game/play.js'),
+    parts = [];
+  for (const name of readdirSync('public/game').filter((name) => name.endsWith('.js') && name !== 'three.js' && name !== 'main.js')) {
+    const path = 'public/game/' + name,
+      calls = [...text(path).matchAll(/bring\(\[([^\]]*)\], \(\) => import\('([^']+)'\)\)/g)];
+    assert.equal(calls.length, text(path).split(/\bimport\(/).length - 1, path + ' imports nothing without fetching it first');
+    for (const [, files, entry] of calls) {
+      const named = [...files.matchAll(/'([^']+\.js)'/g)].map(([, file]) => at(file, path)),
+        there = needs(path);
+      assert.deepEqual(named.sort(), [...needs(at(entry, path))].filter((file) => !game.has(file) && !there.has(file)).sort(), entry);
+      parts.push(entry);
+    }
+  }
+  assert.deepEqual(parts, ['./bubbles.js']);
 });
 test('a painted shape is a light note until it is baked', () => {
   const root = group(),

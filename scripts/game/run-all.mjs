@@ -21,6 +21,7 @@ const suites = [
   ['browser', 'scripts/game/browser.mjs', out],
   ['family', 'scripts/game/family.mjs', out],
   ['visits', 'scripts/game/visits.mjs', out],
+  ['bubbles', 'scripts/game/bubbles.mjs', out],
   ['tour', 'scripts/game/tour.mjs', out],
   ['gallery', 'scripts/game/gallery.mjs', preview, out],
   ['offline', 'scripts/game/offline.mjs', preview, out],

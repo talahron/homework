@@ -1,3 +1,4 @@
+import { hoop } from './blower.js';
 import { comets, jets, motion, radiance, spray } from './effects.js';
 import { ease, gesture, lasts, span } from './gestures.js';
 import { can, cloth, cup, dishes, duck, foam, food, foods, pan, pot, styles, toothbrush, towel } from './props.js';
@@ -35,6 +36,7 @@ const model = (parent, build, ...rest) => {
 };
 const lights = { mountains: ['#ffc94f', '#ff94b4', '#ffe58a', '#ff8f62'], space: ['#a5e2ff', '#ffa2e6', '#fff0b0', '#b59aff'] };
 const glints = (space) => (space ? lights.space : lights.mountains);
+const silence = { mode: '', level: 0 };
 const watery = ['#bfeeff', '#8fd8f6', '#e6fbff'];
 const tunes = [
   [[0.2, 0], [0.7, 2], [1.2, 4], [1.7, 7], [2.4, 4], [2.9, 5], [3.4, 2], [3.9, 4], [4.6, 0], [4.6, 4], [5.1, 7]],
@@ -587,6 +589,26 @@ export const routines = {
     },
   },
 
+  // ---- The bubble blower ----
+  // She speaks into the ring, or listens to what a bubble has brought. `voice`
+  // is what sounds there at this moment, and how loud (bubbles.js).
+  bubble: {
+    seconds: Infinity,
+    act: (f, age, { voice: { mode, level } = silence }) =>
+      mode === 'hear'
+        ? { tilt: 0.2 * wave(age, 1.7), nod: -0.12 + 0.12 * level, lean: 0.06, roll: 0.05 * wave(age, 1.7), joy: ease((age - 0.5) / 0.3), wag: 0.35 + 0.65 * level, flutter: 0.12 * level }
+        : { nod: -0.06 + 0.16 * level, lean: 0.1 + 0.05 * level, squash: 0.045 * level, both: 0.42 * ease(age / 0.5), tilt: 0.06 * wave(age, 2.2), wag: 0.25 + 0.5 * level, spread: 0.18 * level },
+    make(g, { space }) {
+      const breath = spray(g, 20, { shape: 'soft', colors: space ? ['#bdeeff', '#ffc9f2', '#ffffff'] : ['#ffe2b8', '#ffd0dc', '#ffffff'], size: 0.15, spread: [0.05, 0.04, 0.05], scatter: [0.14, 0.12, 0.1], wobble: 0.03, rate: 1.25, grow: [0.45, 1.25] }),
+        { dir } = breath.mesh.material.uniforms;
+      return ({ age, mouth, point, weight, voice = silence }) => {
+        at(breath.mesh, mouth);
+        dir.value.set(point.x - mouth.x, point.y + hoop.y - mouth.y, point.z - mouth.z);
+        breath.set(age, voice.mode === 'speak' ? 0.9 * weight * voice.level : 0);
+      };
+    },
+  },
+
   // ---- Math 11–20: the second friend ----
   touch: {
     seconds: 2.8,
@@ -606,10 +628,11 @@ export const routines = {
 
 // Gestures that need no object: a companion's own signature, and the three
 // things two friends do together. Light grows with the size of the moment.
-const sparkle = { hello: [0, 10], curious: [0, 0], flourish: [2, 26], dance: [3, 22], celebrate: [6, 56], highfive: [0, 22], nuzzle: [0, 16], duet: [4, 26] };
+const sparkle = { hello: [0, 10], curious: [0, 0], farewell: [0, 0], flourish: [2, 26], dance: [3, 22], celebrate: [6, 56], highfive: [0, 22], nuzzle: [0, 16], duet: [4, 26] };
 const tune = {
   hello: [[0.1, 4], [0.5, 7]],
   curious: [[0.3, 2], [1, 4]],
+  farewell: [],
   flourish: [[0.2, 0], [0.5, 4], [0.9, 7], [1.5, 5], [1.9, 7]],
   dance: [[0.2, 0], [0.9, 4], [1.5, 5], [2.1, 4], [2.6, 7], [3, 5], [3.4, 7], [4, 0]],
   celebrate: [[0.3, 0], [0.6, 2], [0.9, 4], [1.2, 7], [1.9, 5], [2.4, 7], [3, 4], [3.5, 5], [4, 7], [4.7, 0]],

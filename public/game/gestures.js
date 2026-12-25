@@ -17,6 +17,8 @@ const moves = {
   hello: { seconds: 1.5, act: (f) => ({ lift: 0.24 * Math.abs(Math.sin(f * pi * 3)) * (1 - f * 0.4), flutter: span(f, 0, 0.1, 0.8, 1), spread: 0.75 * span(f, 0, 0.12, 0.75, 1), tilt: 0.16 * Math.sin(f * tau * 1.5), joy: span(f, 0.12, 0.2, 0.75, 0.85), wag: span(f, 0, 0.12, 0.6, 1), squash: 0.06 * Math.sin(f * pi * 6) }) },
   // Head cocked to each side, one paw or wing up: "who, me?"
   curious: { seconds: 2, act: (f) => ({ tilt: 0.32 * Math.sin(f * tau), look: 0.25 * Math.sin(f * tau), raise: span(f, 0.3, 0.42, 0.75, 0.9), nod: -0.1 * arc(f, 0, 1), wag: arc(f, 0, 1), flutter: 0.3 * span(f, 0.55, 0.62, 0.72, 0.8) }) },
+  // Looks up after something that flies away, and waves.
+  farewell: { seconds: 3.6, act: (f) => ({ nod: -0.36 * span(f, 0.04, 0.2, 0.84, 1), raise: span(f, 0.1, 0.2, 0.74, 0.88) * (0.78 + 0.22 * Math.sin(f * tau * 5)), tilt: 0.12 * Math.sin(f * tau * 2.5) * span(f, 0.1, 0.2, 0.74, 0.88), lift: 0.12 * Math.abs(Math.sin(f * tau * 1.25)) * span(f, 0.1, 0.2, 0.5, 0.7), wag: span(f, 0.05, 0.2, 0.8, 1), joy: span(f, 0.5, 0.54, 0.84, 0.9) }) },
   // One slow turn in a ring of light.
   flourish: { seconds: 2.3, act: (f) => ({ turn: tau * ease((f - 0.08) / 0.46), spread: span(f, 0.05, 0.3, 0.78, 0.96), lift: 0.32 * arc(f, 0.1, 0.85), shine: arc(f, 0, 1), joy: span(f, 0.5, 0.55, 0.8, 0.86), both: 0.7 * span(f, 0.2, 0.4, 0.62, 0.8), nod: 0.12 * arc(f, 0, 0.2) }) },
   // A bow, a sweep to each side, a spin and a curtsey.

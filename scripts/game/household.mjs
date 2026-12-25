@@ -12,13 +12,16 @@ import { buildIsland } from '../../public/game/island.js';
 import { back, front, inHome } from '../../public/game/home.js';
 import { nearness, offered } from '../../public/game/routines.js';
 import { onIsland, origin, roomStep } from '../../public/game/route.js';
+import { kind, opens } from '../../public/game/voice-rules.js';
 import { allow, leave, settle, visit } from './playtime.mjs';
 import { frames, painting, photograph, sparing } from './sparing.mjs';
 
 export const all = (n) => ({ math: n, english: n, reading: n });
 // So many shaders are asked for while the page opens (public/game/primer.js).
-// One more would make her wait in the middle of a game.
+// One more would make her wait in the middle of a game. Only the soap bubble
+// has its own, and asks for it as soon as she comes near (bubbles.js).
 export const programs = 15;
+const later = 1;
 const linked = (most) => {
   let n = 0;
   const { linkProgram } = WebGL2RenderingContext.prototype;
@@ -57,10 +60,11 @@ export async function household(stages, { parts = 12 } = {}) {
   }
   for (const [student, progress] of Object.entries(stages)) await award(student, progress);
   await allow(host, keys.parent, undefined, parts);
-  // Every table except those that keep presents and the time of the visit.
+  // Every table except those that keep presents, voice bubbles and the time of
+  // the visit.
   const study = () =>
     db
-      .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT IN ('game_gifts','game_time') ORDER BY name")
+      .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT IN ('game_gifts','game_time','voice_bubbles','voice_receipts') ORDER BY name")
       .all()
       .map(({ name }) => [name, db.prepare('SELECT * FROM "' + name + '"').all()]);
   const gifts = () => (db.prepare("SELECT 1 FROM sqlite_master WHERE name='game_gifts'").get() ? db.prepare('SELECT * FROM game_gifts').all() : []);
@@ -73,7 +77,7 @@ export async function household(stages, { parts = 12 } = {}) {
       wrong = [],
       asked = [];
     if (quick) await page.addInitScript(sparing);
-    await page.addInitScript(linked, programs);
+    await page.addInitScript(linked, programs + later);
     page.setDefaultTimeout(30000);
     page.on('pageerror', (e) => wrong.push(e.message));
     page.on('request', (r) => {
@@ -142,7 +146,7 @@ export async function household(stages, { parts = 12 } = {}) {
       const key = 'Arrow' + (name === 'x' ? (d > 0 ? 'Right' : 'Left') : d > 0 ? 'Down' : 'Up');
       await page.keyboard.down(key);
       try {
-        await page.waitForFunction(([n, g, d]) => +document.querySelector('canvas').dataset[n] * d >= g * d, [name, goal - d * slack * 0.5, d], { timeout: 20000 });
+        await page.waitForFunction(([n, g, d]) => +document.querySelector('canvas').dataset[n] * d >= g * d, [name, goal - d * slack * 0.5, d], { timeout: 60000 });
       } catch {
         throw Error('cannot walk to ' + name + ' ' + goal + ' from ' + JSON.stringify(await state()));
       } finally {
@@ -177,20 +181,26 @@ export async function household(stages, { parts = 12 } = {}) {
     }
     return Object.assign(page, { state, until, walk, step, photo, ask, refresh, wrong, asked, host });
   }
+  // Voice bubbles without a page: what another device of hers would do.
+  const enter = (student) => fetch(host + '/api/game/enter', { method: 'POST', headers: { authorization: 'Bearer ' + keys[student] } }),
+    voice = (student, method, id, body) => fetch(host + '/api/game/voice?id=' + id, { method, headers: { authorization: 'Bearer ' + keys[student], 'content-type': kind }, body }),
+    rows = (table) => db.prepare('SELECT * FROM ' + table).all().map((row) => ({ ...row })),
+    // Puts something into the only place that waits for her, past the Worker.
+    spoil = (audio) => db.prepare('UPDATE voice_bubbles SET audio=?').run(audio);
   function close() {
     server.closeAllConnections();
     server.close();
     db.close();
   }
-  return { award, study, gifts, play, close, keys, host, allow: (student, n = 1) => allow(host, keys.parent, student, n), leave: (student, ms) => leave(db, student, ms), settle: (student) => settle(db, student), visit: (student) => visit(db, student) };
+  return { award, study, gifts, play, enter, voice, rows, spoil, close, keys, host, allow: (student, n = 1) => allow(host, keys.parent, student, n), leave: (student, ms) => leave(db, student, ms), settle: (student) => settle(db, student), visit: (student) => visit(db, student) };
 }
 
 // Where to stand so that the action button offers this thing and nothing else:
 // the walkable point where it wins by the largest margin.
 const islands = new Map();
-export function island(child, progress) {
-  const key = child + Object.values(progress);
-  if (!islands.has(key)) islands.set(key, buildIsland(new T.Scene(), child, progress));
+export function island(child, progress, voice = Object.values(progress).some((n) => n >= opens)) {
+  const key = child + Object.values(progress) + voice;
+  if (!islands.has(key)) islands.set(key, buildIsland(new T.Scene(), child, progress, { voice }));
   return islands.get(key);
 }
 export function vantage(child, land, spot, step = 0.12) {

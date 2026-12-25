@@ -288,7 +288,8 @@ test('new presents join the shared draw calls, and nothing of the old ones is le
 test('only short shaders of our own are ever compiled', () => {
   // The vendored engine comes without the shader texts of its own materials
   // (scripts/game/vendor.mjs), so nothing may ask for them.
-  const used = ['shape', 'garden', 'effects', 'scenery'];
+  // The soap bubble's own shader is asked for by bubbles.js, when it arrives.
+  const used = ['shape', 'garden', 'effects', 'scenery', 'soap'];
   for (const name of readdirSync('public/game')) {
     if (!name.endsWith('.js') || name === 'three.js') continue;
     const text = readFileSync('public/game/' + name, 'utf8');
@@ -358,7 +359,7 @@ test('nothing that can ever appear has to wait for a shader', () => {
         };
       for (const spot of land.spots)
         for (let i = 0; i < (routines[spot.kind]?.choices?.length ?? 1); i++) {
-          actions.begin(spot, land, 0);
+          actions.begin(spot, land, 0, { voice: { mode: 'speak', level: 1 } });
           if (actions.running) play(Math.min(routines[spot.kind]?.seconds ?? 4, 9), spot.kind);
         }
       for (const name of Object.keys(routines).filter((k) => !land.spots.some((s) => s.kind === k))) {

@@ -19,6 +19,10 @@ const js = await build({
   plugins: [{
     name: 'one copy',
     setup: ({ onResolve }) => onResolve({ filter: /\?v=\d+$/ }, ({ path, resolveDir }) => ({ path: resolve(resolveDir, path.replace(/\?.*/, '')) })),
+  }, {
+    // Every part is in the one file already.
+    name: 'nothing to fetch',
+    setup: ({ onLoad }) => onLoad({ filter: /game\/parts\.js$/ }, () => ({ contents: 'export const bring = (files, load) => load();' })),
   }],
 });
 const html = read('../../public/game/index.html')
