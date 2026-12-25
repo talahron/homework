@@ -49,12 +49,13 @@ export function createLocalServer(database, keys) {
       ['worlds' + part + '.js', 'text/javascript; charset=utf-8'],
     ]),
     ['/progression.js', ['progression.js', 'text/javascript; charset=utf-8']],
+    ['/abilities.js', ['abilities.js', 'text/javascript; charset=utf-8']],
   ]);
   files.set('/game/', ['game/index.html', 'text/html; charset=utf-8']);
-  const types = { js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', svg: 'image/svg+xml' };
+  const types = { js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', svg: 'image/svg+xml', m4a: 'audio/mp4', mp3: 'audio/mpeg', ogg: 'audio/ogg', wav: 'audio/wav' };
   for (const folder of ['game/', 'game/faces/']) {
     for (const name of readdirSync(new URL('./public/' + folder, import.meta.url))) {
-      const [, type] = /^[a-z0-9-]+\.(js|css|svg)$/.exec(name) ?? [];
+      const [, type] = /^[a-z0-9-]+\.(js|css|svg|m4a|mp3|ogg|wav)$/.exec(name) ?? [];
       if (type) files.set('/' + folder + name, [folder + name, types[type]]);
     }
   }

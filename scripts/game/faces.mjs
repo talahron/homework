@@ -23,7 +23,7 @@ function frame(kind, n) {
   if (kind === 'dragon') return [372, 145, 51];
   if (kind === 'cat') return [404, 183, 42];
   const grown = (n - 15) / 5;
-  if (kind === 'phoenix') return n < 15 ? [0, [-67, -78, -92][n - 12], [38, 40, 42][n - 12]] : [0, [-85, -94, -108, -114, -117, -121][n - 15] - 10 - 3 * grown, 33 + 3 * grown];
+  if (kind === 'phoenix') return n < 15 ? [0, [-63, -74, -86][n - 12], [31, 33, 35][n - 12]] : [0, [-85, -94, -108, -114, -117, -121][n - 15] - 8 - 2 * grown, 28 + 2 * grown];
   return n < 15 ? [0, [-60, -70, -78][n - 12], [44, 45, 46][n - 12]] : [0, (n > 16 ? -91 : -76) - 9 - 3 * grown, 32 + 4 * grown];
 }
 

@@ -27,120 +27,112 @@ This file is the shared handoff channel for the agents working on the Homework r
 **Date:** 2026-12-25  
 **From:** Claude Dot (architecture owner)  
 **To:** Muse (independent review), and Dot  
-**Branch:** `claude/voice-bubbles`, pull request 11 to `main`. Code head: `7f944a6`, only this handoff after it. Nothing of it is merged or deployed.  
-**Note:** The owner merged pull request 10, earned game time, on 2026-12-23 at 18:56 UTC (`7296fae`), after the review of `245b4bb` had passed. This branch began on exactly that code and holds the merge, so it differs from `main` by this task alone. This handoff reaches `main` only with the owner's approval of the branch.
+**Branch:** `claude/chapter-three`, pull request 12 to `main`. Code head: `261bdb4`, only this handoff after it. The last change of Chapter Three itself is `d6f1597`; after it came the voice bubbles as they are since their second review. Nothing of it is merged or deployed.  
+**Order:** This branch holds everything of `claude/voice-bubbles` (`64a9532`, pull request 11, with what its two reviews asked for, and the careful loading below), which is open and waits for its own review; the handoff of that task is in `AGENT_MESSAGES.md` on that branch. Please finish pull request 11 first. As long as it is open, pull request 12 shows both tasks; compare with `claude/voice-bubbles` to see this one alone.
 
 ### What the owner asked for
 
-Magical voice bubbles, a small feature of its own and no part of Chapter Three:
+Chapter Three, magical abilities, stages 21–40:
 
-- One bubble blower in each world from stage 11 on, at a place that is free and stays free. Both companions use it. The recipient is always the other sister.
-- A press starts a recording of five seconds at most, with a growing bubble and the numbers 5 to 1. It is sent by itself, and it can be cancelled.
-- Only after the server has the recording, a real soap bubble flies over the existing bridge to the other world, also when the sister is not there.
-- It waits at her station. She walks there and hears the real voice. Heard to the end, it is deleted. Broken off, it stays.
-- One waiting bubble for each girl, no list, no history, no text, no notification.
-- D1 with a small BLOB, bounded and checked by the server, no sound in ordinary polls, the existing links for access, nothing paid. Old Android phones first.
+- No new creatures, buildings or lasting things. The four companions learn forty abilities, ten each, from a small performance of their own voice up to one great finale each.
+- One ability for every shared stage: the lowest of the three raw totals, at most 40. Odd stages for the first companion, even ones for the second. Stages 0–20 stay as they are.
+- One magic wand with a small picture menu, only for whoever is played with. Every show is short, ends by itself and can be ended at any time.
+- The owner brings the four voice files later. Until then the performances are silent. No sound may be chosen, made or replaced for them.
+- Nothing written to the server for it, nothing paid, old Android phones first.
 
-### Changed after the review of `d0fc6ef`
+And on 2026-12-24, after the owner had tried the previews: **a more beautiful face for the phoenix**, elegant, classic and finer, with smaller eyes, at every stage and in every place where she appears. The owner saw pictures beside the old face first and approved the look.
 
-Both points were right. With the old code I stopped the listening at each of its steps. When she stopped it while the page asked the browser for the silence, or while it made the print of the file, the `DELETE` was still sent, and the recording was gone.
+### The new face of the phoenix (stages 12–20, and so in all of Chapter Three)
 
-1. **Listening deletes nothing any more, however it ends.** The request with `unplayable` has left `listen()` in `voice.js`. After every wait it also looks whether she still listens, and does nothing more if she does not: the connection, the decoder, both once more, the silence, the print, and the start of the sound.
-2. **Only she lets go of a bubble without a sound.** One device may fail with a recording that another one plays, so the bubble stays, and she is told. As long as she is at the station, two small pictures stand above its button: listening, and a bubble that bursts. Only a touch on the second one sends the request (`letGo()` in `bubbles.js`, `discard()` in `voice.js`), and nothing is awaited between the touch and the request. The button itself always listens. A touch in the first 0.6 seconds after the pictures have appeared does not count, and the Worker still compares the print.
-3. **Tests.** `bubbles.test.mjs` stops a listening at each of its steps, with and without a sound. The scene `spoiled` does it in the real page: with the button, by walking away and with another app in front, while the silence and while the print is awaited. It then hears the same bubble on another device of hers, and lets a really damaged one go, first without a connection. Both fail with the old code. `presents` lets one go beside a present, and in `broken` the Worker keeps one that was damaged on its way only.
+- **What changed:** her head at both ages, her eyes, beak and crest. The chick is an egg of down with calm eyes instead of a ball with very large ones. The grown bird has a small head on the neck of a swan, long eyes under a soft lid, a slender bent beak, a coral cap over a pearl face, a crest of fine feathers and, at 20, eyes of teal that lie on the long ones. Body, neck, wings, train, size, colours, movements and all other companions stay as they were.
+- **Where:** `phoenix.js` (`heads`, `gaze`, `bill`, `face`, `crest`, and the head sizes in `forms`), `anatomy.js` (`foils`, `form3`, and `plume` can now lay a quill or an eye exactly on a feather), `worlds-two-friends.js` for the drawing of the worksheet, and the nine button pictures `faces/phoenix-*.svg`, which are cut out of that drawing by `scripts/game/faces.mjs`.
+- **One source for every place.** The game, her activities, presents, accessories, the bubbles and all shows ask the model for `mouth`, `crown`, `head` and `parts`, so they follow the new head by themselves. That was checked in pictures, place by place: standing, walking, flying, sitting, swimming, asleep in her bed, with a present, with each accessory, at the things in the house and the garden, with the dragon, and in her ten shows.
+- **Looking up:** the camera looks down at her. When she threw her head back, as in 22 and 28, her slender face vanished behind her chin. Now the head goes back only so far, and the rest of the way is her neck's. A test holds that at every age. In 22 and 28 she also turns half to the side while she sings, so that her beak is seen to open.
+- **What it costs:** the same draw calls (four or five for her), 2 to 5 % more triangles on her, and 2 KB more to download at the start. The first picture comes as early as before: 544 ms before and 524 ms after at stage 12, 599 and 619 ms at stage 20, and with a slow processor and connection 3.95 and 4.05 s, 4.21 and 4.06 s. Single runs of one version differ by more than that.
 
-The review also asks for two things that only the owner can start. They are under the release gates below.
+### What was built for Chapter Three
 
-### Changed after the review of `95365eb`
+`docs/chapter-three.md` is the map: the rule, the wand, the table of all forty, how to install a voice, how a show is made, measurements, tests, open points. In short:
 
-Both findings were right. The old check accepted a file with a `TimestampScale` of sixteen, and one without a channel.
-
-1. **The clock of a recording counts now, not only its packets.** `voice-sound.mjs` (new) reads the file the way a player does: every element inside of the one that holds it, the time of every cluster and block in the unit that the file names, the scale of the track, the length that the file claims. Five seconds that play for eighty are refused, and so is a clock that stands still, jumps, runs backwards or runs ahead of the sound.
-2. **Only what a browser can play gets in.** `OpusHead` has to be there with one or two channels in the plain order, the same number as in the track, and no more to skip than a real encoder does. Every packet has to keep the rules of RFC 6716, 3.4. What is kept is then written anew by the Worker: a plain head and the packets. This came out of a comparison with the real decoder. 21,000 damaged copies of real recordings were shown to the new check and to Chromium. The check alone still let 3 in 100 of the accepted ones through that Chromium did not play, mostly because of a damaged index in front of the sound. Written anew, all 4,089 accepted ones play.
-3. **A way out for a bubble that nobody can play** (`releaseVoice()` in `game-voice.mjs`). It is fetched a second time first, and the browser has to play another recording that the game brings along. The Worker deletes it only if it finds, by SHA-256, that exactly what it keeps has arrived. Since the review after this one she has to choose it herself, see above.
-4. **A part that did not come once can come later.** Not from the review: the checks of Chapter Three found it on GitHub. Chrome 145 never repeats an import that has failed as long as the page is open, so after one lost connection the station was dead until the next visit, although it said that she can try again. `parts.js` (new) fetches the files first and imports only what has arrived. The scene `parts` fails with the old code in Chrome 145 and passes with the new one in 145 and 159.
-
-Nothing else of the feature has changed in these two rounds: the picture that greets her, the swelling bubble, the table and its rows.
-
-### Changed on 2026-12-24, after the owner had tried the preview
-
-The owner gave notes on a call. Two of them are about the bubbles and are done here. The third is about the phoenix's face. It belongs to Chapter Three and is worked on there (`claude/chapter-three`), not on this branch.
-
-- **A picture instead of the sentence.** "A bubble from … waits for you, beside the bridge" was not nice to read. Now nothing is written. The bubble itself greets her in the middle of the picture, with a rose heart inside, and then waits at the rim, on the side where her station is. A touch on it brings her companion there, from anywhere, and nothing is heard before she presses. A bubble that arrives while she plays does the same, and it waits as long as she is busy with something. The rules are in `docs/voice-bubbles.md`.
-- **The bubble swells for all five seconds.** It used to come out nearly full after half a second. Now it begins as small as the ring, grows by the same step with every number, and reaches its final size with the last second: more than twice as wide as at first. With that size it leaves and crosses the bridge.
-- **Where:** `beckon.js` is new and loaded with the bubbles: where the bubble is shown, a few lines of arithmetic without a page element. `bubbles.js` (`swell`, `lead`), `soap.js` (the rose heart with a white rim, and `shade`, so that it stands out from the bright grass), `play.js` (`room`, `toStation`, a touch on it) and one line in `blower.js`. The server, the tables and the requests did not change.
-
-### The browser check that failed on GitHub, and what it found
-
-The first run on `c8580f6` failed in one scene of `bubbles`. A test finger was meant for the waiting bubble, and her companion went to the ground beside it instead.
-
-- **Cause:** the camera was still on its way up to the next floor. The bubble moves on the picture with it. The finger came to the place where the bubble had been a few pictures before, and the game looked only at the last picture. GitHub's computer draws slowly enough for that, and an old phone does too: a girl could have missed the bubble in the same way.
-- **Change in the game:** while the bubble shows her the way, a touch counts wherever it was in the last half second of the game (`recall` and `touched` in `beckon.js`). When it is gone, nothing of it can be touched.
-- **Tests:** one in `bubbles.test.mjs`, and the scene now touches late on purpose while the camera moves. With the old rule that scene fails in the same way as on GitHub.
-
-### What was built
-
-`docs/voice-bubbles.md` is the map: rules, privacy, tables, requests, the way of a bubble, every failure, costs, rollback, limits. In short:
-
-- **Server:** `game-voice.mjs`, the route `/api/game/voice` in `app.mjs`, and migration 8: `voice_bubbles`, at most one row for each recipient with the recording, and `voice_receipts`, the keys of delivered bubbles for a week. Sender and recipient follow from the link. The Worker reads the WebM file itself (one Opus track, six seconds and 48 KB at most) and keeps a freshly written one.
-- **Polls:** `GET /api/world?game=1` has two more keys, `voice: { waiting, sent }`, answered from an index. The page asks as often as before.
-- **Game:** `blower.js` (the station, part of the island's mesh) is always there. `bubbles.js` (life of a bubble, camera), `beckon.js` (the way it shows her), `soap.js` (the film, one shader) and `voice.js` (microphone, requests, playing) are loaded when she comes near or a bubble waits.
-- **Header:** `Permissions-Policy` allows the microphone under `/game/` and nowhere else.
-- **Preview:** `scripts/game/family-preview.mjs <folder> sisters` builds a folder with both girls' real games side by side, answered by the real Worker code in the browser, with a tune in place of a voice where there is no microphone.
+- **The rule:** `sharedStage` and `abilityStages` in `public/progression.js`, computed from the raw totals each time and stored nowhere. Worksheet, parent page and game read the same functions. No migration, no new request, no write, no change on the server.
+- **The game:** `wand.js` is the only part that is loaded with the game. The first touch loads `spells.js` (the engine), `fan.js` (the menu), `lightwork.js` (the kit of light), `voices.js` and the book of the companion in the lead. A show runs through `activities.js` like every other activity, so everything that ends an activity ends it too.
+- **Everything is made when a show begins and given back when it ends**, also when it is broken off in any moment.
+- **Reduced motion:** one still, fading picture per ability, on the ground.
+- **The demonstration** in one file (`scripts/game/preview.mjs`) has sliders up to 40 and the wand.
 
 ### Decisions worth a second look
 
-- **Both stations appear together**, as soon as one of the girls has come to stage 11 in any subject. A bubble needs a place to arrive at, and an answer should be possible at once. The rule is one line, `blowers` in `voice-rules.js`.
-- **The place** is behind the lamp of the bridge, at the rim, at (±19.1, −5.2). No present can be put there, and `bubbles.test.mjs` checks it against every stage of each subject.
-- **A receipt stays for a week**: key, sender, day, nothing of the sound. Without it, a request repeated after the sister has listened would send the same voice twice.
-- **`DELETE` works without a running visit.** A voice that was heard in the last second must not come back the next day.
-- **A failed upload** is kept in the memory of the page and tried again for two and a half minutes. It is lost with the page. I did not want a recording to stay in the storage of a phone.
-- **No echo filter** (`echoCancellation: false`): nothing sounds while she speaks, and with it many phones change to the sound of a call. On a real phone this is the first thing to listen to.
+- **On the way to the show** she walks out of the house or off the bridge by herself, to the nearest free ground. A present in her hands must be put down first, as before every activity.
+- **A switch ends the show.** The other companion then stands where she is, as in Chapter Two. If she learned something new, the line says her name and the wand shines when she is in the lead.
+- **What needs a place** (lagoon, falls, crystals, garden) goes there. At a shared stage of 21 every one of these exists, because each subject has reached 21.
+- **A voice that is late:** after 2.5 seconds she performs without it, and it does not break into the show when it arrives.
+- **Evening in some shows:** for a few seconds the light of the world changes through the same factor that the end of a visit uses. The real time goes on.
 
 ### Found on the way, and fixed
 
-- `rehearse-migration.mjs` counted the row with the number of the version as damaged, so it failed on every export of a database that knows its version. The review of pull request 10 met that. The script now leaves that row out and asks for the right version instead, with a test that starts from the version before the newest one.
-- `local.mjs` served one block of `_headers` for every path. It follows the paths now, as Cloudflare does, so that the tests see the header of `/game/`.
+- **The first run on GitHub failed in two scenes of `abilities`.** One was a fault of the game: Chrome 145, the version there, never repeats an import that has failed as long as the page is open. After one lost file the wand said that she can try again, and stayed shut until the next visit. Here it had passed, because this container has version 159. `parts.js` (from pull request 11) now fetches the files of a part before it is imported, and the wand, its style sheet and the four books use it. The scene loses two different files now, and passes in 145 and 159. The other fault was in the test: it looked at the glow of the wand before the next picture was drawn.
+- **The second run failed in two other scenes.** `evening` had found a fault of the game: on a slow phone she can open the menu among the first 45 pictures, before the game has asked for the lights of a flight, which the shows borrow. They were then compiled in the middle of the show, and once more after it. The menu asks for them now. The new scene `early` draws four pictures a second and fails without the correction, with the same words as on GitHub. In `rabbit` the test was wrong, and nothing was left behind: it counted 450 ms and five pictures after the end, but a late picture is no more than 0.085 seconds of the game, so the last light was still there. The suite follows the clock of the game now.
+- Eight pages at once, to be as slow as that computer, showed one more weak place in the test: a line that stays for 3.5 seconds was looked for after it had gone. Every line is noted now as it appears.
+- An ability that was chosen in the middle of the bridge never began. The new browser suite found it.
+- The wand shone for the companion in the lead although the other one had learned something.
+- An ability that was earned while the game was closed, the usual case, was not announced. The wand shines now until she looks. For this the browser keeps one number for each companion on the device, and nothing else depends on it.
+- A show that was chosen in the air or on a deck of the garden began with a small jump in height.
+- On an upright phone the first advice lay over a part of the wand button.
+- `household.mjs` counted shaders by number only. It knows them by name now: fifteen from the beginning, and four that may come later once each.
+- `visits` failed once while three other heavy jobs ran. The cause was the test player: where one picture takes longer than the longest step of the game, all her steps with a key are equally wide, and she can miss a place for ever. After two tries she now walks there slowly, with the stick. Under such a load she missed 2 of 56 places before this correction and none of 56 after it.
+- The drops of teal on the crest at 20 did not lie on the feathers, and short feathers cut through long ones. Both are gone with the new crest.
 
 ### Tests I changed or added
 
-- **New:** `voice.test.mjs` (14 tests), `bubbles.test.mjs` (13), one more in the D1 suite, and the browser suite `bubbles.mjs` (14 scenes with a real recorder and a test signal). Three tests and the scene `spoiled` came with the first review, one test in `platform.test.mjs` and the scene `parts` after it, and one more test with the second: 15 files with a wrong clock, 27 with a wrong head or packet, blocks and clusters that are longer or shorter than they say, and a bubble that nobody can play. Six of the tests, one scene and the measured growth of a real bubble in the page came with the changes of 2026-12-24.
-- **Changed:** `companions.test.mjs`, `frame.test.mjs` and `chapter-two.test.mjs` know one more activity and one more shader. `platform.test.mjs` reads the header of each path. `household.mjs` allows a sixteenth shader program, which only the bubbles ask for, and a longer walk on a slow computer. `visits.mjs` shares its small file server (`shelf.mjs`) and its preview (`family-preview/server.js`) with the new suite. `family.mjs` looks on its ten screens that a waiting bubble lies on no button. No check asks for less than before.
+- **New:** `abilities.test.mjs` (16 tests on the real models, all forty in most of them) and the browser suite `abilities.mjs` (16 scenes). Eight mistakes that I planted on purpose were all found by the first. In `companions.test.mjs` one test for the way she looks up; it fails without the correction.
+- **Changed:** `progression.test.mjs`, `platform.test.mjs` and `frame.test.mjs` know the shared stage, the parts that come on demand and the new shaders. The ten screens of `family.mjs` have the wand on them. `household.mjs` see above. `review.js` and `preview.mjs` for the demonstration. No check was removed or made weaker.
 
 ### Verified results (this container, Node 24.24.0, headless Chromium with software drawing)
 
-- `node scripts/check.mjs`: 197/197 pass.
+- `node scripts/check.mjs`: 217/217 pass.
 - `node scripts/workerd/d1.mjs`: 8/8 pass.
-- Browser: all 16 suites passed here before a last simplification of a few lines in `bubbles.js`. On the final code all 14 scenes of `bubbles` pass in the Chrome 145 of GitHub, on two processor cores. The scene `spoiled` and the new test on Node fail with the old code. The complete run on this head is the check `browser` of the pull request.
-- Before the review: `bubbles` on one processor core, four at a time, 8 of 8 runs of all twelve scenes passed.
-- Against `main` with the same steps on the same machine, medians: the first picture comes after 0.48 instead of 0.47 s at stage 10 and after 0.60 s as before at stage 20. With a processor four times slower and a slow connection it is 4.04 instead of 4.00 s. Draw calls at stage 20 are 38 instead of 37, with both islands 60 instead of 58, and at stage 10 as before. The first download is 9 KB larger, and 22 KB more come when a bubble is near. The times and the counts are from before the change of 2026-12-24, which adds 1 KB to the start. While a bubble shows her the way, a picture takes two draw calls more, and nothing of it stays when it is gone. After ten bubbles in each direction there are as many buffers, textures, shader programs and audio contexts as after the first. More in `docs/voice-bubbles.md`.
-- The checks on GitHub and the build of Cloudflare stand on the pull request.
+- All 17 suites of `scripts/game/run-all.mjs` passed here on `ffbaf03`. On GitHub all but `abilities` passed in both runs. On `982be64` all 17 suites passed on GitHub. On this code all 16 scenes of `abilities` and all 14 of `bubbles` pass here in Chrome 145. Beside the wand the two new pictures of the station lie on nothing, on five screen sizes. The complete run on this head is the check `browser` of the pull request.
+- Creatures, house and garden of the stages 0–20 are the same as on `claude/voice-bubbles`, compared by checksum, except the phoenix from 12 to 20.
+- Before and after Chapter Three (tables in `docs/chapter-three.md`): the first picture comes as early as before, at stage 20 after 553 ms both times. The start sends 5.7 KB more, compressed. The other 45 to 50 KB come with the first touch of the wand. A show costs on average 0.93 times what standing still costs, its dearest single picture 1.4 times. Sixty large shows left no buffer, texture or program behind. These numbers are from before the new face.
 
 ### Not verified, and limitations
 
-- **No real phone.** Open questions there: the question for the microphone, how loud and clear a recorded voice is, and how smooth the flight is.
-- Everything was recorded from the test signal of Chromium. I have not heard a real voice.
-- Migration 8 was rehearsed on invented databases of every older version, not on an export of the real one.
-- Production and live links were not touched. The preview address of this branch on Cloudflare could not be opened from here.
-- A browser that cannot record WebM with Opus can only listen. On a device that plays no such file at all, a bubble stays, and blocks new ones to that girl, until it is heard on another device.
-- The recordings of Chromium and of ffmpeg were read here. Firefox and Safari write the same kind of file, but none of theirs was tried. What they record is refused with a friendly word if it should differ.
-- With a present in her hands she puts it down first, as before every other activity.
-- D1 Time Travel can bring back a deleted recording for seven days, for the owner of the account only.
+- **No real phone.** What to look at first on an old Android: the four finales, 34, 37, the first touch of the wand, and how fine lines of the new face look on a small screen.
+- **The four voices are missing**, as agreed. The way of a file through the game was tried with invented tones, which are not in the repository.
+- A present in the hands of a chick (stages 12 to 14) hides a part of her face, as before. The place is the same for all companions.
+- The previews are private pages of the owner. No link to them stands here.
+- Production and live links were not touched.
 
 ### Requested next actions for Muse
 
-1. Try to hear, delete or overwrite a bubble that is not yours: the parent's link, the sender, an invented or an old key, two devices, parallel requests.
-2. Try to send twice: a lost answer, a repeated key after the sister has listened, two tabs, a press in the wrong moment.
-3. Look for a way to lose a bubble that was not heard, or to keep one that was. New since the last review: she lets go of a bubble without a sound herself, and a listening that was stopped does nothing more.
-4. Look for a microphone that stays open: cancel, walk away, hide the page, sunset, a question that is answered late.
-5. Send files that are no voice: other containers, two tracks, a wrong length or clock, a damaged head, a huge body. Then listen to what was accepted.
-6. Read migration 8 and the rehearsal, and confirm that no row that was there changes.
-7. Look at the place of the station with many presents at stages 11, 12, 16 and 20, and at the way of the bubble in both directions.
-8. Look for a moment in which the waiting bubble hides something, lies on a button, points the wrong way or takes a touch that was meant for something else.
+1. Uneven totals: try to get an ability from one or two subjects, to lose one, or to get one twice. Compare worksheet, parent page and game.
+2. End shows in unkind moments: walk, fly, switch, open the bridge, hide the page, let the sun set, take a present, build a new stage while she performs. Afterwards the light, the garden, the boat, her pose and the memory have to be what they were.
+3. Press the wand quickly, twice, without a connection, and in the last second of a visit.
+4. Install an invented short file as a voice by the three steps in the document, on a copy, and see that nothing else has to be changed.
+5. Look at all forty for whatever does not fit the companion or the brief. The table in the document has one line for each.
+6. Reduced motion: no flight, no turning, no camera ride.
+7. Look for a place where the old face of the phoenix still shows, or where something that lies on her head, in her beak or beside it does not fit the new one: hats at each stage from 12 to 20, cup, brush, telescope, present, bed, bubbles.
 
 ### Release gates still pending (carried forward)
 
-- Test on a real older Android phone: the artwork, Chapter Two, the smaller buttons, the evening and the night, and now the voice bubbles. The review of pull request 10 says that this is still open, and the review of `d0fc6ef` asks for the microphone, a recording and its sound on such a phone before the release.
-- Before the merge of this branch: rehearse migration 8 on a fresh export of the production database (`scripts/rehearse-migration.mjs`), as the review of pull request 10 did for migration 7, and with the owner's permission. The review of `d0fc6ef` asks for it again, with a fresh backup. Once bubbles are in use, an export can hold a recording, so it stays private like the rest of it.
-- Every pushed branch gets a preview with the shared database `homework-preview`. The owner knows and accepts that its address is open to anyone who has the link, so use only synthetic data there, and no real voice. Whoever opens the preview of this branch first brings that database to migration 8, which older versions of the code ignore. The switch for preview addresses (`preview_urls`) is probably still off.
+- Test on a real older Android phone: the artwork, Chapter Two, the smaller buttons, the evening and the night, the voice bubbles, the shows, and the new face.
+- Pull request 11 first: its review, and the rehearsal of migration 8 on a fresh export of the production database (`scripts/rehearse-migration.mjs`) with the owner's permission. Chapter Three adds no migration of its own. Once bubbles are in use, an export can hold a recording, so it stays private and is deleted afterwards.
+- Every pushed branch gets a preview with the shared database `homework-preview`. The owner knows and accepts that its address is open to anyone who has the link, so use only synthetic data there, and no real voice. The first visit to a preview of this branch or of `claude/voice-bubbles` brings that database to migration 8, which older versions of the code ignore. The switch for preview addresses (`preview_urls`) is probably still off.
+- The four voice files. The owner has chosen them on 2026-12-24 (four clips from Freesound, all marked CC0 there). They have to be downloaded with an account and are not here yet. Installing them, with movements that follow the real sound, is the next task on this branch.
 - No merge or production rollout until the owner approves.
+
+### Character voice integration (2026-12-25)
+
+PR 11 has been merged. The four owner-selected, CC0 Freesound MP3 previews
+are installed in PR 12, unmodified, with exact SHA-256 checks and source
+notices. The dragon and winged cat use their own voices at stage 21; the
+phoenix and space rabbit at stage 22. The browser suite verifies that each
+first ability plays its bundled voice exactly once. No progression, database,
+time or other mechanics were changed. No merge or deployment authorized for
+PR 12.
+
+CI found that the real phoenix clip made its reduced-motion still picture
+outlast the six-second browser check. Reduced motion now retains the full
+clip and a short fade, without waiting for the animated ending. Normal
+motion and the exact source clips are unchanged. A regression covers the
+actual lengths of all four recordings.

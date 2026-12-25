@@ -13,10 +13,12 @@ import { backstage } from './rig.js';
 import { tray } from './props.js';
 import { footing, nearness, offered, routines } from './routines.js';
 import { captions } from './vistas.js';
+import { enchanter } from './wand.js';
 import {
   origin,
   west,
   east,
+  midpoint,
   span,
   walkingSpeed,
   arrival,
@@ -101,7 +103,10 @@ export function createGame(sendGift, picture = (name) => './faces/' + name + '.s
     shown = 0,
     used = null,
     turns = 0;
-  const meeting = friendSpot();
+  const meeting = friendSpot(),
+    // What is left of the way down, for somebody who came out of the air over a
+    // place where she cannot stand.
+    slip = { x: 0, z: 0 };
   let p,
     fly = false,
     altitude = 0,
@@ -223,6 +228,7 @@ export function createGame(sendGift, picture = (name) => './faces/' + name + '.s
       // Full teardown only when the player changes (demo profile switch).
       // Progress and gift updates are applied incrementally by update().
       sky.dispose();
+      caster.drop();
       dispose(scene);
       station.drop();
       camera.clear();
@@ -278,6 +284,7 @@ export function createGame(sendGift, picture = (name) => './faces/' + name + '.s
       wear: (kind) => wear(crew[lead], kind, data.player === 'beginner'),
       // A dish that is ready goes along to the table.
       finish(active) {
+        if (active.about.show) return alight(active.about.show.goal);
         const { carry: dish } = active.routine.next?.(active.about) ?? {};
         if (!dish) return;
         load = dish;
@@ -318,6 +325,7 @@ export function createGame(sendGift, picture = (name) => './faces/' + name + '.s
     sunset() {
       input.reset();
       station.sunset();
+      caster.sunset();
       fly = preview = false;
       target = null;
       $('hint').textContent = '';
@@ -422,10 +430,22 @@ export function createGame(sendGift, picture = (name) => './faces/' + name + '.s
     }
     gifts.cancel();
     station.leave();
+    caster.leave();
     // Whoever leaves a boat in the middle of the lagoon is there, not ashore.
-    const ashore = activities.stop(t);
-    if (ashore) Object.assign(p, { x: ashore.x, z: ashore.z });
+    const show = activities.running?.about.show,
+      ashore = activities.stop(t);
+    if (ashore && show) alight(ashore);
+    else if (ashore) Object.assign(p, { x: ashore.x, z: ashore.z });
     skyView = null;
+  }
+  // She comes down from a show in the air, or ends it at another place: from
+  // now on she stands there, on the grass and never on the roof.
+  function alight(q) {
+    const at = advance(q, q.x, q.z, area, false, grounds());
+    if (land.house && inHome(at.x - land.x, at.z)) at.z = front + 0.9;
+    Object.assign(slip, { x: q.x - at.x, z: q.z - at.z });
+    Object.assign(p, { x: at.x, z: at.z, floor: 0 });
+    altitude = Math.max(0, altitude - level(p, land, false, false));
   }
   function goFloor(floor) {
     stand();
@@ -701,6 +721,7 @@ export function createGame(sendGift, picture = (name) => './faces/' + name + '.s
     }
     if (id === 'swap') return swap();
     if (id === 'magic') return magic();
+    if (id === 'wand') return caster.tap();
     if (id.startsWith('pick')) return pick(Number(id.slice(4)));
     if (id === 'floor' && !$('floor').hidden) {
       goFloor(p.floor < land.house.plan.length - 1 ? p.floor + 1 : p.floor - 1);
@@ -943,7 +964,7 @@ export function createGame(sendGift, picture = (name) => './faces/' + name + '.s
     // Quiet moments have come, after the first pictures.
     settled: () => shown > 45,
     idle: () => !target && !fly && !activities.current(t),
-    free: () => awake() && !activities.current(t) && !skyView,
+    free: () => awake() && !activities.current(t) && !skyView && !caster.open,
     room,
     // The width of one point of the picture.
     pixel: () => distance / canvas.width,
@@ -964,6 +985,76 @@ export function createGame(sendGift, picture = (name) => './faces/' + name + '.s
     prepare: () => islands[other(data.player)] ?? addIsland(other(data.player)),
     open: () => openBridge(false, true),
   });
+  // The magic wand, and what a show may ask of the game (spells.js).
+  const caster = enchanter({
+    renderer,
+    camera,
+    note,
+    still: reduced,
+    say: toast,
+    // The shows are drawn with the lights of a flight and of the activities.
+    // Whoever is quick opens the menu before the quiet moment for them comes.
+    prime: () => prime('play'),
+    get scene() {
+      return scene;
+    },
+    get pet() {
+      return pet;
+    },
+    // Which of her two companions she leads, and what the other one is called.
+    get lead() {
+      return lead;
+    },
+    get friend() {
+      return callNames[crew[1 - lead]?.pet.kind ?? pet.kind];
+    },
+    get player() {
+      return data.player;
+    },
+    get land() {
+      return land;
+    },
+    // How high above the grass she is: in the air, or on a deck of the garden.
+    get height() {
+      return altitude + level(p, land, false, false);
+    },
+    get outfit() {
+      return crew[lead].dressed;
+    },
+    now: () => t,
+    here: () => p,
+    awake,
+    // Whether she has her paws free. A present, a dish and whatever else she is
+    // busy with come first.
+    free: () => !pet.egg && !gifts.held && !gifts.pending && !load && !skyView && !station.busy && !station.watching && !activities.current(t),
+    // A show needs the open sky and firm ground: out of the house and off the
+    // bridge she walks before it begins.
+    outside: () => !indoors(p, land) && !crossing(p.x),
+    out(then) {
+      if (crossing(p.x)) aim({ x: p.x < midpoint ? west - 2.4 : east + 2.4, z: 0 });
+      else {
+        if (p.floor) goFloor(0);
+        aim({ x: land.x + left + houseWidth / 2, z: front + 1.3 });
+      }
+      target.at(-1).then = then;
+    },
+    perform(show) {
+      stand();
+      fly = preview = false;
+      target = null;
+      jump.start = -10;
+      activities.perform('spell', vec(p.x, 0, p.z), t, { show, side: show.hand, long: pet.long });
+      engaged = area;
+      const other = friend();
+      if (other && !other.pet.egg && !other.rest && !other.p.floor && side(other.p.x) === area && !indoors(other.p, land)) {
+        const seat = show.audience(other.p, other.pet.long > 0);
+        if (seat) Object.assign(other, { gesture: null, goal: seat });
+      }
+    },
+    stop: () => activities.current(t) === 'spell' && stand(),
+    // For how long this show has been running, or -1.
+    held: (show) => (show && activities.current(t) && activities.running.about.show === show ? t - activities.running.start : -1),
+  });
   const input = inputs(
     canvas,
     action,
@@ -980,7 +1071,7 @@ export function createGame(sendGift, picture = (name) => './faces/' + name + '.s
       zoom = clamp(zoom + delta * 0.00082, 0.518, 1.113);
     },
   );
-  for (const id of ['travel', 'camera', 'action', 'flight', 'floor', 'floorDown', 'gardenAction', 'pick0', 'pick1', 'pick2', 'pick3']) $(id).onclick = () => action(id);
+  for (const id of ['travel', 'camera', 'wand', 'action', 'flight', 'floor', 'floorDown', 'gardenAction', 'pick0', 'pick1', 'pick2', 'pick3']) $(id).onclick = () => action(id);
   for (const i of [0, 1]) $('pet' + i).onclick = () => awake() && (i === lead ? magic() : swap(i));
   // Everything about the companion who is not in the lead, for one frame.
   function accompany(dt) {
@@ -1011,7 +1102,8 @@ export function createGame(sendGift, picture = (name) => './faces/' + name + '.s
     }
     if (!shown && !other.goal) return;
     const slope = deckHere ? Math.atan((deck(q.x + 0.4) - deck(q.x - 0.4)) / 0.8) : 0;
-    tend(other, { t, dt, base, inside, slope, lead: { p }, close: together && d < 9, reduced });
+    const watch = together && activities.current(t) === 'spell';
+    tend(other, { t, dt, base, inside, slope, lead: { p: watch ? pet.root.position : p }, close: together && d < 9, watch, reduced });
     if (!together) return;
     const two = crew[1].pet.stage >= 19;
     Object.assign(meeting, { here: true, x: q.x - land.x, z: q.z, y: base, floor: q.floor, height: inside ? 1 : 2, kind: two ? 'petPlay' : 'greet', label: two ? words[pairs[(meeting.pick ?? 0) % pairs.length]] : 'שלום' });
@@ -1041,7 +1133,7 @@ export function createGame(sendGift, picture = (name) => './faces/' + name + '.s
       // The wider ground and a third storey need a little more of the sky.
       tall = land.shape.wide || land.house?.plan.length > 2;
     // Something at the bubble blower may be worth looking at instead of her.
-    const scenery = station.view(aspect);
+    const scenery = station.view(aspect) ?? caster.view(aspect);
     const travel = clamp(((scenery ? mix(p.x, scenery.x, scenery.k) : p.x) - west) / span, 0, 1);
     const blend = travel * travel * (3 - 2 * travel);
     const above = ready() && onBridge(p) ? deck(p.x) : 0;
@@ -1161,6 +1253,7 @@ export function createGame(sendGift, picture = (name) => './faces/' + name + '.s
           goFloor(s.floor);
           approach(s);
         } else if (next.spot) use(next.spot);
+        else next.then?.();
       } else {
         dx = (next.x - p.x) / d;
         dz = (next.z - p.z) / d;
@@ -1200,7 +1293,8 @@ export function createGame(sendGift, picture = (name) => './faces/' + name + '.s
     if (mag > 0.111) angle = mix(angle, clamp(dx, -1, 1) * 0.965, 1 - Math.exp(-dt * 9));
     const here = local();
     const inside = indoors(p, land);
-    altitude = mix(altitude, fly ? 1.986 : 0, 1 - Math.exp(-dt * 6.2));
+    // From high up, out of a show, she comes down no faster than she can glide.
+    altitude = Math.max(mix(altitude, fly ? 1.986 : 0, 1 - Math.exp(-dt * 6.2)), altitude > 2.1 ? altitude - dt * 8 : 0);
     const leaping = clamp((t - jump.start) / jump.seconds, 0, 1),
       air = Math.sin((jump.float ? leaping ** 0.7 : leaping) * pi),
       hop = air * jump.height;
@@ -1213,18 +1307,23 @@ export function createGame(sendGift, picture = (name) => './faces/' + name + '.s
       land.house.fade(behind);
     }
     elevation = mix(elevation, inside ? p.floor * step : 0, 1 - Math.exp(-dt * 8));
-    const y = level(p, land, inside, crossingNow) + elevation;
+    let y = level(p, land, inside, crossingNow) + elevation;
     pose = activities.pose(t);
     const active = activities.current(t);
+    // In a show she is as high above the grass as the show says, wherever she
+    // was when it began, and looks where it leads her.
+    if (pose.altitude !== undefined) [altitude, y] = [pose.altitude, 0];
+    for (const k in slip) slip[k] *= Math.exp(-dt * 6.2);
     // The newer friend is on the left of a pair, and turns to the other one.
-    if (active) angle = mix(angle, lead && activities.running === meeting.show ? facing : 0.08, 1 - Math.exp(-dt * 8));
+    if (pose.heading === undefined) angle -= tau * Math.round(angle / tau);
+    if (active) angle = mix(angle, pose.heading ?? (lead && activities.running === meeting.show ? facing : 0.08), 1 - Math.exp(-dt * 8));
     // On a swing, in a tub or in a boat she is where the seat is.
     const seat = pose.seat,
       k = seat?.k ?? 0;
     pet.root.position.set(
-      p.x + (pose.drift || 0) * 0.266 + (seat ? (seat.x - p.x) * k : 0),
+      p.x + slip.x + (pose.drift || 0) * 0.266 + (seat ? (seat.x - p.x) * k : 0),
       y + (pose.raise || 0) - (pose.swim || 0) * 0.089 + (pose.bob || 0) * 0.038,
-      p.z + (seat ? (seat.z - p.z) * k : 0),
+      p.z + slip.z + (seat ? (seat.z - p.z) * k : 0),
     );
     // To use a thing on her other side she turns round by way of the viewer,
     // and in the middle of the turn her mirror image takes over.
@@ -1232,11 +1331,14 @@ export function createGame(sendGift, picture = (name) => './faces/' + name + '.s
     facing = reduced ? away : clamp(facing + away * dt * 7, -1, 1);
     const round = (1 - Math.abs(facing)) * (facing < 0 ? -1 : 1) * (pet.long ? 1.35 : 0.6);
     pet.root.scale.x = facing < 0 ? -1 : 1;
-    pet.root.rotation.set(0, angle + (pose.drift || 0) * 0.217 + round, pose.tip || 0);
+    // After a pirouette she looks the way she did before, not one turn further.
+    const way = angle + (pose.drift || 0) * 0.217 + round;
+    pet.root.rotation.set(0, way - tau * Math.round(way / tau), pose.tip || 0);
     // On the arched bridge the contact shadow leans with the boards.
     const slope = crossingNow ? Math.atan((deck(p.x + 0.4) - deck(p.x - 0.4)) / 0.8) : 0;
     pet.root.visible = !pose.lens;
     pet.update(reduced ? 1 : t, { walk: Math.min(mag, 1), fly, altitude, inside, hop, air: jump.flutter || jump.float ? air : 0, slope, ...pose });
+    pose.dress?.();
     pet.root.updateMatrixWorld();
     activities.render(pose, { inside });
     carry(load, pet, (inside ? 1 : 1 / 0.536) * pet.reach, reduced ? 0 : Math.sin(t * 5) * mag);
@@ -1245,11 +1347,12 @@ export function createGame(sendGift, picture = (name) => './faces/' + name + '.s
     // Light runs over the grass where the phoenix takes off and where she lands.
     if (pet.lights && winged !== (fly || altitude > 0.3)) {
       winged = !winged;
-      trail?.ring(t, p.x, y + 0.5, p.z);
+      trail?.ring(t, pet.root.position.x, y + 0.5, pet.root.position.z);
     }
     trail?.update(t, pet.lights ?? (() => [{ x: p.x, y: y + altitude + hop + pet.height * 0.4, z: p.z }]), pet.leap && !inside && (altitude > 0.5 ? mag > 0.1 || fly : hop > 0.25), pet.lights ? 0.14 : 0.4, camera);
     accompany(dt);
     station.update(dt);
+    caster.update();
     for (const guest of residents) {
       const spot = guest.spot,
         island = islands[other(data.player)];
@@ -1460,6 +1563,10 @@ export function createGame(sendGift, picture = (name) => './faces/' + name + '.s
     // Which voice bubbles wait, and when the server was asked for that.
     setVoice(signs, asked) {
       station.set(signs, asked?.[0]);
+    },
+    // What all three subjects have reached together.
+    setShared(stage) {
+      caster.set(stage);
     },
     set(next) {
       apply(next);

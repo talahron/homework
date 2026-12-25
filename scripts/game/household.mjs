@@ -18,21 +18,26 @@ import { frames, painting, photograph, sparing } from './sparing.mjs';
 
 export const all = (n) => ({ math: n, english: n, reading: n });
 // So many shaders are asked for while the page opens (public/game/primer.js).
-// One more would make her wait in the middle of a game. Only the soap bubble
-// has its own, and asks for it as soon as she comes near (bubbles.js).
+// One more would make her wait in the middle of a game. A few things have their
+// own, and ask for each of them once and ahead of time: the soap bubble as soon
+// as she comes near (bubbles.js), the light of the shows with the menu of the
+// wand, and that of a twin when the show begins that she appears in
+// (lightwork.js). Each is known by a word that no other shader has.
 export const programs = 15;
-const later = 1;
-const linked = (most) => {
+const later = { bubble: 'gone', ink: 'reveal', motes: 'burst', twin: 'melt', 'moving twin': 'melt PARTS' };
+const linked = ([most, later]) => {
+  const known = [];
   let n = 0;
   const { linkProgram } = WebGL2RenderingContext.prototype;
   WebGL2RenderingContext.prototype.linkProgram = function (program) {
-    if (++n > most) {
-      const text = this.getAttachedShaders(program).map((shader) => this.getShaderSource(shader)).join('\n'),
-        about = [...new Set(text.match(/#define (?:OPAQUE|PARTS)|(?<=uniform \w+ )\w+/g))].join(' ');
+    const text = this.getAttachedShaders(program).map((shader) => this.getShaderSource(shader)).join('\n'),
+      about = text.match(/(?<=#define )(?:OPAQUE|PARTS)|(?<=uniform [^;]*)\b\w+(?=[,;[])/g),
+      name = Object.keys(later).findLast((name) => later[name].split(' ').every((word) => about.includes(word)));
+    if (name ? known.includes(name) : ++n > most)
       setTimeout(() => {
-        throw Error('a shader was made while playing: ' + about);
+        throw Error('a shader was made while playing: ' + (name ? name + ' again' : [...new Set(about)].join(' ')));
       });
-    }
+    known.push(name);
     return linkProgram.call(this, program);
   };
 };
@@ -77,7 +82,7 @@ export async function household(stages, { parts = 12 } = {}) {
       wrong = [],
       asked = [];
     if (quick) await page.addInitScript(sparing);
-    await page.addInitScript(linked, programs + later);
+    await page.addInitScript(linked, [programs, later]);
     page.setDefaultTimeout(30000);
     page.on('pageerror', (e) => wrong.push(e.message));
     page.on('request', (r) => {
@@ -139,26 +144,35 @@ export async function household(stages, { parts = 12 } = {}) {
         }
         return [+dataset.x, +dataset.z];
       });
-    async function axis(name, goal, slack) {
+    async function axis(name, goal, slack, gently) {
       const at = +(await page.getAttribute('canvas', 'data-' + name)),
         d = goal > at ? 1 : -1;
       if (Math.abs(goal - at) <= slack) return;
       const key = 'Arrow' + (name === 'x' ? (d > 0 ? 'Right' : 'Left') : d > 0 ? 'Down' : 'Up');
-      await page.keyboard.down(key);
+      if (gently) {
+        const r = await page.locator('#joystick').boundingBox(),
+          push = [name === 'x' ? d : 0, name === 'x' ? 0 : d].map((v) => v * r.width * 0.12);
+        await page.mouse.move(r.x + r.width / 2, r.y + r.height / 2);
+        await page.mouse.down();
+        await page.mouse.move(r.x + r.width / 2 + push[0], r.y + r.height / 2 + push[1]);
+      } else await page.keyboard.down(key);
       try {
         await page.waitForFunction(([n, g, d]) => +document.querySelector('canvas').dataset[n] * d >= g * d, [name, goal - d * slack * 0.5, d], { timeout: 60000 });
       } catch {
         throw Error('cannot walk to ' + name + ' ' + goal + ' from ' + JSON.stringify(await state()));
       } finally {
-        await page.keyboard.up(key);
+        await (gently ? page.mouse.up() : page.keyboard.up(key));
       }
     }
     // First depth, then across: that way she passes a doorway at the front.
-    // Whoever has come to rest too far away walks back.
+    // Whoever has come to rest too far away walks back. Where a picture takes
+    // longer than the longest step of the game, all her steps with a key are
+    // equally wide, and they can miss a place for ever. So after two tries she
+    // goes there slowly, with the stick.
     async function walk(x, z, slack = 0.16) {
-      for (let i = 0, far = 1; i < 5 && far > slack; i++) {
-        if (z !== undefined) await axis('z', z, slack);
-        if (x !== undefined) await axis('x', x, slack);
+      for (let i = 0, far = 1; i < 16 && far > slack; i++) {
+        if (z !== undefined) await axis('z', z, slack, i > 1);
+        if (x !== undefined) await axis('x', x, slack, i > 1);
         const at = await stopped();
         far = Math.max(...[x, z].map((goal, k) => Math.abs((goal ?? at[k]) - at[k])));
       }

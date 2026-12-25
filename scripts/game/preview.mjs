@@ -14,11 +14,26 @@ const js = await build({
   write: false,
   legalComments: 'none',
   // faces.mjs writes files only when it is run by itself.
-  define: { 'import.meta.main': 'false', 'import.meta.url': '""' },
-  // `worlds.js?v=5` and `worlds.js` are one file, and it is needed once.
+  define: { 'import.meta.main': 'false', 'import.meta.url': 'location.href' },
   plugins: [{
+    // `worlds.js?v=5` and `worlds.js` are one file, and it is needed once.
     name: 'one copy',
     setup: ({ onResolve }) => onResolve({ filter: /\?v=\d+$/ }, ({ path, resolveDir }) => ({ path: resolve(resolveDir, path.replace(/\?.*/, '')) })),
+  }, {
+    // The menu of the wand fetches its style sheet and a companion her voice.
+    // Here there is nothing to fetch from, so both are inside.
+    name: 'all in one file',
+    setup({ onLoad }) {
+      const change = (name, part, into) =>
+        onLoad({ filter: RegExp('game/' + name + '\\.js$') }, ({ path }) => {
+          const text = readFileSync(path, 'utf8');
+          if (!part.test(text)) throw Error(name + '.js does this in another way now');
+          return { contents: text.replace(part, into) };
+        });
+      change('fan', /Object\.assign\(document\.createElement\('link'\), \{[^}]*fan\.css[^}]*\}\)/, () => "Object.assign(document.createElement('style'), { textContent: " + JSON.stringify(read('../../public/game/fan.css')) + ' })');
+      change('voices', /(?<=^export const files = ).*(?=;$)/m, (list) =>
+        list.replace(/'([\w-]+)\.(\w+)'/g, (_, name, kind) => "'data:audio/" + ({ m4a: 'mp4', mp3: 'mpeg' }[kind] ?? kind) + ';base64,' + readFileSync(new URL('../../public/game/' + name + '.' + kind, root), 'base64') + "'"));
+    },
   }, {
     // Every part is in the one file already.
     name: 'nothing to fetch',

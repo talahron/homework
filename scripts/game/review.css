@@ -49,6 +49,11 @@
 .panel output {
   color: #ffdb9a;
 }
+.panel #shared {
+  margin: 0 0 9px;
+  font-size: 13px;
+  color: #ffdb9a;
+}
 .panel #compare {
   width: 100%;
 }

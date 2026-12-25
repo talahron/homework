@@ -119,7 +119,7 @@ These tools are never installed or executed on the Cloudflare Worker.
 
 ## Separate 3D game
 
-[Play and review instructions](docs/game.md) · [Item and unlock matrix](docs/matrix.md) · [Chapter Two](docs/chapter-two.md) · [Earned game time](docs/game-time.md) · [Voice bubbles](docs/voice-bubbles.md)
+[Play and review instructions](docs/game.md) · [Item and unlock matrix](docs/matrix.md) · [Chapter Two](docs/chapter-two.md) · [Chapter Three](docs/chapter-three.md) · [Earned game time](docs/game-time.md) · [Voice bubbles](docs/voice-bubbles.md)
 
 The optional `/game/` entry uses the same child link fragment and the existing
 approval counts. The worksheet keeps the original independent SVG. The standalone
@@ -184,7 +184,9 @@ at the owner's request. Math and English settings and all access links
 remain the same.
 
 World art is in `public/worlds.js` (stages 0–10) and `public/worlds-two*.js`
-(stages 11–20, loaded only for a world that has grown that far); update only the
+(stages 11–20, loaded only for a world that has grown that far). Stages 21–40 are
+abilities of the companions in the game, one for each stage that all three subjects
+have reached; their names are in `public/abilities.js`. Update only the
 local artwork and stage rules to extend the game. The parent authorization and persistence rules
 are in `world.mjs` and `app.mjs`. The browser checks approval counts and the active set every
 10 seconds while visible, animates growth, and automatically reloads on a

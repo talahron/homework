@@ -309,6 +309,26 @@ test('the phoenix laughs and sleeps with closed eyes that lie on her face, at ev
   }
 });
 
+test('however far she looks up, the phoenix shows her face and never the underside of her chin', () => {
+  // How far her face points upwards. The camera looks down at her at 0.43.
+  const way = new T.Vector3(),
+    up = (n, nod) => {
+      const pet = createSecond(group(), 'advanced', n);
+      let most = -9;
+      for (let t = 20; t < 24; t += 1 / 30) {
+        pet.update(t, { act: { ...calm, nod } });
+        pet.root.updateMatrixWorld(true);
+        if (t > 22) most = Math.max(most, Math.asin(way.setFromMatrixColumn(pet.head.matrixWorld, 2).normalize().y));
+      }
+      return most;
+    };
+  for (const n of [12, 14, 15, 17, 20]) {
+    const [level, little, far, most] = [0, -0.1, -0.56, -1.2].map((nod) => up(n, nod));
+    assert(little - level > 0.05 && far - little > 0.05, 'she does look up at ' + n + ': ' + [level, little, far]);
+    assert(Math.max(far, most) < 0.55, 'at ' + n + ' her face points up by ' + Math.max(far, most).toFixed(2));
+  }
+});
+
 test('an accessory gives its shapes back once: when it is changed, taken off, or its wearer grows', () => {
   for (const child of girls)
     for (const [make, older] of [

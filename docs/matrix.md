@@ -45,13 +45,13 @@ ID | Child | Stage | Appearance and replacements | Action
 `wideLand` | Both | 12–20 | The ground grows towards the back and the front to 1.5 times its walkable area. Both bridge docks, every old coordinate and every present stay where they were. | walk
 `secondShell` | Both | 12 | Two halves of the second shell beside the hatchling while she stands outside. | —
 `bunny` | יובל | 12–14 | Moon bunny, round and silver blue #eef3ff–a9b8f2, violet and aqua eyes with a star glint, soft drooping ears, crescent on the brow and a small star tail. Two portraits switch between her and the cat. | hop
-`chick` | שקד | 12–14 | Phoenix chick, a ball of peach and gold down #fff2cc–f39a62 with rosy cheeks, large teal eyes, a tuft, small wings and a sun drop on the brow. Two portraits switch between her and the dragon. | hop
+`chick` | שקד | 12–14 | Phoenix chick, an egg of peach and gold down #fff2cc–f39a62 with rosy cheeks, calm teal eyes, a small bent beak, a tuft, small wings and a sun drop on the brow. Two portraits switch between her and the dragon. | hop
 `bunnyTufts` | יובל | 13–14 | Cheek and brow tufts, a springy hop and one playful ear that flops and wiggles. | —
 `chickDown` | שקד | 13–14 | Layered down on chest and cheeks, a teal row in the wings and a fluttering hop. | —
 `firstStars` | יובל | 14–20 | Delicate constellations on the flanks, brighter star tail with its first ribbon of light. | —
 `chickCrest` | שקד | 14 | First soft crest feathers and three short tail plumes. | —
 `leveret` | יובל | 15–16 | Young hare: long slim forelegs, arched back, smaller head and tall ears held upright. | —
-`fledgling` | שקד | 15–16 | Young phoenix: long legs, a neck like a swan, a slender face with almond eyes, wings that fold into a smooth drop and a first real train. | —
+`fledgling` | שקד | 15–16 | Young phoenix: long legs, a neck like a swan, a fine head with long calm eyes and a slender beak, wings that fold into a smooth drop and a first real train. | —
 `starGlow` | יובל | 16–20 | The constellations, ear veins and brow crescent glow softly. | flourish
 `goldTips` | שקד | 16–20 | Luminous golden tips on wings and train and a fuller, finer crest. | flourish
 `moonRabbit` | יובל | 17–20 | The ears spread sideways into translucent blue and violet sails with a constellation in each. On the ground they are natural ears again. | fly
@@ -62,7 +62,7 @@ ID | Child | Stage | Appearance and replacements | Action
 `cometTail` | יובל | 19–20 | Longer comet ribbons with drifting stars and a collar with a moon pendant. | —
 `sunTrain` | שקד | 19–20 | Teal and violet jewels in the upturned train and a golden torc. | —
 `moonCrown` | יובל | 20 | Moon and star diadem and the fullest luminous comet tail. | celebrate
-`phoenixCrown` | שקד | 20 | Regal crest of nine flames with teal drops and a golden diadem, nine flowing sunset plumes. | celebrate
+`phoenixCrown` | שקד | 20 | Regal crest of nine plumes, the long ones with an eye of teal, and a golden diadem of five flames, nine flowing sunset plumes. | celebrate
 
 ## אנגלית · home
 
@@ -149,3 +149,30 @@ ID | Child | Stage | Appearance and replacements | Action
 `fireflies` | Both | 19–20 | Ring of glowing flowers around a glass lily, with floating lights that follow a visitor. | release the lights
 `pavilion` | Both | 20 | Star pavilion / blossom pavilion at the back, raised on two steps. | —
 `fountain` | Both | 20 | Floating starlight fountain / enchanted spring in the pavilion. | start the show of light, water and sound
+
+## כל המקצועות יחד · abilities
+
+One for every stage that all three subjects have reached, so the lowest of the three raw totals counts. Odd stages teach the dragon and the winged cat, even stages the phoenix and the moon rabbit. What each of them is: [chapter-three.md](chapter-three.md).
+
+Shared stage | שקד | יובל
+---|---|---
+21 | קול הדרקונית | קול החתולה
+22 | קול הפניקס | קול ארנבת החלל
+23 | מכחול הזנב | חוט הכוכבים
+24 | נוצת המשאלה | קפיצת אפס כבידה
+25 | משב כנפיים קסום | הליכה על חוט ירח
+26 | מראת האגם | אוזני הסקייטרית
+27 | הד הרים | אלופת שיווי המשקל
+28 | שירת השחר | אוריגמי האוזניים
+29 | תעופה דרך הקשת | הצלת כוכב נופל
+30 | גלימת השמש | ארנבת השביט
+31 | פסל האור | חתולת העננים
+32 | קליגרפיית הנוצות | תזמורת האוזניים
+33 | מגן הכנפיים | קרקס החישוקים
+34 | מקלעת המפל | הקפת כוכבי לכת
+35 | קסם הקריסטלים | פסנתר הכפות
+36 | קן של זהב | שער הירח
+37 | נשימת האביב | רקדנית האגם
+38 | מרוץ השמש | גלישה על טבעת שבתאי
+39 | מלכת הרי הדרקונים | קרקס הכוכבים המלכותי
+40 | לידת השחר | רקדנית הגלקסיות

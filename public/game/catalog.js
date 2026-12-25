@@ -254,15 +254,15 @@ two('math', 'beginner', [
   ['moonCrown', 20, 20, 'Moon and star diadem and the fullest luminous comet tail.', 'celebrate'],
 ]);
 two('math', 'advanced', [
-  ['chick', 12, 14, 'Phoenix chick, a ball of peach and gold down #fff2cc–f39a62 with rosy cheeks, large teal eyes, a tuft, small wings and a sun drop on the brow. Two portraits switch between her and the dragon.', 'hop'],
+  ['chick', 12, 14, 'Phoenix chick, an egg of peach and gold down #fff2cc–f39a62 with rosy cheeks, calm teal eyes, a small bent beak, a tuft, small wings and a sun drop on the brow. Two portraits switch between her and the dragon.', 'hop'],
   ['chickDown', 13, 14, 'Layered down on chest and cheeks, a teal row in the wings and a fluttering hop.'],
   ['chickCrest', 14, 14, 'First soft crest feathers and three short tail plumes.'],
-  ['fledgling', 15, 16, 'Young phoenix: long legs, a neck like a swan, a slender face with almond eyes, wings that fold into a smooth drop and a first real train.'],
+  ['fledgling', 15, 16, 'Young phoenix: long legs, a neck like a swan, a fine head with long calm eyes and a slender beak, wings that fold into a smooth drop and a first real train.'],
   ['goldTips', 16, 20, 'Luminous golden tips on wings and train and a fuller, finer crest.', 'flourish'],
   ['phoenix', 17, 20, 'Broad wings in five rows of feathers and a long draped train. She hovers upright, stretches out in level flight and draws ribbons of golden light.', 'fly'],
   ['phoenixMane', 18, 20, 'Silken mane down the nape, longer neck and seven train plumes.', 'dance'],
   ['sunTrain', 19, 20, 'Teal and violet jewels in the upturned train and a golden torc.'],
-  ['phoenixCrown', 20, 20, 'Regal crest of nine flames with teal drops and a golden diadem, nine flowing sunset plumes.', 'celebrate'],
+  ['phoenixCrown', 20, 20, 'Regal crest of nine plumes, the long ones with an eye of teal, and a golden diadem of five flames, nine flowing sunset plumes.', 'celebrate'],
 ]);
 two('english', 'both', [
   ['smallBed', 11, 20, 'Moon basket with a cloud pillow / woven nest bed with a feather quilt. In the shared bedroom at 11–15, in the private room from 16.', 'sleep'],

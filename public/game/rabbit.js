@@ -1,5 +1,5 @@
 import * as T from './three.js';
-import { almond, balance, calm, coat, gold, lids, ovum, plume, sides, skin, smiles, trailing } from './anatomy.js';
+import { almond, balance, calm, coat, gape, gold, lids, ovum, plume, sides, skin, smiles, trailing } from './anatomy.js';
 import { rig } from './rig.js';
 import { batch, blend, clamp, diamond, group, halo, leaf, lit, oval, paint, pi, relief, ring, sculpt, shadow, spark, sweep, tau, thin, vec } from './shape.js';
 
@@ -181,8 +181,9 @@ function ear(parent, d, { long, wide, glow = 0, crown = 0, tones }) {
     cy = new Float32Array(rows * 2 + 1),
     turn = new Float32Array(rows * 2 + 1);
   let was = '';
-  return (open, droop, flop, wave, back) => {
-    const key = [open, droop, flop, wave, back].map((v) => v.toFixed(3)).join();
+  const pose = (open, droop, flop, wave, back, curl = 0) => {
+    pose.now = [open, droop, flop, wave, back, curl];
+    const key = pose.now.map((v) => v.toFixed(3)).join();
     if (key === was) return;
     was = key;
     const steps = rows * 2,
@@ -193,8 +194,9 @@ function ear(parent, d, { long, wide, glow = 0, crown = 0, tones }) {
     for (let i = 0; i <= steps; i++) {
       const v = i * s,
         hang = clamp((v - 0.1) / 0.32, 0, 1),
-        tip = clamp((v - 0.5) / 0.22, 0, 1);
-      const rest = 0.1 + 0.16 * v + droop * (0.5 + 2.1 * hang * hang * (3 - 2 * hang)) + flop * 2.2 * tip * tip * (3 - 2 * tip),
+        tip = clamp((v - 0.5) / 0.22, 0, 1),
+        hook = clamp((v - 0.3) / 0.7, 0, 1);
+      const rest = 0.1 + 0.16 * v + droop * (0.5 + 2.1 * hang * hang * (3 - 2 * hang)) + flop * 2.2 * tip * tip * (3 - 2 * tip) + curl * hook * hook * (3 - 2 * hook),
         sail = 0.72 + 0.62 * v + wave * (0.25 + 0.75 * v);
       const a = rest + (sail - rest) * open;
       turn[i] = a;
@@ -255,7 +257,11 @@ function ear(parent, d, { long, wide, glow = 0, crown = 0, tones }) {
     geo.attributes.position.needsUpdate = geo.attributes.normal.needsUpdate = true;
     // Only an open sail is see-through.
     thin(material, open > 0.04 ? 1 - 0.24 * open : 1);
+    pose.tip.set(d * cx[steps], cy[steps], -back);
   };
+  // Where the ear ends, for whoever lets light come from there.
+  pose.tip = vec(0, long, 0);
+  return pose;
 }
 const rgbOf = (c) => blend(c, c, 0);
 
@@ -335,7 +341,8 @@ function face(head, { tones, kit, stage, blink, wear }) {
   mark.rotation.set(-Math.asin(clamp(brow.normal.y, -1, 1)), 0, -0.5);
   relief(mark, { c: ['#ffe9a6', '#ffffff'], glow: 0.7, shine: 1 }, 0, 0, 0.006, [[m * 0.55, m * 0.95], [-m * 1.5, m * 0.75, -m * 0.75, -m * 0.5], [-m * 0.3, -m * 1.35, m * 0.8, -m * 0.75], [-m * 0.75, -m * 0.45, -m * 0.1, m * 0.35], [m * 0.1, m * 0.75, m * 0.55, m * 0.95]], 0.008, 0.004, 6);
   if (stage > 15) halo(mark, '#fff0b8', 0, 0, 0.08, 0.3, 0.22);
-  return { find, happy };
+  const lips = kit ? null : gape((k) => [[0, -0.114, -0.082], [0.022, -0.133, -0.059], [0.05, -0.137, -0.035], [0.07, -0.126, -0.003]].map(([x, y, low]) => on(x * s, (y + low * k) * s, 0.004)));
+  return { find, happy, lips };
 }
 // A plush five-pointed star, and the comet ribbons that stream from it.
 function starTail(tail, wear, stage) {
@@ -559,10 +566,10 @@ export function createRabbit(parent, stage) {
           joint.rotation.order = 'YXZ';
           return { joint, d, pose: ear(joint, d, { long: wear.ear, wide: wear.wide, glow: wear.glow, crown: wear.crown, tones: o.tones }) };
         });
-  const now = { open: 0, droop: wear.droop ?? 0, yaw: isKit ? -0.14 : -0.56, air: 0, lag: 0, side: 0, across: 0 },
+  const now = { open: 0, droop: wear.droop ?? 0, yaw: isKit ? -0.14 : -0.56, air: 0, lag: 0, side: 0, across: 0, free: 0 },
     aside = [tail, trail].map((g) => [g, g?.position.x]);
   let last = -1;
-  function update(t, { walk = 0, fly = false, rest = '', altitude = 0, inside = false, hop = 0, air = 0, weight = 1, swim = 0, sip = 0, slope = 0, near = 0, touch = 0, shrink = 0, act = calm } = {}) {
+  function update(t, { walk = 0, fly = false, rest = '', altitude = 0, inside = false, hop = 0, air = 0, weight = 1, swim = 0, sip = 0, slope = 0, near = 0, touch = 0, shrink = 0, act = calm, free = false } = {}) {
     const dt = clamp(t - last, 0, 0.1),
       ease = (from, to, speed) => (dt ? from + (to - from) * (1 - Math.exp(-dt * speed)) : to);
     last = t;
@@ -584,7 +591,11 @@ export function createRabbit(parent, stage) {
         lift = Math.max(air, 0),
         crouch = 0.14 * sit + (isKit ? 0.02 : 0.17) * sleep;
       now.open = ease(now.open, clamp(Math.max(fly ? 1 : 0, act.spread * (stage >= 15 ? 1 : 0.45)) * (1 - sleep), 0, 1), fly ? 4 : 6);
-      now.yaw = ease(now.yaw, (isKit ? -0.14 * (1 - walk) : fly ? -0.3 : -0.56 * (1 - walk) * (1 - sit * 0.3)) * balance(root, now, ease), 6);
+      // In a show she is `free` to look anywhere: her light follows straight
+      // behind her, and nothing turns her towards the viewer.
+      now.free = ease(now.free, Number(free), 7);
+      const loose = 1 - now.free;
+      now.yaw = ease(now.yaw, (isKit ? -0.14 * (1 - walk) : fly ? -0.3 : -0.56 * (1 - walk) * (1 - sit * 0.3)) * balance(root, now, ease) * loose, 6);
       now.air = ease(now.air, fly ? 1 : 0, 4);
       now.lag = ease(now.lag, 0.4 * push + 0.55 * lift + sleep * 0.6, 10);
       now.droop = ease(now.droop, (wear.droop ?? 0) * (1 - 0.7 * Math.max(act.joy, lift)) + sleep * (isKit ? 0.5 : 0.16) + swim * 0.2, 5);
@@ -598,10 +609,11 @@ export function createRabbit(parent, stage) {
       head.rotation.set((isKit ? -0.2 : -0.16) + 0.035 * Math.sin(t * 1.4) + sleep * 0.3 + act.nod * (neck ? 0.7 : 1) + sip * 0.3 - (neck ? 0.14 * now.air : 0), facing * (1 - sleep) + 0.1 * Math.sin(t * 0.57) * (1 - walk) + act.look * 0.65, 0.05 * Math.sin(t * 0.83) + act.tilt + sleep * 0.12);
       // The star wags; its light streams away from the way she moves.
       for (const [g, x] of aside) g.position.x = x * (1 - 2 * now.across);
-      const way = root.rotation.y * root.scale.x + now.yaw;
-      tail.rotation.set(0, trailing((isKit ? 0.3 : 0.75) - now.yaw * 0.2, way, now.across), 0.1 * Math.sin(t * 2.1) + act.wag * 0.5 * Math.sin(t * 9));
+      const way = root.rotation.y * root.scale.x + now.yaw,
+        behind = (back) => 1.5 + (trailing(back, way, now.across) - 1.5) * loose;
+      tail.rotation.set(0, behind((isKit ? 0.3 : 0.75) - now.yaw * 0.2), 0.1 * Math.sin(t * 2.1) + act.wag * 0.5 * Math.sin(t * 9));
       // While she rocks from bound to bound, the light behind her stays level.
-      trail.rotation.set(0.67 * now.across, trailing(isKit ? 0.4 : 0.62 - now.yaw * 0.3 + 0.35 * now.air, way, now.across), wear.trail * (0.024 + 0.024 * walk) * (1 - now.air) + 0.05 * Math.sin(t * 1.4) - 0.28 * now.air + 0.13 * push);
+      trail.rotation.set(0.67 * now.across * loose, behind(isKit ? 0.4 : 0.62 - now.yaw * 0.3 + 0.35 * now.air), wear.trail * (0.024 + 0.024 * walk) * (1 - now.air) + 0.05 * Math.sin(t * 1.4) - 0.28 * now.air + 0.13 * push);
       trail.scale.setScalar((inside ? 0.7 : 1) * (1 + 0.25 * now.air + 0.12 * walk + 0.2 * act.shine) * (1 - 0.35 * sleep));
       for (const { leg, d } of legs) leg.rotation.x = (isKit ? 0.5 : 0.75) * Math.max(0, push) + 0.95 * now.air + 0.55 * lift + d * 0.05 * now.air * beat;
       for (const { arm, d } of arms) {
@@ -635,6 +647,8 @@ export function createRabbit(parent, stage) {
     mouth,
     head: head ?? body,
     train: trail,
+    // What a show of Chapter Three may move by itself (spells.js).
+    parts: { body, neck, tail, trail, legs, arms, ears, lips: o.face?.lips, size },
     kind: 'rabbit',
     stage,
     egg: isEgg,

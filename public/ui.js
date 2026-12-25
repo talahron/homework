@@ -1,5 +1,5 @@
 import {renderWorld} from './worlds.js?v=5';
-import {CHAPTER_ONE_STAGES,visualStages} from './progression.js?v=2';
+import {CHAPTER_ONE_STAGES,FIRST_ABILITY,SHARED_STAGE_CAP,sharedStage,visualStages} from './progression.js?v=3';
 // The offline English clips (~330 KB) are only needed on a child page with
 // English cards, and only when no local English voice is available. Load them
 // in the background after the page is drawn instead of before it.
@@ -287,8 +287,18 @@ function readingSection(form, reading, draftKey) {
 // Stages 11-20 have artwork of their own. Only a world that has grown into it
 // downloads it, so the page of a younger world stays as light as before.
 const grown=stages=>Math.max(...Object.values(stages))>CHAPTER_ONE_STAGES;
-const drawGrownWorld=(student,stages)=>import('./worlds-two.js?v=1').then(art=>art.renderWorld(student,stages));
+const drawGrownWorld=(student,stages)=>import('./worlds-two.js?v=2').then(art=>art.renderWorld(student,stages));
 const subjectNames={math:'חשבון',english:'אנגלית',reading:'שפה'};
+// Chapter Three: from 21 on, all three subjects together teach the companions one
+// ability after another. Nothing is said about it before somebody comes near, and
+// only then do the names arrive.
+const abilityCount=SHARED_STAGE_CAP-FIRST_ABILITY+1;
+function magicOf(progress) {
+  const shared=sharedStage(progress);
+  if(shared<FIRST_ABILITY-1&&!Object.values(progress??{}).some(n=>n>=FIRST_ABILITY))return null;
+  return {shared,learned:Math.max(0,shared-FIRST_ABILITY+1),next:Math.max(shared+1,FIRST_ABILITY)};
+}
+const abilityNames=()=>import('./abilities.js?v=1').then(all=>all.abilityName,()=>()=>'');
 const worldParts={math:'character',english:'home',reading:'garden'};
 function worldSection(work,onRevision) {
   const container=add('div','');
@@ -319,6 +329,24 @@ function worldSection(work,onRevision) {
     say(how,left?'':'הוא יתעורר כשחשבון, אנגלית ושפה יאושרו');
   };
   showTime(work.time);
+  // How many abilities her companions have, and the one they learned last.
+  const spells=add('p','',container), learnedKey='magic-seen:'+work.student;
+  spells.className='world-magic';
+  let learned=-1;
+  const showMagic=progress=>{
+    const {shared,learned:now}=magicOf(progress)??{learned:0};
+    if(now===learned) return;
+    learned=now;
+    if(!now) {spells.textContent='';return;}
+    let seen=0;
+    try {seen=Number(localStorage.getItem(learnedKey));localStorage.setItem(learnedKey,now);} catch {}
+    const many=now===1?'קסם אחד':now+' קסמים';
+    spells.textContent='✨ '+many;
+    spells.classList.toggle('world-reward',now>seen);
+    abilityNames().then(name=>{
+      if(now===learned&&name(work.student,shared)) spells.textContent='✨ '+many+' · האחרון: '+name(work.student,shared);
+    });
+  };
   // The scene is composed only of trusted local, numeric-stage SVG artwork.
   let current=null;
   const seenKey='world-seen:'+work.student;
@@ -335,6 +363,7 @@ function worldSection(work,onRevision) {
     try {localStorage.setItem(seenKey,JSON.stringify(stages));} catch {}
   };
   const update=progress=>{
+    showMagic(progress);
     const stages=visualStages(progress);
     if(current && Object.keys(stages).every(k=>current[k]===stages[k])) return;
     const before=current??previous;
@@ -701,6 +730,18 @@ async function parentView() {
           finally{approving=false;button.disabled=false;}
         };
       }
+      // What the three of them have earned together, and what is still missing.
+      const magic=magicOf(data.progress[child.student]);
+      if(!magic)continue;
+      const line=add('td','',add('tr','',rows));
+      line.colSpan=4;line.className='progress-magic';line.dataset.student=child.student;
+      line.append('✨ קסמים: ');
+      add('span',magic.learned+'/'+abilityCount,line).dir='ltr';
+      if(magic.learned>=abilityCount){line.append(' · כולם נפתחו');continue;}
+      const next=add('span',' · הבא כשכל המקצועות יגיעו ל־'+magic.next,line);
+      abilityNames().then(name=>{
+        if(name(child.student,magic.next))next.textContent=' · הבא: '+name(child.student,magic.next)+', כשכל המקצועות יגיעו ל־'+magic.next;
+      });
     }
   };
   function reviewCard(row,day,container){

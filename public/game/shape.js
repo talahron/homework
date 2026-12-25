@@ -126,12 +126,22 @@ export const dusk = { value: [1, 1, 1] };
 const noon = { light: [1, 1, 1], shade: [1, 1, 1], rim: [1, 1, 1], fill: [1, 1, 1], dusk: [1, 1, 1] },
   sunset = { light: [1.03, 0.8, 0.64], shade: [0.94, 0.68, 0.72], rim: [1.25, 0.86, 0.62], fill: [1.5, 0.75, 0.7], dusk: [1.02, 0.76, 0.66] },
   moonlight = { light: [0.29, 0.34, 0.58], shade: [0.2, 0.22, 0.44], rim: [0.36, 0.5, 0.86], fill: [0.4, 0.5, 0.9], dusk: [0.2, 0.22, 0.45] };
-let hour = noon;
+// A show may tint the light of the hour for a while (`passing`), and send a
+// wave of magic through all that is painted: `wave` is its middle x, z, how far
+// it has come and how strong it is, `gust` how it bends what the wind can move
+// (x, z, outwards) and whether it is a ring (1) or a full circle (0), `lift` how
+// it makes the same things stretch, and `gleam` the colour that it brings and
+// how much of it. With 1 more than that it brings all colours, one after the
+// other from its middle outwards.
+let hour = noon,
+  cast = null;
+const still = { value: [0, 0, 0, 0] };
+export const surge = { wave: { value: [0, 0, 0, 0] }, gust: { value: [0, 0, 0, 1] }, gleam: { value: [1, 1, 1, 0] }, breadth: { value: 1 }, lift: { value: 0 } };
 const themes = new Map();
 function theme(name) {
   if (!themes.has(name)) {
     const day = moods[name] ?? between(0.5);
-    themes.set(name, { day, lights: Object.fromEntries(Object.keys(day).map((k) => [k, { value: [0, 0, 0] }])) });
+    themes.set(name, { day, actor: name === 'actor', lights: Object.fromEntries(Object.keys(day).map((k) => [k, { value: [0, 0, 0] }])) });
     relight(themes.get(name));
   }
   return themes.get(name);
@@ -139,8 +149,24 @@ function theme(name) {
 function between(k) {
   return Object.fromEntries(Object.keys(moods.advanced).map((key) => [key, blend(moods.advanced[key], moods.beginner[key], k)]));
 }
-function relight({ day, lights }) {
-  for (const key in lights) lights[key].value = day[key].map((v, i) => v * hour[key][i]);
+const tinted = (key, own = 0) => (cast ? hour[key].map((v, i) => v * (1 + ((cast.light[key] ?? noon[key])[i] - 1) * cast.k * (1 - own))) : hour[key]);
+function relight({ day, lights, actor }) {
+  for (const key in lights) {
+    const now = tinted(key, actor && cast ? cast.own : 0);
+    lights[key].value = day[key].map((v, i) => v * now[i]);
+  }
+}
+function relightAll() {
+  dusk.value = tinted('dusk');
+  for (const all of themes.values()) relight(all);
+}
+// `light` holds what each part of the light is multiplied by, as in `sunset`
+// above. The characters keep the share `own` of the light that they have. It is
+// gone again with k = 0.
+export function passing(k, light, own = 0) {
+  if (!k && !cast) return;
+  cast = k ? { k, light, own } : null;
+  relightAll();
 }
 // The character is lit by the island around it, blended along the bridge.
 export function mood(name, k) {
@@ -153,8 +179,7 @@ export const today = { evening: 0, night: 0 };
 export function daytime(evening, night) {
   Object.assign(today, { evening, night });
   hour = Object.fromEntries(Object.keys(noon).map((key) => [key, blend(blend(noon[key], sunset[key], evening), moonlight[key], night)]));
-  dusk.value = hour.dusk;
-  for (const all of themes.values()) relight(all);
+  relightAll();
 }
 // Parts that move by themselves can still share one draw call (rig.js). Each
 // point then carries the number of its part, and the places of all parts are
@@ -196,7 +221,8 @@ const vertex = `
 attribute vec4 tone;
 attribute vec4 fx;
 attribute vec4 facing;
-uniform float time;
+uniform float time, breadth, lift;
+uniform vec4 wave, gust, gleam;
 varying vec4 vTone;
 varying vec4 vLit;
 varying float vShine;
@@ -217,9 +243,21 @@ void main() {
       b = time * 2.1 - flow * 5.2 + fx.y * 6.3;
     w.xyz += flow * scale() * vec3(0.09 * sin(b * 0.7 + 1.0), 0.16 * sin(b), 0.11 * cos(b * 0.8));
   }
+  vTone = tone;
+  if (wave.w > 0.0) {
+    vec2 away = w.xz - wave.xy;
+    float far = length(away), k = (far - wave.z) / breadth;
+    if (k < 0.0) k *= gust.w;
+    k = wave.w * exp(-k * k);
+    w.xz += (gust.xy + away * gust.z / max(far, 0.2)) * fx.x * k;
+    w.y += lift * fx.x * k;
+    bool all = gleam.w > 1.0;
+    k *= all ? gleam.w - 1.0 : gleam.w;
+    vec3 hue = all ? 0.64 + 0.36 * cos(far * 0.8 - wave.z * 0.6 + vec3(0.0, 2.1, 4.2)) : gleam.rgb;
+    vTone = vec4(mix(tone.rgb, hue, k), max(tone.a, k * 0.7));
+  }
   vec3 n = normalize(aim(normal));
   vec3 v = normalize((viewMatrix * vec4(n, 0.0)).xyz);
-  vTone = tone;
   vLit = vec4(dot(n, sun), n.y, v.z, dot(n, back));
   vShine = fx.z * max(0.0, dot(v, vec3(-0.31, 0.55, 0.775)));
   gl_Position = projectionMatrix * viewMatrix * w;
@@ -253,7 +291,9 @@ export function thin(material, opacity) {
   material.blending = opacity < 1 ? blended : solidly;
 }
 function art(name, own, pose) {
-  const make = () => brush(vertex, fragment, { ...theme(name).lights, time: clock, opacity: { value: 1 } }, { blending: solidly }, pose);
+  // The companions themselves stand in the middle of it and are not touched.
+  const magic = name === 'actor' ? { ...surge, wave: still } : surge;
+  const make = () => brush(vertex, fragment, { ...theme(name).lights, ...magic, time: clock, opacity: { value: 1 } }, { blending: solidly }, pose);
   return own ? make() : cached('art/' + name, make);
 }
 // The same paint for a mesh that a model shapes by itself every frame.
@@ -1173,7 +1213,7 @@ attribute vec3 centre;
 attribute vec4 tone;
 attribute float drift;
 attribute float part;
-uniform float time;
+uniform float time, dim;
 varying vec2 vUv;
 varying vec4 vTone;
 void main() {
@@ -1186,6 +1226,8 @@ void main() {
   vUv = uv;
   vTone = tone;
   if (drift > 0.0) vTone.a *= 0.62 + 0.38 * sin(a * 3.1);
+  // The wide light behind a companion who turns her back would hide her.
+  vTone.a *= 1.0 - dim * smoothstep(0.7, 1.3, length(position.xy));
   gl_Position = projectionMatrix * p;
 }`;
 const haloFragment = `
@@ -1197,7 +1239,7 @@ void main() {
   gl_FragColor = vec4(vTone.rgb * a * vTone.a * 1.6, 1.0);
 }`;
 function haloMaterial(pose) {
-  const make = () => brush(haloVertex, haloFragment, { time: clock }, { transparent: true, depthWrite: false, blending: T.AdditiveBlending }, pose);
+  const make = () => brush(haloVertex, haloFragment, { time: clock, dim: { value: 0 } }, { transparent: true, depthWrite: false, blending: T.AdditiveBlending }, pose);
   return pose ? make() : cached('halo', make);
 }
 // A soft contact shadow. Static ones are merged into one draw per island.

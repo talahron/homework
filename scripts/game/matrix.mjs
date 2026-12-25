@@ -1,6 +1,8 @@
 import { writeFileSync } from 'node:fs';
+import { abilityName } from '../../public/abilities.js';
 import { catalog, children } from '../../public/game/catalog.js';
 import { sources } from '../../public/game/gift-rules.js';
+import { FIRST_ABILITY, SHARED_STAGE_CAP } from '../../public/progression.js';
 export const matrix = [
   '# Two islands • מפת התאמה למשחק',
   '',
@@ -28,5 +30,13 @@ export const matrix = [
       ),
     '',
   ]),
+  '## כל המקצועות יחד · abilities',
+  '',
+  'One for every stage that all three subjects have reached, so the lowest of the three raw totals counts. Odd stages teach the dragon and the winged cat, even stages the phoenix and the moon rabbit. What each of them is: [chapter-three.md](chapter-three.md).',
+  '',
+  'Shared stage | ' + children.advanced + ' | ' + children.beginner,
+  '---|---|---',
+  ...Array.from({ length: SHARED_STAGE_CAP - FIRST_ABILITY + 1 }, (_, i) => FIRST_ABILITY + i).map((n) => [n, abilityName('advanced', n), abilityName('beginner', n)].join(' | ')),
+  '',
 ].join('\n');
 if (import.meta.main) writeFileSync(new URL('../../docs/matrix.md', import.meta.url), matrix);
