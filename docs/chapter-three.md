@@ -91,9 +91,9 @@ The lengths of the four voices are those of the silent performance. With a file,
 
 ## Installing the four voices
 
-The sounds are chosen and brought by the owner. None was searched for, made or replaced by another one, and the
-repository holds none. Until a file is there, its companion performs without a voice: the same movement, a mouth that
-speaks, and arcs of light. There is no error and no request for a missing file.
+The four owner-approved CC0 sound effects are bundled as high-quality MP3 previews in `public/game/`. The exact
+sources and creators are listed in `THIRD_PARTY_NOTICES.md`. No clips were edited or substituted. If a file fails to
+load or decode, its companion still performs silently, with the same movement and arcs of light.
 
 1. Put the short file into `public/game/`, named like `voice-dragon.m4a`. `.m4a` and `.mp3` play everywhere. 0.5 to 6
    seconds and at most 100 KB, with as little silence as possible at the beginning.

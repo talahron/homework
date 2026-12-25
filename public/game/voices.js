@@ -1,13 +1,10 @@
 // The voices of the four companions, and the music of their shows.
 //
-// The four sounds are chosen and brought by the owner of the game. To install
-// one, put the short file (.m4a or .mp3, 0.5 to 6 seconds, at most 100 KB) into
-// this folder and write its name here, for example
-//   dragon: 'voice-dragon.m4a',
-// Nothing else has to be changed: her mouth follows how loud the file is, and
-// her performance takes as long as the file does. Until then, and wherever a
-// file cannot be played, she performs without a sound.
-export const files = { dragon: null, phoenix: null, cat: null, rabbit: null };
+// The four owner-approved CC0 clips are bundled in this folder. See
+// THIRD_PARTY_NOTICES.md for their sources. Her mouth follows the sound and
+// the performance takes as long as the file does. If a file cannot be played,
+// she performs without a sound.
+export const files = { dragon: 'voice-dragon.mp3', phoenix: 'voice-phoenix.mp3', cat: 'voice-cat.mp3', rabbit: 'voice-rabbit.mp3' };
 
 // How she speaks as long as there is no file: syllables of [second, seconds,
 // how far the mouth opens]. The length of the whole is where the last one ends.

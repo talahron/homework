@@ -3,6 +3,7 @@
 // progress is made up.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import './canvas-stub.mjs';
 import * as T from './public/game/three.js';
@@ -390,6 +391,19 @@ test('the light of the world comes back after every show that changed it', () =>
   }
   assert(dimmed >= 8 && dimmed < 30, dimmed + ' of the shows change the light');
   passing(0);
+});
+
+test('the four chosen character voices are bundled and mapped to the correct companions', () => {
+  const clips = {
+    dragon: '6869959ab72f23348ba1fedb5a019358ed2e2b0d0ab0fa0581613cda74addea7',
+    phoenix: '2fabd5dca330e59636c385394e3e3754b563b34bef6f3f236d65dca993467be3',
+    cat: '78eaf5b601a30543905418c53a61df5e53dd93c3dfee5f7c06ae1db11876e844',
+    rabbit: '97f09fdeef98566c2ac28f7aa7e798cf9080a651cfc6b9c5998ce366ddf8bf5f',
+  };
+  for (const [kind, hash] of Object.entries(clips)) {
+    assert.equal(files[kind], 'voice-' + kind + '.mp3');
+    assert.equal(createHash('sha256').update(readFileSync('public/game/' + files[kind])).digest('hex'), hash, kind);
+  }
 });
 
 test('without the sound files the four voices are silent performances, and nothing is asked for', async () => {

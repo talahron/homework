@@ -348,3 +348,16 @@ https://creativecommons.org/licenses/by/4.0/). The audio clips are generated
 from original question text, slowed for young readers; no model weights or
 training recordings are included. Legacy clips remain available for existing
 worksheet snapshots.
+
+## Chapter Three character voice sound effects
+
+The following unmodified high-quality MP3 previews are published by their
+creators under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+They are bundled locally and loaded only when needed.
+
+| Local file | Freesound title and source | Creator |
+| --- | --- | --- |
+| `public/game/voice-dragon.mp3` | [Animal / Cartoon – Cooing, Curr](https://freesound.org/people/Breviceps/sounds/445119/) | Breviceps |
+| `public/game/voice-phoenix.mp3` | [Super Cute Bird Tweets](https://freesound.org/people/LilMati/sounds/714572/) | LilMati |
+| `public/game/voice-cat.mp3` | [Cute Kitten Meow](https://freesound.org/people/Breviceps/sounds/448084/) | Breviceps |
+| `public/game/voice-rabbit.mp3` | [Cute Creature Look Out](https://freesound.org/people/martian/sounds/179309/) | martian |

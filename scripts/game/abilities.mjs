@@ -211,7 +211,8 @@ const ten = (girl, kind) => async () => {
     assert(took < (row.seconds ?? 5) + 3.5, kind + ' ' + stage + ' ends by itself: ' + took);
     assert.deepEqual(await page.held(), before, kind + ' ' + stage + ' gives everything back');
     // Its music was heard, and nobody but the world was asked.
-    if (!row.voice) assert((await page.sounds()).tones > sounds.tones, kind + ' ' + stage + ' has music');
+    if (row.voice) assert.equal((await page.sounds()).files, sounds.files + 1, kind + ' ' + stage + ' plays its bundled voice once');
+    else assert((await page.sounds()).tones > sounds.tones, kind + ' ' + stage + ' has music');
     assert(page.asked.slice(asked).every((r) => r === 'GET /api/world?game=1'));
     await page.waitForFunction(() => !document.getElementById('wand').hidden);
   }

@@ -120,3 +120,13 @@ And on 2026-12-24, after the owner had tried the previews: **a more beautiful fa
 - Every pushed branch gets a preview with the shared database `homework-preview`. The owner knows and accepts that its address is open to anyone who has the link, so use only synthetic data there, and no real voice. The first visit to a preview of this branch or of `claude/voice-bubbles` brings that database to migration 8, which older versions of the code ignore. The switch for preview addresses (`preview_urls`) is probably still off.
 - The four voice files. The owner has chosen them on 2026-12-24 (four clips from Freesound, all marked CC0 there). They have to be downloaded with an account and are not here yet. Installing them, with movements that follow the real sound, is the next task on this branch.
 - No merge or production rollout until the owner approves.
+
+### Character voice integration (2026-12-25)
+
+PR 11 has been merged. The four owner-selected, CC0 Freesound MP3 previews
+are installed in PR 12, unmodified, with exact SHA-256 checks and source
+notices. The dragon and winged cat use their own voices at stage 21; the
+phoenix and space rabbit at stage 22. The browser suite verifies that each
+first ability plays its bundled voice exactly once. No progression, database,
+time or other mechanics were changed. No merge or deployment authorized for
+PR 12.
