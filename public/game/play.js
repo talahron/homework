@@ -46,7 +46,7 @@ const labels = ['כוכב קטן נפל אל האגם.', 'חתולה עם כנפ
 const words = {
   cup: 'לשתות', soap: 'לשטוף כפות', pancake: 'פנקייק', soup: 'מרק', apple: 'תפוח', melon: 'אבטיח', cake: 'עוגה', juice: 'מיץ',
   bow: 'סרט', hat: 'כובע', wreath: 'זר', bare: 'בלי', heart: 'חברות', sun: 'שמיים', mountain: 'הרים', flower: 'פרחים',
-  highfive: 'כיף!', nuzzle: 'חיבוק', duet: 'ריקוד',
+  highfive: 'כיף!', nuzzle: 'חיבוק', duet: 'ריקוד', listen: 'להקשיב', pop: 'לפוצץ',
 };
 const leaving = { swim: 'לצאת', sleep: 'לקום', sit: 'לקום', raft: 'למים!', swing: 'לרדת', scope: 'לחזור' };
 const plain = ['swim', 'sit', 'sleep', 'drink', 'water', 'pick'];
@@ -776,10 +776,13 @@ export function createGame(sendGift, picture = (name) => './faces/' + name + '.s
   function options(s) {
     if (!s) return [];
     if (s === meeting) return meeting.kind === 'petPlay' ? pairs : [];
-    return routines[s.kind]?.choices ?? [];
+    return s.choices ?? routines[s.kind]?.choices ?? [];
   }
   function pick(i) {
-    if ($('choices').hidden || !options(nearest)[i]) return;
+    const wish = options(nearest)[i];
+    if ($('choices').hidden || !wish) return;
+    // This one is never remembered as what the button does.
+    if (wish === 'pop') return station.letGo();
     nearest.pick = i;
     stand();
     approach(nearest);
@@ -1327,7 +1330,7 @@ export function createGame(sendGift, picture = (name) => './faces/' + name + '.s
     });
     // A present beside the bubble blower does not take its button away.
     if (giftButton && near?.kind === 'bubble' && !gifts.held && !gifts.pending) giftButton.garden = true;
-    offer(giftButton ? [] : list, chosen);
+    offer(giftButton && !giftButton.garden ? [] : list, chosen);
     show('gardenAction', giftButton?.garden);
     if (giftButton?.garden) button('gardenAction', near.id.startsWith('border') ? 'music' : icon, actionLabel);
     const { mine = '', size, hers = '', sign } = station.state;

@@ -17,6 +17,7 @@ import { bubbleSite } from './public/game/places.js';
 import { decode } from './public/game/progress.js';
 import { origin } from './public/game/route.js';
 import { release } from './public/game/shape.js';
+import { listen } from './public/game/voice.js';
 
 const girls = ['advanced', 'beginner'];
 const all = (n) => ({ math: n, english: n, reading: n });
@@ -315,6 +316,7 @@ test('the station says what can be done there, and an old answer changes nothing
   station.set({ waiting: two, sent: one }, 2);
   assert.deepEqual(shows(), ['listen', 'להקשיב']);
   assert(spot.height > 2.9 && spot.radius > 1.5, 'the bubble over it can be touched too');
+  assert.deepEqual(spot.choices, [], 'and only a bubble without a sound can be let go');
   station.set({ waiting: two, sent: null }, 3);
   assert.deepEqual(said, ['יובל שמעה את הבועה שלך ♡']);
   // This page has changed something itself. What the server said before that
@@ -352,4 +354,82 @@ test('the microphone is asked for in one place only, and only for a sound', () =
   for (const name of ['main', 'play', 'blower', 'bubbles', 'progress', 'controls']) assert(!/getUserMedia|mediaDevices|MediaRecorder/.test(read(name)), name);
   // Nothing keeps a voice, and nothing writes one down.
   for (const name of ['voice', 'bubbles', 'blower']) assert(!/localStorage|sessionStorage|indexedDB|caches|console\.|createObjectURL|\bBeacon/.test(read(name)), name);
+});
+
+// A page that only listens. Its Worker, its decoder, its hash and its sound
+// each take one step, which is written down and then waited for: `stop` says at
+// which step she goes on to something else. `sounds` is what the decoder makes
+// of the bubble the first and the second time, and of the silence.
+async function listens(t, { sounds = [], silence = true, stop = Infinity } = {}) {
+  const steps = [],
+    id = 'a1b2c3d4-0000-4000-8000-000000000001',
+    turn = () => new Promise((resolve) => setImmediate(resolve)),
+    page = { addEventListener() {}, removeEventListener() {} };
+  let now;
+  async function step(what, answer) {
+    steps.push(what);
+    await turn();
+    if (steps.length === stop) now.stop();
+    await turn();
+    return answer();
+  }
+  const refused = () => {
+      throw new DOMException('', 'EncodingError');
+    },
+    node = () => ({ connect() {}, gain: {}, fftSize: 0, getFloatTimeDomainData() {} });
+  class AudioContext {
+    state = 'suspended';
+    currentTime = 0;
+    // The silence that the page brings along is much shorter than any voice.
+    decodeAudioData(file) {
+      const probe = file.byteLength < 400,
+        sound = { duration: probe ? 0.18 : 5, getChannelData: () => new Float32Array(8) };
+      return step(probe ? 'silence' : 'sound', () => ((probe ? silence : sounds.shift()) ? sound : refused()));
+    }
+    resume() {
+      return step('resume', () => void (this.state = 'running'));
+    }
+    close = async () => {};
+    createGain = node;
+    createAnalyser = node;
+    createBufferSource() {
+      return { ...node(), start: () => steps.push('plays') };
+    }
+  }
+  const own = { window: page, location: { hash: '#key=x' }, AudioContext };
+  for (const [name, value] of Object.entries(own)) {
+    const before = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
+    t.after(() => (before ? Object.defineProperty(globalThis, name, before) : delete globalThis[name]));
+  }
+  Object.assign(document, page);
+  t.mock.method(globalThis, 'fetch', (url, { method }) => step(method, () => (method === 'GET' ? new Response(new Uint8Array(14000)) : Response.json({ ok: true }))));
+  t.mock.method(SubtleCrypto.prototype, 'digest', () => step('print', () => new Uint8Array(32).fill(171).buffer));
+  now = listen(id, () => {});
+  const ended = now.heard.then(
+    () => ({ word: '' }),
+    ({ word, print }) => ({ word, print }),
+  );
+  // Long enough for everything that could still come after its end.
+  for (let i = 0; i < 60; i++) await turn();
+  if (steps.at(-1) === 'plays') now.stop();
+  return { ...(await ended), steps };
+}
+
+test('a listening that was stopped does nothing more, whatever it was waiting for', async (t) => {
+  // From the connection to the first sound, and as far as it goes without one.
+  for (const [sounds, silence, all, word] of [
+    [[true], true, ['GET', 'sound', 'resume', 'plays'], 'stopped'],
+    [[false, true], true, ['GET', 'sound', 'GET', 'sound', 'resume', 'plays'], 'stopped'],
+    [[false, false], true, ['GET', 'sound', 'GET', 'sound', 'silence', 'print'], 'spoiled'],
+    [[false, false], false, ['GET', 'sound', 'GET', 'sound', 'silence'], 'deaf'],
+  ]) {
+    const whole = await listens(t, { sounds: [...sounds], silence });
+    assert.deepEqual([whole.steps, whole.word], [all, word]);
+    assert.equal(whole.print, word === 'spoiled' ? 'ab'.repeat(32) : undefined);
+    for (let stop = 1; stop <= all.length - (all.at(-1) === 'plays'); stop++) {
+      const { steps, word } = await listens(t, { sounds: [...sounds], silence, stop });
+      assert.deepEqual([steps, word], [all.slice(0, stop), 'stopped'], 'stopped at ' + all[stop - 1]);
+    }
+  }
 });

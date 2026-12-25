@@ -130,7 +130,8 @@ async function payload(request) {
   catch { return null; }
 }
 // Voice bubbles: POST sends one, GET listens to one, DELETE lets it go once it
-// was heard to the end, or with `unplayable` when no sound can be made of it.
+// was heard to the end, or with `unplayable` when her device finds no sound in
+// it and she does not want to keep it.
 // Whose sister this is follows from the link alone. All of it belongs to a
 // visit, except letting go, which gives her nothing.
 async function voice(request, db, student, now) {

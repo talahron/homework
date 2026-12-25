@@ -60,6 +60,32 @@ const hide = () => {
     document.dispatchEvent(new Event('visibilitychange'));
   };
 
+// A device whose decoder and hash answer when the test wants it. `refuses` is a
+// name for what it cannot play: 'bubbles', or 'all' with the silence that the
+// page brings along. `slow` is the answer that is held back, 'silence' or
+// 'print', and it goes on with `go`.
+const device = () => {
+  const { decodeAudioData } = BaseAudioContext.prototype,
+    { digest } = SubtleCrypto.prototype;
+  Object.assign(window, { refuses: '', slow: '', held: '' });
+  async function hold(what, answer) {
+    const got = await answer;
+    if (window.slow !== what) return got;
+    window.held = what;
+    await new Promise((go) => Object.assign(window, { go }));
+    window.held = '';
+    return got;
+  }
+  BaseAudioContext.prototype.decodeAudioData = function (file) {
+    const what = file.byteLength < 400 ? 'silence' : 'bubble';
+    if (window.refuses === 'all' || (window.refuses && what === 'bubble')) return Promise.reject(new DOMException('', 'EncodingError'));
+    return hold(what, decodeAudioData.call(this, file));
+  };
+  SubtleCrypto.prototype.digest = function (...file) {
+    return hold('print', digest.apply(this, file));
+  };
+};
+const unheard = 'לא הצלחנו להשמיע את הבועה. היא תחכה לך, ואפשר גם לפוצץ אותה';
 // A family and its bubbles. `end` closes it and looks whether all is in order.
 async function family(stages, options) {
   const home = await household(stages, options),
@@ -646,10 +672,14 @@ async function broken() {
   const damaged = (route) => (route.request().method() === 'GET' ? route.fulfill({ status: 200, contentType: kind, body: Buffer.from('not a voice') }) : route.fallback());
   await page.route(voice, damaged);
   await listen();
-  await page.told('לא הצלחנו להשמיע. הבועה תחכה לך');
+  await page.told(unheard);
   await page.until('letter', 'wait');
-  // The Worker was asked, and it has kept the one that did not arrive.
-  assert.deepEqual([rows().length, page.voices().slice(-3)], [1, ['GET voice', 'GET voice', 'DELETE voice']]);
+  assert.deepEqual([rows().length, page.voices().slice(-2), page.voices().includes('DELETE voice')], [1, ['GET voice', 'GET voice'], false]);
+  // Even if she lets go of it now: the Worker keeps the one that did not arrive.
+  await page.waitForTimeout(700);
+  await page.click('#pick1');
+  await page.told('הבועה שלמה. אפשר לנסות להקשיב שוב');
+  assert.deepEqual([rows().length, page.voices().at(-1), (await page.state()).letter, await page.isVisible('#choices')], [1, 'DELETE voice', 'wait', false]);
   await page.unroute(voice, damaged);
   // Damaged only once: it is fetched again, and she does not notice.
   await mishap(page, voice, damaged);
@@ -684,46 +714,122 @@ async function broken() {
   console.log('Broken off, without a connection, damaged, and heard to the end, passed');
 }
 
-// A recording that no browser understands, as an older Worker has accepted it.
-// It goes, and makes room for the next one, but only when it is its own fault.
+// A bubble in which her device finds no sound. Listening never takes it away,
+// not even when she goes on while the page still looks for the reason. Another
+// device may play it, and nobody but herself can let it go.
 async function spoiled() {
   const { home, rows, girl, end } = await family({ advanced: all(12), beginner: all(12) }),
-    id = 'a1b2c3d4-0000-4000-8000-000000000002',
-    next = 'a1b2c3d4-0000-4000-8000-000000000003',
+    [one, two, three] = [2, 3, 4].map((n) => 'a1b2c3d4-0000-4000-8000-00000000000' + n),
+    page = await girl('beginner', { init: device }),
+    set = (values) => page.evaluate((values) => void Object.assign(window, values), values),
     listen = async () => {
       await page.near();
       await page.keyboard.press('KeyE');
-    };
+    },
+    // It waits as before, and the Worker was not asked to delete anything.
+    stays = async () => {
+      await page.until('letter', 'wait');
+      assert.deepEqual([rows().length, page.voices().includes('DELETE voice')], [1, false]);
+    },
+    offered = () => page.isVisible('#choices');
   await home.enter('advanced');
-  assert.equal((await home.voice('advanced', 'POST', id, silence(5))).status, 200);
-  home.spoil(silence(5, { opus: opusHead({ channels: 0 }) }));
-  assert.equal((await home.voice('advanced', 'POST', next, silence(5))).status, 409, 'it stands in the way');
-  const page = await girl('beginner');
+  assert.equal((await home.voice('advanced', 'POST', one, silence(5))).status, 200);
   await page.until('letter', 'wait');
-  // This device plays nothing at all right now: that tells nothing about it.
-  await page.evaluate(() => {
-    const own = (window.own = BaseAudioContext.prototype.decodeAudioData);
-    BaseAudioContext.prototype.decodeAudioData = () => Promise.reject(new DOMException('', 'EncodingError'));
-    window.hears = () => (BaseAudioContext.prototype.decodeAudioData = own);
-  });
+  // She stops it, walks away, or looks at something else, in the very moment in
+  // which the page asks whether it plays anything, or which file this is.
+  const button = () => page.keyboard.press('KeyE'),
+    steps = async () => {
+      await page.step();
+      await page.step();
+    },
+    away = async () => {
+      await page.evaluate(hide);
+      await page.waitForTimeout(300);
+      await page.evaluate(show);
+    };
+  await set({ refuses: 'bubbles' });
+  for (const [slow, stop] of [['silence', button], ['silence', away], ['print', steps], ['print', button]]) {
+    await set({ slow });
+    await listen();
+    await page.waitForFunction((slow) => window.held === slow, slow);
+    await page.waitForTimeout(700);
+    await stop();
+    await page.until('activity', '');
+    await page.evaluate(() => window.go());
+    await page.waitForTimeout(600);
+    await stays();
+    assert.equal(await offered(), false);
+  }
+  // A device that plays nothing at all right now: that tells nothing about it.
+  await set({ slow: '', refuses: 'all' });
   await listen();
   await page.told('המכשיר הזה לא מצליח להשמיע בועות. הבועה תחכה לך');
+  await stays();
+  assert.equal(await offered(), false);
+  // It plays others, but not this one. She is told, and she may choose. A touch
+  // in the moment when that appears does not count.
+  await set({ refuses: 'bubbles' });
+  await page.evaluate(() => {
+    const box = document.getElementById('choices');
+    new MutationObserver((_, watch) => {
+      if (box.hidden) return;
+      watch.disconnect();
+      document.getElementById('pick1').click();
+      window.hasty = true;
+    }).observe(box, { attributes: true });
+  });
+  await listen();
+  await page.told(unheard);
+  await stays();
+  await page.waitForFunction(() => window.hasty);
+  await page.waitForTimeout(700);
+  await stays();
+  assert.deepEqual([await page.getAttribute('#pick1', 'aria-label'), (await page.state()).label], ['לפוצץ', 'להקשיב']);
+  await page.photo(out + '/bubbles-spoiled.png');
+  // Her button only ever listens, however often she presses it.
+  const asked = page.voices().length;
+  await listen();
+  await page.until('letter', 'call');
+  await stays();
+  assert.deepEqual([page.voices().length, await offered()], [asked + 2, true]);
+  // It is offered at the station only.
+  await steps();
+  await page.waitForSelector('#choices', { state: 'hidden' });
+  // On another device of hers it sounds, and then it is gone here as well.
+  const tablet = await girl('beginner');
+  await tablet.until('letter', 'wait');
+  await tablet.near();
+  await tablet.keyboard.press('KeyE');
+  await tablet.until('letter', 'sing');
+  await tablet.until('letter', '');
+  await tablet.waitForTimeout(500);
+  assert.deepEqual(rows(), []);
+  await tablet.close();
+  await page.ask();
+  await page.until('letter', '');
+  assert.equal(page.voices().includes('DELETE voice'), false);
+  // One that no browser understands, as an older Worker might have kept it. It
+  // stands in the way of every other one until she lets go of it herself.
+  await set({ refuses: '' });
+  assert.equal((await home.voice('advanced', 'POST', two, silence(5))).status, 200);
+  home.spoil(silence(5, { opus: opusHead({ channels: 0 }) }));
+  assert.equal((await home.voice('advanced', 'POST', three, silence(5))).status, 409, 'it stands in the way');
   await page.until('letter', 'wait');
-  assert.deepEqual([rows().length, page.voices().includes('DELETE voice')], [1, false]);
-  await page.evaluate(() => void window.hears());
+  await listen();
+  await page.told(unheard);
+  await stays();
   // The connection is gone just when it should go: it stays as well.
   await page.route(voice, (route) => (route.request().method() === 'DELETE' ? route.abort('internetdisconnected') : route.fallback()));
-  await listen();
+  await page.waitForTimeout(700);
+  await page.click('#pick1');
   await page.told('אין חיבור כרגע. הבועה תחכה לך');
-  await page.until('letter', 'wait');
-  assert.equal(rows().length, 1);
+  assert.deepEqual([rows().length, (await page.state()).letter, await offered()], [1, 'wait', true]);
   await page.unroute(voice);
-  // Now it is certain. She is told, and nothing stands in her way any more.
-  await listen();
-  await page.told('הבועה הזאת התקלקלה. אפשר לבקש משקד בועה חדשה');
+  await page.click('#pick1');
+  await page.told('הבועה התפוצצה. אפשר לבקש משקד בועה חדשה');
   await page.until('letter', '');
-  assert.deepEqual([rows(), (await page.state()).label], [[], 'להפריח']);
-  assert.equal((await home.voice('advanced', 'POST', next, silence(5))).status, 200);
+  assert.deepEqual([rows(), (await page.state()).label, await offered()], [[], 'להפריח', false]);
+  assert.equal((await home.voice('advanced', 'POST', three, silence(5))).status, 200);
   await page.until('letter', 'wait');
   await listen();
   await page.until('letter', 'sing');
@@ -731,7 +837,7 @@ async function spoiled() {
   await page.waitForTimeout(500);
   assert.deepEqual(rows(), []);
   await end();
-  console.log('A bubble that nobody can play, a device that plays none, and room for the next one, passed');
+  console.log('A bubble without a sound: stopped at every step, heard on another device, and let go only by herself, passed');
 }
 
 // The files for the bubbles do not come at first. The next touch asks for them
@@ -920,11 +1026,27 @@ async function presents() {
   const mine = home.gifts();
   assert(Math.hypot(mine[0].x - x, mine[0].z - z) < 2.3, 'it stands beside the station');
   // Between the two of them both have their own button.
-  await page.walk(origin.advanced + (mine[0].x + x) / 2, (mine[0].z + z) / 2);
-  await page.until('item', 'blower');
-  assert.equal((await page.state()).label, 'להרים');
+  const between = async () => {
+    await page.walk(origin.advanced + (mine[0].x + x) / 2, (mine[0].z + z) / 2);
+    await page.until('item', 'blower');
+    assert.equal((await page.state()).label, 'להרים');
+  };
+  await between();
   assert.equal(await page.textContent('#gardenAction'), 'להפריח');
   await page.photo(out + '/bubbles-present.png');
+  // A bubble without a sound can be let go beside the present as well.
+  await home.enter('beginner');
+  assert.equal((await home.voice('beginner', 'POST', 'a1b2c3d4-0000-4000-8000-000000000005', silence(5))).status, 200);
+  home.spoil(silence(5, { opus: opusHead({ channels: 0 }) }));
+  await page.until('letter', 'wait');
+  await page.click('#gardenAction');
+  await page.told(unheard);
+  await page.until('letter', 'wait');
+  await between();
+  await page.photo(out + '/bubbles-choice.png');
+  await page.click('#pick1');
+  await page.until('letter', '');
+  assert.deepEqual([rows(), (await page.state()).label, await page.textContent('#gardenAction')], [[], 'להרים', 'להפריח']);
   await page.click('#gardenAction');
   await page.until('bubble', 'speak');
   await page.until('bubble', 'fly');

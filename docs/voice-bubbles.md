@@ -17,7 +17,8 @@ says that a bubble has come.
 - **Five seconds at most.** The recording is sent by itself when they are over. Until then she can cancel.
 - **One bubble waits for each girl.** As long as hers is unheard, the button at the station says who has not
   heard it, and nothing new is recorded. An unheard recording is never replaced.
-- **Heard to the end, it is deleted**, at once and for good. A bubble that was not heard to the end stays.
+- **Heard to the end, it is deleted**, at once and for good. A bubble that was not heard to the end stays. If her device
+  finds no sound in one, she can let it go herself, and nothing else does.
 - Bubbles belong to a visit. They need [game time](game-time.md) and cost none beyond the seconds that pass, and
   they give nothing: no minutes, no approvals, no progress and no new thing in the world.
 
@@ -62,7 +63,7 @@ answers it, so the look every twenty seconds never opens a recording. The page d
 | `POST` | sends the recording in the body. 200 and `{ voice }`, also when the same key comes again. 409 `waiting`: the last one is still unheard, and nothing was saved |
 | `GET` | the recording, for the girl it was sent to. 404 `gone` for everybody else and when it was heard |
 | `DELETE` | she has heard it to the end. It deletes exactly this one, never a newer one, and is answered the same again |
-| `DELETE …&unplayable=<SHA-256>` | no browser can play it, see below. Only the recording with exactly this print goes. 409 `kept`: something else is kept here than what has arrived, and it stays |
+| `DELETE …&unplayable=<SHA-256>` | her device finds no sound in it, and she lets it go, see below. Only the recording with exactly this print goes. 409 `kept`: something else is kept here than what has arrived, and it stays |
 
 `POST` and `GET` need a running visit (403 `asleep`) and the stations (403 `locked`). `DELETE` also works after sunset,
 so that a voice heard in the last second does not come back.
@@ -87,21 +88,23 @@ What is kept is then written anew (`asVoice()`): a plain head and the packets on
 file that came is left, not even the name of the program that made it. 21,000 damaged copies of real recordings were
 shown to the Worker and to Chromium: the browser played every one that the Worker had accepted.
 
-## A bubble that nobody can play
+## A bubble without a sound
 
 If a browser finds no sound in a bubble, it is fetched once more, because it may have been damaged on its way. If that
-does not help either, `release()` in `voice.js` lets it go, but only if both of these are true:
+does not help either, the browser has to play another recording, a moment of silence that `voice.js` brings along:
 
-1. This browser plays another recording, a moment of silence that `voice.js` brings along. If it does not, the device
-   is at fault: "המכשיר הזה לא מצליח להשמיע בועות. הבועה תחכה לך", and the bubble stays.
-2. The Worker finds that exactly what it keeps has arrived, byte for byte. If not, the way was at fault, and it stays.
+- **It cannot play that one.** The device is at fault: "המכשיר הזה לא מצליח להשמיע בועות. הבועה תחכה לך".
+- **It can.** She is told so, and that she may choose: "לא הצלחנו להשמיע את הבועה. היא תחכה לך, ואפשר גם לפוצץ אותה".
 
-She is told that this one is spoiled and that she can ask her sister for another one, and the place is free again. A
-bubble that was interrupted, that could not be fetched or for which the sound of the phone did not start is never
-deleted by this.
+None of this deletes anything. A device can fail with a recording that another one plays, so the bubble stays, and nobody
+but herself takes it away. As long as she is at the station, two small pictures stand above its button: listening, which
+is what the button does as well, and a bubble that bursts. Only a touch on that one lets it go (`letGo()` in
+`bubbles.js`), and a touch in the first 0.6 seconds after it has appeared does not count. The Worker then deletes it only
+if exactly what it keeps has arrived on her device, byte for byte. If not, the way was at fault, and it stays: "הבועה שלמה.
+אפשר לנסות להקשיב שוב". When it is gone, the place is free, and she can ask her sister for another one.
 
-`INSERT … ON CONFLICT DO NOTHING` and the receipt are one batch, so two requests at the same moment, from a second
-tab or a retry, leave one bubble.
+She may also go on to something else while the page waits for the connection, the decoder or the print of the file. After
+each of these steps `listen()` looks whether she still listens, and does nothing more if she does not.
 
 ## The way of a bubble (`bubbles.js`)
 
@@ -217,7 +220,7 @@ open its `index.html`. Everything is forgotten when it is closed.
 | | |
 | --- | --- |
 | `voice.test.mjs` | the rules through the real API: both directions, access of every key, repeated, parallel and late requests, an unheard bubble, no recording in an ordinary look, visits, stages, files that are no voice, the upgrade |
-| `bubbles.test.mjs` | the place at every stage, a world that is otherwise the same, the way without obstacles, what the button says, the one place that opens the microphone |
+| `bubbles.test.mjs` | the place at every stage, a world that is otherwise the same, the way without obstacles, what the button says, the one place that opens the microphone, a listening that is stopped at each of its steps |
 | `companions.test.mjs`, `frame.test.mjs` | every companion at every stage speaks and listens, the budget of draw calls, the shader |
 | `migrations.test.mjs` | the new tables on every old shape of the database, the rehearsal |
 | `scripts/workerd/d1.mjs` | recordings byte for byte through workerd and local D1, with parallel requests |
@@ -234,5 +237,5 @@ Recordings in these tests are made by the browser from its test signal, or built
 - The place of the stations, and the rule that both appear when one girl has come to stage 11, are choices. The place is
   `bubbleSite` in `places.js`, the rule is `blowers` in `voice-rules.js`.
 - A voice that the server does not have yet is lost when the page is closed.
-- A recording that a device cannot decode stays, and as long as it does, no new one can be sent to that girl. She can
-  hear it on another device, or it can be deleted as above.
+- On a device that plays no bubble at all, one stays, and as long as it does, no new one can be sent to that girl. She
+  can hear it on another device, or it can be deleted as above.

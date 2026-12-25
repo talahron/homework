@@ -248,7 +248,7 @@ export function attendant(stage) {
       const waits = signs.waiting && !lively?.knows(signs.waiting),
         [icon, label] = lively?.offer() ?? (asked ? ['wait', 'רגע'] : waits ? ['listen', 'להקשיב'] : signs.sent ? ['wait', 'מחכה ל' + sister()] : ['bubble', 'להפריח']);
       // A bubble that waits above it can be touched as well.
-      Object.assign(spot, { icon, label, height: waits ? 3 : hoop.y, radius: waits ? 1.7 : 0.95 });
+      Object.assign(spot, { icon, label, height: waits ? 3 : hoop.y, radius: waits ? 1.7 : 0.95, choices: lively?.choices ?? [] });
     },
     // She stands before it and wants to.
     use() {
@@ -260,6 +260,8 @@ export function attendant(stage) {
         else if (near() < 3.2 && stage.idle()) lively.use();
       });
     },
+    // She chose to let go of a bubble without a sound.
+    letGo: () => lively?.letGo(),
     // She does something else.
     leave: () => lively?.leave(),
     sunset: () => lively?.sunset(),
