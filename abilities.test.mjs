@@ -368,6 +368,21 @@ test('with reduced motion every ability is one quiet picture, and she stays on t
   }
 });
 
+test('reduced motion keeps the entire recorded voice but not the animated ending', () => {
+  // The selected phoenix recording lasts about 3 seconds, longer than its silent fallback.
+  const durations = { dragon: 1.54, phoenix: 3.024, cat: 0.653, rabbit: 0.792 };
+  for (const q of forty.filter(({ row }) => row.voice)) {
+    const { scene, land, pet } = theatre(q.girl, q.lead),
+      stage = { scene, land, pet, still: true, here: () => ({ x: land.x + 0.5, z: 3.4 }), height: 0 },
+      duration = durations[pet.kind],
+      sing = { ...musician(), voice: () => ({ seconds: duration, level: () => 0 }) },
+      picture = compose(q.row, stage, sing);
+    assert.equal(picture.seconds, Math.max(3.4, q.row.before + duration + 0.5), q.name);
+    assert(picture.seconds >= q.row.before + duration, q.name + ' plays the whole voice');
+    assert(picture.seconds < 5, q.name + ' remains a short still picture');
+  }
+});
+
 test('the light of the world comes back after every show that changed it', () => {
   // The uniforms of the light are one set for everybody: read them from a model
   // of the island before, in the middle of a show, and after it.

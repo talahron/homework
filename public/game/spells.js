@@ -89,7 +89,9 @@ export function compose(score, stage, sing) {
     way = away > 0.4 || high > 0.1 ? clamp(Math.hypot(away, high) / (still ? 4.6 : 7.5), 0.7, 2.6) : 0,
     // Her voice, with or without a sound, tells how long she performs.
     voice = score.voice ? sing.voice(pet.kind) : null,
-    seconds = voice ? score.before + voice.seconds + score.after : still ? 3.4 : score.seconds,
+    // Keep the whole voice in reduced motion, but shorten the silent ending
+    // of the still picture. There is no animated bow to wait for.
+    seconds = still ? Math.max(3.4, voice ? score.before + voice.seconds + 0.5 : 0) : voice ? score.before + voice.seconds + score.after : score.seconds,
     // Towards (dx, dz): one half of them has a long body and leads with her
     // side, the other half looks straight ahead.
     toward = (dx, dz) => (long ? Math.atan2(dz, -dx) : Math.atan2(dx, dz)),

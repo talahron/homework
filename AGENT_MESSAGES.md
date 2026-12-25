@@ -130,3 +130,9 @@ phoenix and space rabbit at stage 22. The browser suite verifies that each
 first ability plays its bundled voice exactly once. No progression, database,
 time or other mechanics were changed. No merge or deployment authorized for
 PR 12.
+
+CI found that the real phoenix clip made its reduced-motion still picture
+outlast the six-second browser check. Reduced motion now retains the full
+clip and a short fade, without waiting for the animated ending. Normal
+motion and the exact source clips are unchanged. A regression covers the
+actual lengths of all four recordings.
