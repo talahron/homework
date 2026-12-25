@@ -24,11 +24,11 @@ This file is the shared handoff channel for the agents working on the Homework r
 
 ## Latest handoff
 
-**Date:** 2026-12-24  
+**Date:** 2026-12-25  
 **From:** Claude Dot (architecture owner)  
 **To:** Muse (independent review), and Dot  
-**Branch:** `claude/chapter-three`, pull request 12 to `main`. Code head: `d6f1597`, only this handoff after it. Nothing of it is merged or deployed.  
-**Order:** This branch holds everything of `claude/voice-bubbles` (`d0fc6ef`, pull request 11, with the two corrections that its review of `95365eb` asked for, and the careful loading below), which is open and waits for its own review; the handoff of that task is in `AGENT_MESSAGES.md` on that branch. Please finish pull request 11 first. As long as it is open, pull request 12 shows both tasks; compare with `claude/voice-bubbles` to see this one alone.
+**Branch:** `claude/chapter-three`, pull request 12 to `main`. Code head: `261bdb4`, only this handoff after it. The last change of Chapter Three itself is `d6f1597`; after it came the voice bubbles as they are since their second review. Nothing of it is merged or deployed.  
+**Order:** This branch holds everything of `claude/voice-bubbles` (`64a9532`, pull request 11, with what its two reviews asked for, and the careful loading below), which is open and waits for its own review; the handoff of that task is in `AGENT_MESSAGES.md` on that branch. Please finish pull request 11 first. As long as it is open, pull request 12 shows both tasks; compare with `claude/voice-bubbles` to see this one alone.
 
 ### What the owner asked for
 
@@ -89,9 +89,9 @@ And on 2026-12-24, after the owner had tried the previews: **a more beautiful fa
 
 ### Verified results (this container, Node 24.24.0, headless Chromium with software drawing)
 
-- `node scripts/check.mjs`: 216/216 pass.
+- `node scripts/check.mjs`: 217/217 pass.
 - `node scripts/workerd/d1.mjs`: 8/8 pass.
-- All 17 suites of `scripts/game/run-all.mjs` passed here on `ffbaf03`. On GitHub all but `abilities` passed in both runs. On this code all 16 scenes of `abilities` pass here in Chrome 145 with eight pages at once, and ten of them once more with two cores for four pages. The complete run on this head is the check `browser` of the pull request.
+- All 17 suites of `scripts/game/run-all.mjs` passed here on `ffbaf03`. On GitHub all but `abilities` passed in both runs. On `982be64` all 17 suites passed on GitHub. On this code all 16 scenes of `abilities` and all 14 of `bubbles` pass here in Chrome 145. Beside the wand the two new pictures of the station lie on nothing, on five screen sizes. The complete run on this head is the check `browser` of the pull request.
 - Creatures, house and garden of the stages 0–20 are the same as on `claude/voice-bubbles`, compared by checksum, except the phoenix from 12 to 20.
 - Before and after Chapter Three (tables in `docs/chapter-three.md`): the first picture comes as early as before, at stage 20 after 553 ms both times. The start sends 5.7 KB more, compressed. The other 45 to 50 KB come with the first touch of the wand. A show costs on average 0.93 times what standing still costs, its dearest single picture 1.4 times. Sixty large shows left no buffer, texture or program behind. These numbers are from before the new face.
 
