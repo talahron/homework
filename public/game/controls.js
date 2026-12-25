@@ -76,9 +76,11 @@ const icons = {
   flower: 'M12 14.5a2.5 2.5 0 1 0-.01 0ZM12 9.5c-5-8 5-8 0 0ZM14.5 12c8-5 8 5 0 0ZM12 14.5c5 8-5 8 0 0ZM9.5 12c-8 5-8-5 0 0Z',
   // Chapter Three: a wand with a star. The forty signs of the menu come with it.
   wand: 'M3 21 12.4 11.6M15.5 3.2q.7 4.6 5.3 5.3-4.6.7-5.3 5.3-.7-4.6-5.3-5.3 4.6-.7 5.3-5.3ZM5.5 4v4M3.5 6h4M19 16.5v4M17 18.5h4',
-  // Voice bubbles: the ring with a bubble that leaves it, and a voice.
+  // Voice bubbles: the ring with a bubble that leaves it, a voice, and a bubble
+  // that bursts.
   bubble: 'M7.5 15.5a4 4 0 1 0-.01 0ZM5.2 14.9 2.5 21.5M16.5 13.5a5 5 0 1 0-.01 0ZM13.6 7.4q.6-2 2.6-2.4M18 20.5a1.8 1.8 0 1 0-.01 0Z',
   listen: 'M4 10v4M8 6.5v11M12 3.5v17M16 7v10M20 10v4',
+  pop: 'M17.7 9a6.4 6.4 0 0 1 0 6M15 17.7a6.4 6.4 0 0 1-6 0M6.3 15a6.4 6.4 0 0 1 0-6M9 6.3a6.4 6.4 0 0 1 6 0M17.7 6.3l2.2-2.2M17.7 17.7l2.2 2.2M6.3 17.7l-2.2 2.2M6.3 6.3 4.1 4.1M9.3 11q.4-1.5 1.8-1.9',
 };
 // Kinds that share a drawing with an older one.
 Object.assign(icons, { tend: icons.water, touch: icons.heart, petPlay: icons.heart, nuzzle: icons.heart, highfive: icons.greet, duet: icons.dance });

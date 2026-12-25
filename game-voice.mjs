@@ -44,10 +44,10 @@ export async function readVoice(db, student, id) {
 // She has heard it to the end. Exactly this one is deleted, never a newer one.
 export const forgetVoice = async (db, student, id) =>
   changes(await db.prepare('DELETE FROM voice_bubbles WHERE recipient=? AND id=?').bind(student, id).run()) > 0;
-// Her browser can make no sound of it, although all of it arrived. It would keep
-// the only place that waits for her for good, so it is let go. `print` is the
-// SHA-256 of what arrived, and only the very same recording goes: one that was
-// damaged on its way stays, and can be heard another time.
+// Her browser can make no sound of it, and she has chosen to let it go, because it
+// keeps the only place that waits for her. `print` is the SHA-256 of what has
+// arrived there, and only the very same recording goes: one that was damaged on
+// its way stays, and can be heard another time.
 export async function releaseVoice(db, student, id, print) {
   const sound = await readVoice(db, student, id);
   if (!sound) return true;

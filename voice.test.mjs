@@ -200,7 +200,7 @@ test('a voice has a head and packets that every browser understands', () => {
   assert.equal(isVoice(kind, Uint8Array.from([...voice.subarray(0, voice.length - 1), ...Array(9000).fill([0xa0, 0xff]).flat()])), false);
 });
 
-test('a bubble that nobody can play makes room, and everything else stays', async (t) => {
+test('a bubble without a sound can be let go, and everything else stays', async (t) => {
   const { sql, send, hear, call, look, reply, rows, pass } = await family(t),
     id = randomUUID(),
     print = (sound) => createHash('sha256').update(sound).digest('hex'),

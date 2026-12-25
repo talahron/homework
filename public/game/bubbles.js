@@ -8,7 +8,7 @@ import { bubbleSite } from './places.js';
 import { deck, east, midpoint, origin, west } from './route.js';
 import { clamp, picture, pi, release, solid, vec } from './shape.js';
 import { soap } from './soap.js';
-import { asks, forget, listen, record, send } from './voice.js';
+import { asks, discard, forget, listen, record, send } from './voice.js';
 import { spoken } from './voice-rules.js';
 
 // What happens at a bubble blower: a child speaks and a bubble grows around her
@@ -19,7 +19,8 @@ import { spoken } from './voice-rules.js';
 //
 // There are two bubbles at most, and each knows by one word what it is doing:
 //   mine  ask → speak → close → send → fly → there → gone
-//   hers  come → wait → call → sing → gone, or back when it was not heard out
+//   hers  come → wait → call → sing → gone, or back when it was not heard out,
+//         and gone as well when she lets one go that has no sound here
 // Nothing is said to be delivered before the Worker has said so.
 
 const mix = (a, b, k) => a + (b - a) * k;
@@ -123,6 +124,10 @@ export function createBubbles(stage) {
     // The bubble that was heard to the end on this page. If the Worker did not
     // hear about that, it is told again; she does not hear it twice.
     heard = null,
+    // The bubble that she has just listened to and in which this page found no
+    // sound: { id, print, … }. It waits like any other, and she may let it go.
+    // `shown` is when she could first choose that.
+    hollow = null,
     // The camera looks at this instead of at her, and `eye` says how much.
     scenery = null,
     eye = 0,
@@ -246,21 +251,21 @@ export function createBubbles(stage) {
       now = (voice = listen(id, () => {
         if (voice === now) to(hers, 'sing');
       }));
+    hollow = null;
     to(hers, 'call');
     begin('hear');
-    let word;
+    let word, print;
     try {
       await now.heard;
     } catch (error) {
-      word = error.word ?? 'broken';
+      ({ word = 'broken', print } = error);
     }
     if (voice !== now) return;
     voice = null;
     finish();
-    if (!word || word === 'gone' || word === 'spoiled') {
+    if (!word || word === 'gone') {
       heard = id;
       vanish(hers);
-      if (word === 'spoiled') say('הבועה הזאת התקלקלה. אפשר לבקש מ' + sister + ' בועה חדשה');
       if (word) return stage.told({ ...signs, waiting: null });
       sing([7, 4, 5, 7], 0.3);
       return thank();
@@ -271,6 +276,32 @@ export function createBubbles(stage) {
     if (word === 'offline') say('אין חיבור כרגע. הבועה תחכה לך');
     else if (word === 'broken') say('לא הצלחנו להשמיע. הבועה תחכה לך');
     else if (word === 'deaf') say('המכשיר הזה לא מצליח להשמיע בועות. הבועה תחכה לך');
+    else if (word === 'spoiled') {
+      hollow = { id, print };
+      say('לא הצלחנו להשמיע את הבועה. היא תחכה לך, ואפשר גם לפוצץ אותה', 6);
+    }
+  }
+  // She does not want to keep that one, and her sister can send another. It
+  // bursts when the Worker has let go of it. A finger that was on its way when
+  // the picture for this appeared did not mean it.
+  async function letGo() {
+    const one = hollow;
+    if (!one?.shown || one.busy || performance.now() - one.shown < 600) return;
+    one.busy = true;
+    let answer = null;
+    try {
+      answer = await discard(one.id, one.print);
+    } catch {}
+    one.busy = false;
+    if (answer?.ok) {
+      hollow = null;
+      say('הבועה התפוצצה. אפשר לבקש מ' + sister + ' בועה חדשה');
+      stage.told({ ...signs, waiting: signs.waiting === one.id ? null : signs.waiting });
+    } else if (answer?.error === 'kept') {
+      // Only what arrived here was damaged.
+      hollow = null;
+      say('הבועה שלמה. אפשר לנסות להקשיב שוב');
+    } else say('אין חיבור כרגע. הבועה תחכה לך');
   }
   // Now, and only now, it may be deleted.
   async function thank() {
@@ -593,6 +624,7 @@ export function createBubbles(stage) {
     },
     update(dt) {
       t = stage.now();
+      if (hollow) hollow.shown ??= performance.now();
       if (online !== navigator.onLine) {
         online = navigator.onLine;
         if (online && letter) letter.next = t;
@@ -652,10 +684,17 @@ export function createBubbles(stage) {
     offer() {
       if (letter) return letter.busy || letter.kept || letter.next < Infinity ? ['wait', 'רגע'] : ['bubble', 'לנסות שוב'];
       if (mine.is === 'fly') return ['wait', 'בדרך'];
+      if (hollow?.busy) return ['wait', 'רגע'];
     },
+    // What she can choose from while a bubble without a sound waits. The button
+    // itself always listens once more.
+    get choices() {
+      return hollow && !hollow.busy && hollow.id === signs.waiting ? ['listen', 'pop'] : [];
+    },
+    letGo,
     // She has asked for it, standing at the station.
     use() {
-      if (take || voice || mine.is === 'fly') return;
+      if (take || voice || mine.is === 'fly' || hollow?.busy) return;
       if (letter) return post();
       if (signs.waiting && signs.waiting !== heard) return hear();
       if (signs.sent) return say('הבועה שלך עוד מחכה ל' + sister);

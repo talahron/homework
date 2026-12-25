@@ -182,25 +182,16 @@ async function understood(context, file) {
     throw problem('broken');
   }
 }
-// One bubble from the Worker: its sound, and the file as it has arrived.
-async function arrives(context, id) {
-  const { sound: file, error } = await ask('GET', id);
-  if (!file) throw problem(error);
-  // Whoever reads the sound takes the file away, so that is a copy.
-  return { buffer: await understood(context, file.slice(0)), file };
-}
-// No sound could be made of it, twice. It would stand in the way of every other
-// bubble, but it is let go only if nobody could ever hear it: this browser does
-// play the silence above, and the Worker finds that all of it has arrived just
-// as it is kept there. Anything less, and it stays and waits for her.
-async function release(context, id, file) {
-  if (!(await understood(context, silence()))) return 'deaf';
-  const print = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', file)), (byte) => byte.toString(16).padStart(2, '0')).join('');
-  return (await ask('DELETE', id + '&unplayable=' + print)).ok ? 'spoiled' : 'broken';
-}
+// What makes a file this one and no other, in 64 letters.
+const print = async (file) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', file)), (byte) => byte.toString(16).padStart(2, '0')).join('');
+// She lets go of a bubble in which this browser finds no sound. Nothing but her
+// own wish does that, because another device may well play it. The Worker keeps
+// it all the same if it is not exactly what has arrived here.
+export const discard = (id, print) => ask('DELETE', id + '&unplayable=' + print);
 
 // Fetches one bubble and lets her hear it. `heard` answers when the last sound
 // has been played, and fails when that did not happen, for whatever reason.
+// Listening deletes nothing, however it ends.
 export function listen(id, started) {
   let context,
     source,
@@ -208,30 +199,47 @@ export function listen(id, started) {
     done = false,
     finish;
   const heard = new Promise((resolve, reject) => {
-    finish = (word) => {
+    finish = (word, print) => {
       if (done) return;
       done = true;
       unwatch();
       if (source) source.onended = null;
       // The last sound is still on its way to her ear.
       setTimeout(() => context?.close().catch(() => {}), word ? 0 : 500);
-      if (word) reject(problem(word));
+      if (word) reject(Object.assign(problem(word), { print }));
       else resolve();
     };
   });
-  const stop = (word = 'stopped') => finish(word),
-    unwatch = watch(() => stop());
+  const stop = (word = 'stopped', print) => finish(word, print),
+    unwatch = watch(() => stop()),
+    // She may have gone on while something was awaited. Then it ends right
+    // there, whatever has come.
+    going = (got) => {
+      if (done) throw problem('stopped');
+      return got;
+    };
+  // Her bubble from the Worker: its sound, and the file as it has arrived.
+  async function arrives() {
+    const { sound: file, error } = going(await ask('GET', id));
+    if (!file) throw problem(error);
+    // Whoever reads the sound takes the file away, so that is a copy.
+    return { buffer: going(await understood(context, file.slice(0))), file };
+  }
   (async () => {
     try {
       // Made at once, while her touch still counts as the wish to hear it.
       context = new AudioContext();
-      let { buffer, file } = await arrives(context, id);
+      let { buffer, file } = going(await arrives());
       // It may have been damaged on its way only, so it is fetched once more.
-      if (!buffer && !done) ({ buffer, file } = await arrives(context, id));
-      if (done) return;
-      if (!buffer) return stop(await release(context, id, file));
-      if (context.state !== 'running') await Promise.race([context.resume(), new Promise((resolve) => setTimeout(resolve, 2500))]);
-      if (done) return;
+      if (!buffer) ({ buffer, file } = going(await arrives()));
+      if (!buffer) {
+        // No sound could be made of it, twice. A device that does not even play
+        // the silence above says nothing about the bubble. Otherwise she is
+        // told, and it is hers to decide (discard).
+        if (!going(await understood(context, silence()))) return stop('deaf');
+        return stop('spoiled', going(await print(file)));
+      }
+      if (context.state !== 'running') going(await Promise.race([context.resume(), new Promise((resolve) => setTimeout(resolve, 2500))]));
       if (context.state !== 'running') return stop('broken');
       // A shy voice is made a little louder, a loud one stays as it is.
       const wave = buffer.getChannelData(0);
