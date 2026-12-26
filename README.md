@@ -71,7 +71,7 @@ with illustrated cards, English labels and Hebrew meanings. The parent can
 set 0–10 pictures per child (0 hides the section); like math, settings apply
 on the next new set or tomorrow. One submission button covers all sections and accepts partial work. English
 practice is recorded for cards the child taps, not a graded quiz. A parent-issued new set replaces
-the vocabulary too, avoiding the previous set when possible. The bank has 120 common words. New words and due reviews share daily slots; a single-word day alternates between introduction and review when both are available.
+the vocabulary too, avoiding the previous set when possible. The bank has 120 common words and 26 capital letters (A–Z). Letter cards use the same card count, practice tracking and review schedule as pictures; new letters and words are mixed without displacing due reviews. Existing indices and pre-cutover worksheets are preserved. New words and due reviews share daily slots; a single-word day alternates between introduction and review when both are available.
 The browser uses a local English speech voice when available, with precomputed
 Flite speech clips as an offline fallback. All assets are served by the Worker
 without external paid services. New submissions store a vocabulary snapshot
@@ -195,7 +195,7 @@ new set or completed approval.
 ## Spaced English vocabulary
 Daily card count is still controlled independently by the parent (0–10).
 Each child has one compact row per previously practiced word (at most
-120 rows per child) with number of scheduled encounters, last practice day,
+146 rows per child) with number of scheduled encounters, last practice day,
 and next due date. The queue takes overdue words first, oldest due date
 first; it fills remaining slots with unseen words, or the nearest upcoming
 review when the whole bank is known. Missed days and changed card counts do

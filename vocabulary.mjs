@@ -1,6 +1,7 @@
 import {DISTINCT_WORKSHEETS_START_DAY} from './reading.mjs';
+import {englishLetters, isEnglishLetter} from './public/english-letters.js';
 // Ordered, concrete beginner vocabulary. The media asset uses the same indices.
-// Append new words rather than reordering existing ones.
+// Append cards rather than reordering existing ones: persisted indices are IDs.
 export const vocabulary = [
  ['apple','תפוח','🍎'],['dog','כלב','🐕'],['sun','שמש','☀️'],['ball','כדור','⚽'],['book','ספר','📕'],
  ['cat','חתול','🐈'],['banana','בננה','🍌'],['moon','ירח','🌙'],['car','מכונית','🚗'],['fish','דג','🐟'],
@@ -27,6 +28,11 @@ export const vocabulary = [
  ['goat','עז','🐐'],['soup','מרק','🥣'],['shark','כריש','🦈'],['watch','שעון יד','⌚'],['glasses','משקפיים','👓'],
  ['chicken','תרנגולת','🐔'],['onion','בצל','🧅'],['swan','ברבור','🦢'],['light','אור','💡'],['ring','טבעת','💍'],
 ];
+// Keep all original indices stable for existing progress and audio. Letters
+// join the same bank; their third field is their visual glyph.
+const PICTURE_COUNT = vocabulary.length;
+vocabulary.push(...englishLetters.map(([letter,hebrew])=>[letter,hebrew,letter]));
+export const LETTERS_START_DAY = '2026-12-27';
 export const MAX_ENGLISH_WORDS = 10;
 export const DEFAULT_ENGLISH_WORDS = 5;
 
@@ -35,16 +41,40 @@ export const DEFAULT_ENGLISH_WORDS = 5;
 export const REVIEW_GAPS = [1, 3, 7, 14, 30];
 export function englishWords(day, count = DEFAULT_ENGLISH_WORDS, states = [], avoid = [], student) {
   const wanted=Math.max(0, Math.min(MAX_ENGLISH_WORDS, Math.floor(count)));
-  const state=new Map(states.filter(s=>Number.isInteger(s.word_index) && vocabulary[s.word_index]).map(s=>[s.word_index,s]));
+  const withLetters=day>=LETTERS_START_DAY;
+  const available=withLetters ? vocabulary : vocabulary.slice(0,PICTURE_COUNT);
+  const state=new Map(states.filter(s=>Number.isInteger(s.word_index) && available[s.word_index]).map(s=>[s.word_index,s]));
   const byDate=(a,b)=>a.next_due.localeCompare(b.next_due) || a.repetitions-b.repetitions || a.word_index-b.word_index;
   const seenToday=states.filter(s=>state.has(s.word_index) && s.last_seen===day).sort((a,b)=>a.word_index-b.word_index);
   const due=states.filter(s=>state.has(s.word_index) && s.last_seen<day && s.next_due<=day).sort(byDate);
-  const unseen=vocabulary.map((_,word_index)=>({word_index})).filter(s=>!state.has(s.word_index));
+  let unseen=available.map((_,word_index)=>({word_index})).filter(s=>!state.has(s.word_index));
   // Give new words a different stable order per child. Both keep access to
   // the whole vocabulary. Scheduled reviews still take priority.
   if(day>=DISTINCT_WORKSHEETS_START_DAY && (student==='beginner'||student==='advanced')) {
     const parity=student==='beginner'?0:1;
     unseen.sort((a,b)=>Number(a.word_index%2!==parity)-Number(b.word_index%2!==parity)||a.word_index-b.word_index);
+  }
+  // The shuffle is deterministic for a child and calendar day, so reopening
+  // a worksheet does not change its order. New letters join the queue now,
+  // rather than waiting until all 120 pictures have been learned.
+  const daySeed=Math.floor(Date.parse(day+'T00:00:00Z')/86400000);
+  const rank=index=>{
+    let n=Math.imul(index+1,0x9e3779b1)^daySeed^(student==='advanced'?0x85ebca6b:0);
+    n=Math.imul(n^(n>>>16),0x45d9f3b);
+    return (n^(n>>>16))>>>0;
+  };
+  if(withLetters){
+    const pictures=unseen.filter(s=>!isEnglishLetter(vocabulary[s.word_index][0]));
+    const letters=unseen.filter(s=>isEnglishLetter(vocabulary[s.word_index][0]));
+    const parity=student==='advanced'?1:0;
+    letters.sort((a,b)=>Number(a.word_index%2!==parity)-Number(b.word_index%2!==parity)||rank(a.word_index)-rank(b.word_index));
+    // Alternate the two kinds for new slots, without replacing due reviews.
+    // If either pool is empty, the other can fill all remaining slots.
+    unseen=[];
+    for(let i=0;i<Math.max(pictures.length,letters.length);i++){
+      const pair=daySeed%2?[letters[i],pictures[i]]:[pictures[i],letters[i]];
+      unseen.push(...pair.filter(Boolean));
+    }
   }
   const upcoming=states.filter(s=>state.has(s.word_index) && s.last_seen<day && s.next_due>day).sort(byDate);
   // Keep already practised cards on the ordinary daily set. A parent reset
@@ -77,7 +107,7 @@ export function englishWords(day, count = DEFAULT_ENGLISH_WORDS, states = [], av
   // Not-yet-due items are a fallback only after new/due choices.
   take(dueFirst);take(newFirst);take(eligible(upcoming));take(eligible(seenToday));
   take(due);take(unseen);take(upcoming);take(seenToday);
-  selected.sort((a,b)=>a.word_index-b.word_index);
+  selected.sort((a,b)=>withLetters ? rank(a.word_index)-rank(b.word_index) : a.word_index-b.word_index);
   return selected.map(({word_index:index})=>{
     const [word,hebrew]=vocabulary[index];
     const previous=state.get(index);

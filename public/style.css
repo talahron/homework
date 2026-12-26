@@ -35,6 +35,15 @@ summary{cursor:pointer;font-weight:650}
 .english-picture-button:active{background:#d7f2e5}
 .english-picture-button:focus-visible{outline:3px solid #2879c9;outline-offset:2px}
 .english-picture{display:block;width:100%;aspect-ratio:1;background-image:url('/english-pictures.webp');background-size:1000% 1200%;background-repeat:no-repeat}
+/* Capitals are real text, not decorative image glyphs: clear shapes at any
+   screen size, high contrast, no extra image download. */
+.english-letter{width:100%;aspect-ratio:1;display:grid;place-items:center;box-sizing:border-box;
+  border-radius:.7rem;border:2px solid #b5dce5;background:#e7f7fb;color:#183e63;
+  font-family:Arial,sans-serif;font-size:clamp(3.7rem,16vw,5.6rem);font-weight:700;line-height:1}
+.english-letter[data-palette="1"]{background:#fff1d8;border-color:#f1cd8c;color:#754111}
+.english-letter[data-palette="2"]{background:#f1e9ff;border-color:#d5b8ee;color:#4c286c}
+.english-letter[data-palette="3"]{background:#e6f8e9;border-color:#b0dbb6;color:#205d39}
+.english-letter[data-palette="4"]{background:#ffe9ef;border-color:#efbccd;color:#7c284c}
 .english-speaker{position:absolute;bottom:.1rem;right:.2rem;font-size:1rem}
 
 .reading-card{background:#f6fbf8;border:1px solid #c9e2d3;border-radius:1rem;padding:1rem;margin:.7rem 0;overflow-wrap:anywhere}

@@ -27,7 +27,7 @@ export function staticHeaders(path = '/', text = readFileSync(new URL('./public/
   return headers;
 }
 
-export function createLocalServer(database, keys) {
+export function createLocalServer(database, keys, now = () => new Date()) {
   // The schema is applied by the Worker code itself (schema.mjs), as in production.
   const db = sqliteD1(database);
   const files = new Map([
@@ -37,6 +37,8 @@ export function createLocalServer(database, keys) {
     ['/homework-icon.png', ['homework-icon.png', 'image/png']],
     ['/english-pictures.webp', ['english-pictures.webp', 'image/webp']],
     ['/english-audio.js', ['english-audio.js', 'text/javascript; charset=utf-8']],
+    ['/english-letters.js', ['english-letters.js', 'text/javascript; charset=utf-8']],
+    ['/english-letter-audio.js', ['english-letter-audio.js', 'text/javascript; charset=utf-8']],
     ...['', 'adventure-'].flatMap((prefix) =>
       ['easy', 'medium', 'hard'].map((level) => [
         '/reading-audio-' + prefix + level + '.js',
@@ -84,7 +86,7 @@ export function createLocalServer(database, keys) {
             body: parts.length ? Buffer.concat(parts) : undefined,
           }),
           db,
-          undefined,
+          now(),
           keys
         );
       } else if (files.has(url.pathname) && req.method === 'GET') {

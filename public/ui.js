@@ -1,4 +1,5 @@
 import {renderWorld} from './worlds.js?v=5';
+import {isEnglishLetter, letterNames} from './english-letters.js';
 import {CHAPTER_ONE_STAGES,FIRST_ABILITY,SHARED_STAGE_CAP,sharedStage,visualStages} from './progression.js?v=3';
 // The offline English clips (~330 KB) are only needed on a child page with
 // English cards, and only when no local English voice is available. Load them
@@ -7,6 +8,10 @@ let englishClips=null, englishLoad=null;
 const loadEnglishAudio=()=>englishLoad??=import('./english-audio.js')
   .then(module=>{englishClips=module.audioClips;return englishClips;})
   .catch(()=>{englishLoad=null;return null;});
+let letterClips=null, letterLoad=null;
+const loadLetterAudio=()=>letterLoad??=import('./english-letter-audio.js')
+  .then(module=>{letterClips=module.letterClips;return letterClips;})
+  .catch(()=>{letterLoad=null;return null;});
 const readingAudioModules = {
   legacy:{
     easy:()=>import('./reading-audio-easy.js'),
@@ -162,21 +167,24 @@ function speakWord(word, index, status) {
   if (playingAudio) { playingAudio.pause(); playingAudio=null; }
   const synth=window.speechSynthesis;
   if (synth) synth.cancel();
+  const letter=isEnglishLetter(word);
   const play=clips=>{
     if (serial!==speechSerial) return;
-    const clip=clips?.[index];
+    const clip=clips?.[letter?word:index];
     if (!clip) { status.textContent='לא הצלחנו להשמיע. נסו שוב.'; return; }
     playingAudio=slowRecording(clip);
     playingAudio.play().catch(()=>{ if(serial===speechSerial) status.textContent='לא הצלחנו להשמיע. נסו שוב.'; });
   };
   // Normally already loaded, so playback starts inside the same tap.
-  const fallback=()=>englishClips ? play(englishClips) : loadEnglishAudio().then(play);
+  const fallback=()=>letter
+    ? (letterClips ? play(letterClips) : loadLetterAudio().then(play))
+    : (englishClips ? play(englishClips) : loadEnglishAudio().then(play));
   // Prefer an installed English voice; the bundled offline recording is reliable
   // even when speech synthesis is unavailable on this phone.
   const voice=synth?.getVoices().find(v=>v.lang.toLowerCase().startsWith('en') && v.localService);
   status.textContent='';
   if (!voice || !window.SpeechSynthesisUtterance) { fallback(); return; }
-  utterance=new SpeechSynthesisUtterance(word);
+  utterance=new SpeechSynthesisUtterance(letter ? letterNames[word] : word);
   utterance.voice=voice;
   utterance.lang=voice.lang;
   utterance.rate=DEVICE_VOICE_RATE;
@@ -195,10 +203,15 @@ function englishSection(form, words, practiced, onPractice) {
     const button=add('button','',card);
     button.type='button';
     button.className='english-picture-button';
-    button.setAttribute('aria-label',review?'ניסיון להיזכר במילה ואז השמעתה':'השמעת המילה '+word+' — '+hebrew);
-    const picture=add('span','',button);
-    picture.className='english-picture';
-    picture.style.backgroundPosition=(index%10)*100/9+'% '+Math.floor(index/10)*100/11+'%';
+    const letter=isEnglishLetter(word);
+    const listenLabel=letter?'השמעת האות '+word:'השמעת המילה '+word+' — '+hebrew;
+    button.setAttribute('aria-label',review?(letter?'ניסיון להיזכר בשם האות ואז השמעתה':'ניסיון להיזכר במילה ואז השמעתה'):listenLabel);
+    const picture=add('span',letter?word:'',button);
+    picture.className=letter?'english-letter':'english-picture';
+    if(letter){
+      picture.dir='ltr';picture.lang='en';
+      picture.dataset.palette=String((word.charCodeAt(0)-65)%5);
+    }else picture.style.backgroundPosition=(index%10)*100/9+'% '+Math.floor(index/10)*100/11+'%';
     picture.setAttribute('aria-hidden','true');
     add('span','🔊',button).className='english-speaker';
     const en=add('strong',word,card); en.dir='ltr'; en.lang='en';
@@ -208,7 +221,7 @@ function englishSection(form, words, practiced, onPractice) {
       practiced.add(index);
       onPractice();
       en.hidden=false;he.hidden=false;
-      button.setAttribute('aria-label','השמעת המילה '+word+' — '+hebrew);
+      button.setAttribute('aria-label',listenLabel);
       speakWord(word,index,status);
     };
   }
@@ -472,7 +485,8 @@ async function studentView() {
   const practiced=new Set([...(work.englishPracticed??[]),...(Array.isArray(draftWords)?draftWords:[])].filter(i=>allowedWords.has(i)));
   if (work.english?.length) {
     englishSection(form,work.english,practiced,()=>writeDraft(practicedKey,[...practiced]));
-    setTimeout(loadEnglishAudio,0);
+    if(work.english.some(w=>!isEnglishLetter(w.word)))setTimeout(loadEnglishAudio,0);
+    if(work.english.some(w=>isEnglishLetter(w.word)))setTimeout(loadLetterAudio,0);
   }
   const reading = work.reading ? readingSection(form,work.reading,key+':reading') : null;
   const submitArea=add('div','',form);
