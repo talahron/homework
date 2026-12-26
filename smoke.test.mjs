@@ -6,7 +6,7 @@ import {DatabaseSync} from 'node:sqlite';
 import {exercises,handleApi,israelDay,schema} from './app.mjs';
 import {renderWorld} from './public/worlds.js';
 import {READING_BANK} from './reading-bank.mjs';
-import {ADVENTURE_START_DAY,DISTINCT_WORKSHEETS_START_DAY,readingFor} from './reading.mjs';
+import {ADVENTURE_START_DAY,DISTINCT_WORKSHEETS_START_DAY,MEDIUM_READING_START_DAY,readingFor} from './reading.mjs';
 
 const tokens={beginner:'a'.repeat(64),advanced:'b'.repeat(64),parent:'c'.repeat(64)};
 const hashes=Object.fromEntries(Object.entries(tokens).map(([role,token])=>[createHash('sha256').update(token).digest('hex'),role]));
@@ -241,6 +241,29 @@ test('adventure rollout leaves an existing worksheet and pending reading answer 
   assert.equal(review.reading.id,previous.reading.id);
   assert.equal(review.reading.question,previous.reading.question);
   assert.equal(review.reading.response,'היא מצאה את החפץ בתיק.');
+});
+
+test('medium reading cutover keeps open worksheets and submitted snapshots intact',async t=>{
+  const {send,sqlite}=fixture();
+  t.after(()=>sqlite.close());
+  const json=async(...args)=>{const r=await send(...args);assert.equal(r.status,200);return r.json();};
+  const oldDate=new Date('2026-12-26T21:59:59Z');
+  const start=new Date('2026-12-26T22:00:00Z');
+  const previous=await json('advanced','today',undefined,oldDate);
+  assert.equal(previous.day,'2026-12-26');
+  assert.equal(previous.reading.level,'medium');
+  assert.equal(previous.reading.passage,READING_BANK.medium.find(x=>x.id===previous.reading.id).passage);
+  assert.deepEqual((await json('advanced','today',undefined,oldDate)).reading,previous.reading);
+  await json('advanced','submit',{day:previous.day,version:previous.version,
+    answers:previous.questions.map(()=>null),englishPracticed:[],readingAnswer:'תשובה קודמת'},oldDate);
+  const next=await json('advanced','today',undefined,start);
+  assert.equal(next.day,MEDIUM_READING_START_DAY);
+  assert.equal(next.reading.passage,readingFor(next.day,'medium',next.version,'advanced').passage);
+  assert.notEqual(next.reading.passage,READING_BANK.medium.find(x=>x.id===next.reading.id).passage);
+  const review=(await json('parent','parent',undefined,start)).reviews.find(x=>x.day===previous.day);
+  assert.equal(review.reading.passage,previous.reading.passage);
+  assert.equal(review.reading.question,previous.reading.question);
+  assert.equal(review.reading.response,'תשובה קודמת');
 });
 
 test('parent approval grows each set once, then erases raw answers',async()=>{

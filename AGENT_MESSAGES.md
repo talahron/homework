@@ -136,3 +136,12 @@ outlast the six-second browser check. Reduced motion now retains the full
 clip and a short fade, without waiting for the animated ending. Normal
 motion and the exact source clips are unchanged. A regression covers the
 actual lengths of all four recordings.
+
+
+### Medium Hebrew reading refresh (2026-12-26)
+
+The owner approved simplifying the 20 medium passages for a 2026-12-27
+Israel calendar-day cutover. The existing bank remains intact for earlier
+worksheets and drafts. IDs, story order, and recorded questions are unchanged;
+answers match the revised passages. Easy and hard levels, progress, settings,
+DB schema and all game mechanics remain untouched.
